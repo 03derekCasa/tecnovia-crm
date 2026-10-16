@@ -1,0 +1,47 @@
+import type { Config } from "tailwindcss";
+
+const config: Config = {
+  content: ["./app/**/*.{ts,tsx}", "./components/**/*.{ts,tsx}"],
+  theme: {
+    extend: {
+      colors: {
+        brand: {
+          50: "#F0FBCD",
+          100: "#E9F8B7",
+          200: "#DDF73E",
+          300: "#DDF73E",
+          400: "#D3F444",
+          500: "#C9F24C",
+          600: "#93B52C",
+          700: "#5F7A0E",
+          800: "#43580A",
+          900: "#2F3E08",
+        },
+        clay: {
+          50: "#FBE3DE",
+          100: "#F7D0C8",
+          500: "#E1543A",
+          600: "#C9432D",
+          700: "#A33420",
+        },
+        attention: {
+          50: "#FCEFD8",
+          100: "#F8E2B8",
+          500: "#EDA122",
+          600: "#C9840F",
+          700: "#8A5A05",
+        },
+        ink: "#111116",
+        canvas: "#EFEFE4",
+        panel: "#FFFFFF",
+        card: "#F4F4F8",
+      },
+      boxShadow: {
+        soft: "0 10px 30px rgba(17, 17, 22, 0.06)",
+        panel: "0 1px 2px rgba(17, 17, 22, 0.04)",
+      },
+    },
+  },
+  plugins: [],
+};
+export default config;

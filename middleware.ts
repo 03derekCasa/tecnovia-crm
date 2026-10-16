@@ -1,0 +1,63 @@
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { NextResponse, type NextRequest } from "next/server";
+
+// Todas las áreas privadas del workspace requieren sesión.
+const PROTECTED_PREFIXES = [
+  "/dashboard",
+  "/contacts",
+  "/companies",
+  "/requests",
+  "/opportunities",
+  "/team",
+  "/payroll",
+  "/employee-requests",
+  "/calendar",
+  "/me",
+  "/documents",
+  "/my-payroll",
+  "/settings",
+];
+
+export async function middleware(request: NextRequest) {
+  const response = NextResponse.next({ request: { headers: request.headers } });
+  const isProtected = PROTECTED_PREFIXES.some((p) => request.nextUrl.pathname.startsWith(p));
+  if (!isProtected) return response;
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) { return request.cookies.get(name)?.value; },
+        set(name: string, value: string, options: CookieOptions) { response.cookies.set({ name, value, ...options }); },
+        remove(name: string, options: CookieOptions) { response.cookies.set({ name, value: "", ...options }); },
+      },
+    }
+  );
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) {
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("redirectTo", request.nextUrl.pathname);
+    return NextResponse.redirect(loginUrl);
+  }
+  return response;
+}
+
+export const config = {
+  matcher: [
+    "/dashboard/:path*",
+    "/contacts/:path*",
+    "/companies/:path*",
+    "/requests/:path*",
+    "/opportunities/:path*",
+    "/team/:path*",
+    "/payroll/:path*",
+    "/employee-requests/:path*",
+    "/calendar/:path*",
+    "/me/:path*",
+    "/documents/:path*",
+    "/my-payroll/:path*",
+    "/settings/:path*",
+  ],
+};

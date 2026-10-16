@@ -1,0 +1,59 @@
+import { clsx } from "clsx";
+import { Check, CircleDot, Clock3, Minus, X, AlertTriangle } from "lucide-react";
+
+const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
+  NEW: { wrap: "crm-status-lime", icon: CircleDot },
+  IN_PROGRESS: { wrap: "crm-status-amber", icon: Clock3 },
+  CONTACTED: { wrap: "crm-status-neutral", icon: Check },
+  COMPLETED: { wrap: "crm-status-lime", icon: Check },
+  CANCELLED: { wrap: "crm-status-clay", icon: X },
+  PENDING: { wrap: "crm-status-amber", icon: Clock3 },
+  APPROVED: { wrap: "crm-status-lime", icon: Check },
+  REJECTED: { wrap: "crm-status-clay", icon: X },
+  ACCEPTED: { wrap: "crm-status-lime", icon: Check },
+  DECLINED: { wrap: "crm-status-clay", icon: X },
+  DRAFT: { wrap: "crm-status-neutral", icon: Minus },
+  PUBLISHED: { wrap: "crm-status-lime", icon: Check },
+  QUALIFIED: { wrap: "crm-status-lime", icon: Check },
+  PROPOSITION: { wrap: "crm-status-amber", icon: Clock3 },
+  WON: { wrap: "crm-status-lime", icon: Check },
+  LOST: { wrap: "crm-status-clay", icon: X },
+  HIRED: { wrap: "crm-status-lime", icon: Check },
+  INTERVIEW: { wrap: "crm-status-amber", icon: Clock3 },
+  OFFER: { wrap: "crm-status-lime", icon: CircleDot },
+  OVERDUE: { wrap: "crm-status-clay", icon: AlertTriangle },
+};
+
+const STATUS_LABELS: Record<string, string> = {
+  NEW: "Nueva",
+  IN_PROGRESS: "En progreso",
+  CONTACTED: "Contactado",
+  COMPLETED: "Completada",
+  CANCELLED: "Cancelada",
+  PENDING: "Pendiente",
+  APPROVED: "Aprobada",
+  REJECTED: "Rechazada",
+  ACCEPTED: "Aceptada",
+  DECLINED: "Rechazada",
+  DRAFT: "Borrador",
+  PUBLISHED: "Publicada",
+  QUALIFIED: "Cualificada",
+  PROPOSITION: "Propuesta",
+  WON: "Ganada",
+  LOST: "Perdida",
+  HIRED: "Contratado",
+  INTERVIEW: "Entrevista",
+  OFFER: "Oferta",
+  OVERDUE: "Vencida",
+};
+
+export function StatusBadge({ status, label }: { status: string; label?: string }) {
+  const style = STATUS_STYLES[status] ?? { wrap: "crm-status-neutral", icon: CircleDot };
+  const Icon = style.icon;
+  return (
+    <span className={clsx("inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-bold", style.wrap)}>
+      <Icon size={11} strokeWidth={2.2} aria-hidden="true" />
+      {label ?? STATUS_LABELS[status] ?? status}
+    </span>
+  );
+}

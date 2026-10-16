@@ -1,0 +1,117 @@
+import { listCalendarData } from "@/lib/services/hr";
+import { TeamCalendar } from "@/components/calendar/team-calendar";
+import { AbsenceRequestForm } from "@/components/calendar/absence-request-form";
+import { CoverageOfferButton } from "@/components/calendar/coverage-offer-button";
+import { StatusBadge } from "@/components/ui/badge";
+import { Umbrella, UserCheck, Check, X, HandHeart, Send } from "lucide-react";
+import { reviewAbsenceAction, answerCoverageAction } from "./actions";
+import { format } from "date-fns";
+
+const TYPE_LABELS: Record<string,string> = { VACATION:"Vacaciones", PERSONAL:"Asunto personal", MEDICAL:"Médica", REMOTE:"Teletrabajo", OTHER:"Otra" };
+
+export default async function CalendarPage() {
+  const data = await listCalendarData();
+  const isAdmin = data.role === "ADMIN";
+  const today = new Date().toISOString().slice(0, 10);
+
+  const ownAbsences = data.absences.filter((a:any) => a.employee_id === data.userId);
+  const visibleAbsences = isAdmin ? data.absences : ownAbsences;
+  const pending = visibleAbsences.filter((a:any)=>a.status === "PENDING");
+
+  // Con el nuevo flujo, requester_id es el compañero que se ofrece y
+  // requested_cover_user_id es la persona que estará ausente.
+  const incomingCoverage = data.coverages.filter((c:any)=>c.requested_cover_user_id === data.userId && c.status === "PENDING");
+  const outgoingCoverage = data.coverages.filter((c:any)=>c.requester_id === data.userId);
+  const offeredAbsenceIds = new Set(outgoingCoverage.filter((c:any)=>c.status !== "CANCELLED").map((c:any)=>c.absence_id));
+
+  const availableForCoverage = isAdmin ? [] : data.absences
+    .filter((a:any) => a.employee_id !== data.userId)
+    .filter((a:any) => ["PENDING", "APPROVED"].includes(a.status))
+    .filter((a:any) => a.end_date >= today)
+    .filter((a:any) => !offeredAbsenceIds.has(a.id))
+    .slice(0, 8);
+
+  return (
+    <div className="space-y-5">
+      <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+        <div>
+          <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand-600">Disponibilidad</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Calendario y ausencias</h2>
+          <p className="mt-1 text-xs text-[#55545F]">Solicita permisos y deja que el equipo se coordine mediante ofertas voluntarias de cobertura.</p>
+        </div>
+        <div className="flex gap-2">
+          <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-[#55545F] shadow-sm ring-1 ring-[#E3E2EC]"><b className="text-attention-700">{pending.length}</b> pendientes</span>
+          <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-[#55545F] shadow-sm ring-1 ring-[#E3E2EC]"><b className="text-brand-600">{incomingCoverage.length}</b> ofertas de cobertura</span>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[1.35fr_.65fr]">
+        <TeamCalendar absences={data.absences as any} currentUserId={data.userId} />
+
+        <div className="space-y-4">
+          <AbsenceRequestForm openByDefault={!isAdmin && ownAbsences.length === 0} />
+
+          {!isAdmin && availableForCoverage.length > 0 && (
+            <section className="crm-card rounded-2xl p-4">
+              <div className="flex items-center gap-2"><HandHeart size={15} className="text-brand-700"/><h3 className="text-xs font-bold text-[#111116]">Compañeros que necesitan cobertura</h3></div>
+              <p className="mt-1 text-[10px] leading-4 text-[#8A8996]">Si estás disponible, puedes ofrecerte. El compañero ausente decidirá si acepta tu cobertura.</p>
+              <div className="mt-3 space-y-2">
+                {availableForCoverage.map((a:any) => {
+                  const employeeName = a.employee ? ([a.employee.first_name,a.employee.last_name].filter(Boolean).join(" ") || a.employee.email) : "Compañero";
+                  return (
+                    <div key={a.id} className="rounded-xl border border-[#D2D1DD] p-3">
+                      <div className="flex items-start justify-between gap-3">
+                        <div>
+                          <p className="text-xs font-bold text-[#111116]">{employeeName}</p>
+                          <p className="mt-1 text-[10px] text-[#55545F]">{TYPE_LABELS[a.type] || a.type} · {format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}</p>
+                          {a.reason && <p className="mt-1 text-[10px] text-[#8A8996]">{a.reason}</p>}
+                        </div>
+                        <StatusBadge status={a.status}/>
+                      </div>
+                      <CoverageOfferButton absenceId={a.id}/>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}
+
+          {incomingCoverage.length > 0 && (
+            <section className="crm-card rounded-2xl p-4">
+              <div className="flex items-center gap-2"><UserCheck size={15} className="text-brand-600"/><h3 className="text-xs font-bold text-[#111116]">Ofertas recibidas</h3></div>
+              <p className="mt-1 text-[10px] text-[#8A8996]">Tus compañeros se han ofrecido para cubrir tus ausencias.</p>
+              <div className="mt-3 space-y-2">
+                {incomingCoverage.map((c:any)=><div key={c.id} className="rounded-xl border border-[#D2D1DD] p-3">
+                  <p className="text-xs font-bold text-[#111116]">{[c.requester?.first_name,c.requester?.last_name].filter(Boolean).join(" ") || c.requester?.email}</p>
+                  <p className="mt-1 text-[10px] text-[#55545F]">Se ofrece para {c.absences?.start_date} → {c.absences?.end_date}</p>
+                  {c.message&&<p className="mt-2 text-[10px] text-[#55545F]">“{c.message}”</p>}
+                  <div className="mt-3 flex gap-2">
+                    <form action={answerCoverageAction.bind(null,c.id,"ACCEPTED")}><button className="inline-flex items-center gap-1 rounded-lg bg-brand-50 px-2.5 py-1.5 text-[9px] font-bold text-brand-700"><Check size={11}/> Aceptar</button></form>
+                    <form action={answerCoverageAction.bind(null,c.id,"DECLINED")}><button className="inline-flex items-center gap-1 rounded-lg bg-clay-50 px-2.5 py-1.5 text-[9px] font-bold text-clay-700"><X size={11}/> Rechazar</button></form>
+                  </div>
+                </div>)}
+              </div>
+            </section>
+          )}
+
+          {!isAdmin && outgoingCoverage.length > 0 && (
+            <section className="crm-card rounded-2xl p-4">
+              <div className="flex items-center gap-2"><Send size={14} className="text-[#55545F]"/><h3 className="text-xs font-bold text-[#111116]">Mis ofertas de cobertura</h3></div>
+              <div className="mt-3 space-y-2">
+                {outgoingCoverage.slice(0,5).map((c:any)=><div key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#F4F4F8] px-3 py-2"><div><p className="text-[10px] font-semibold text-[#55545F]">{c.absences?.start_date} → {c.absences?.end_date}</p><p className="text-[9px] text-[#8A8996]">Oferta enviada</p></div><StatusBadge status={c.status}/></div>)}
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
+
+      <section className="crm-card overflow-hidden rounded-2xl">
+        <div className="flex items-center justify-between border-b border-[#E3E2EC] px-5 py-4"><div className="flex items-center gap-2"><Umbrella size={15} className="text-brand-600"/><h3 className="text-sm font-bold text-[#111116]">{isAdmin ? "Solicitudes de ausencia" : "Mis ausencias"}</h3></div></div>
+        <div className="divide-y divide-[#E3E2EC]">{visibleAbsences.slice().reverse().map((a:any)=>{
+          const employeeName = a.employee ? ([a.employee.first_name,a.employee.last_name].filter(Boolean).join(" ") || a.employee.email) : "Tú";
+          return <div key={a.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-[#111116]">{isAdmin ? `${employeeName} · ` : ""}{TYPE_LABELS[a.type] || a.type}</p><StatusBadge status={a.status}/></div><p className="mt-1 text-[10px] text-[#8A8996]">{format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}{a.reason ? ` · ${a.reason}` : ""}</p></div>{isAdmin && a.status==="PENDING"&&<div className="flex gap-2"><form action={reviewAbsenceAction.bind(null,a.id,"APPROVED")}><button className="inline-flex items-center gap-1 rounded-xl bg-brand-50 px-3 py-2 text-[9px] font-bold text-brand-700 hover:bg-brand-100"><Check size={11}/> Aprobar</button></form><form action={reviewAbsenceAction.bind(null,a.id,"REJECTED")}><button className="inline-flex items-center gap-1 rounded-xl bg-clay-50 px-3 py-2 text-[9px] font-bold text-clay-700 hover:bg-clay-100"><X size={11}/> Rechazar</button></form></div>}</div>;
+        })}{visibleAbsences.length===0&&<p className="px-5 py-10 text-center text-xs text-[#8A8996]">Sin ausencias registradas.</p>}</div>
+      </section>
+    </div>
+  );
+}
