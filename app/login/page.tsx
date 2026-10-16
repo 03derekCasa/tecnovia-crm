@@ -1,12 +1,12 @@
 "use client";
 
-import { useState } from "react";
+import { Suspense, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
 import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 
-export default function LoginPage() {
+function LoginContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const supabase = createClient();
@@ -87,5 +87,26 @@ export default function LoginPage() {
         </section>
       </div>
     </div>
+  );
+}
+
+function LoginFallback() {
+  return (
+    <div className="min-h-screen bg-[#EFEFE4] p-4 sm:p-6">
+      <div className="mx-auto flex min-h-[calc(100vh-32px)] max-w-6xl items-center justify-center overflow-hidden rounded-[28px] border border-[#D2D1DD] bg-white shadow-soft">
+        <div className="text-center">
+          <div className="mx-auto h-9 w-9 animate-spin rounded-full border-2 border-[#D2D1DD] border-t-[#111116]" />
+          <p className="mt-4 text-sm font-medium text-[#55545F]">Cargando acceso…</p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function LoginPage() {
+  return (
+    <Suspense fallback={<LoginFallback />}>
+      <LoginContent />
+    </Suspense>
   );
 }
