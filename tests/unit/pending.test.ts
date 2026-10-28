@@ -4,7 +4,9 @@ import {
   GROUP_STATUSES,
   MAX_PENDING_ITEMS,
   PENDING_STATUS_OPTIONS,
+  filterByAmount,
   invoiceItem,
+  madridDayStartUtc,
   opportunityItem,
   orderItem,
   parsePendingFilters,
@@ -137,5 +139,31 @@ describe("invoicing predicates shared with the dashboard", () => {
         { quantity: 3, quantity_invoiced: 0, line_total: "10.00" },
       ]),
     ).toBe("70.00");
+  });
+});
+
+describe("filterByAmount", () => {
+  const at = (amount: string): PendingItem => ({ id: amount, title: "", customer: null, detail: "", amount, href: "/", hint: "", status: null });
+  const items = [at("10.00"), at("40.50"), at("100.00")];
+
+  it("filters on the displayed (unbilled) amount, bounds inclusive", () => {
+    expect(filterByAmount(items, "40.5", "100").map((i) => i.amount)).toEqual(["40.50", "100.00"]);
+    expect(filterByAmount(items, undefined, "40.49").map((i) => i.amount)).toEqual(["10.00"]);
+    expect(filterByAmount(items)).toHaveLength(3);
+  });
+});
+
+describe("madridDayStartUtc", () => {
+  it("maps a Madrid day start to UTC in winter and summer", () => {
+    expect(madridDayStartUtc("2026-01-15")).toBe("2026-01-14T23:00:00.000Z");
+    expect(madridDayStartUtc("2026-07-15")).toBe("2026-07-14T22:00:00.000Z");
+  });
+
+  it("handles the DST changes and the day after", () => {
+    // Clocks go forward on 2026-03-29 and back on 2026-10-25.
+    expect(madridDayStartUtc("2026-03-29")).toBe("2026-03-28T23:00:00.000Z");
+    expect(madridDayStartUtc("2026-03-29", 1)).toBe("2026-03-29T22:00:00.000Z");
+    expect(madridDayStartUtc("2026-10-25")).toBe("2026-10-24T22:00:00.000Z");
+    expect(madridDayStartUtc("2026-10-25", 1)).toBe("2026-10-25T23:00:00.000Z");
   });
 });

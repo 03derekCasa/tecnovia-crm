@@ -45,6 +45,7 @@ const MAX_CUSTOMER_LENGTH = 100;
 export const GROUP_STATUSES: Record<PendingGroupKey, readonly string[]> = {
   quotesPending: ["DRAFT", "SENT"],
   ordersPending: ["CONFIRMED", "PROCESSING", "READY"],
+  /** Also the status list queried for the group: orders are created CONFIRMED and DRAFT is never persisted. */
   toDeliver: ["CONFIRMED", "PROCESSING", "READY", "PARTIALLY_INVOICED", "INVOICED"],
   toInvoice: ["CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED"],
   invoicesToCollect: ["ISSUED", "PARTIALLY_PAID"],
@@ -81,6 +82,39 @@ export function parsePendingFilters(sp: Record<string, Param>): PendingFilters {
     minAmount: amountParam(sp.minAmount),
     maxAmount: amountParam(sp.maxAmount),
   };
+}
+
+/** Keeps items whose displayed amount is within the (inclusive) bounds. */
+export function filterByAmount(items: PendingItem[], min?: string, max?: string): PendingItem[] {
+  return items.filter((i) => (!min || new Decimal(i.amount).gte(min)) && (!max || new Decimal(i.amount).lte(max)));
+}
+
+const MADRID_PARTS = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Europe/Madrid",
+  hourCycle: "h23",
+  year: "numeric",
+  month: "2-digit",
+  day: "2-digit",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+});
+
+/** Milliseconds Europe/Madrid is ahead of UTC at the given instant (3600000 in winter, 7200000 in summer). */
+function madridOffsetMs(instant: number): number {
+  const p: Record<string, number> = Object.fromEntries(MADRID_PARTS.formatToParts(new Date(instant)).map((x) => [x.type, Number(x.value)]));
+  const { year = 0, month = 1, day = 1, hour = 0, minute = 0, second = 0 } = p;
+  return Date.UTC(year, month - 1, day, hour, minute, second) -Math.floor(instant / 1000) * 1000;
+}
+
+/** The UTC instant (ISO string) at which the Madrid calendar day `isoDate + addDays` starts. */
+export function madridDayStartUtc(isoDate: string, addDays = 0): string {
+  const [y = 0, m = 1, d = 1] = isoDate.split("-").map(Number);
+  const localMidnight = Date.UTC(y, m - 1, d + addDays);
+  // Two passes settle the offset even when the guess falls on the other side of a DST change.
+  let instant = localMidnight - madridOffsetMs(localMidnight);
+  instant = localMidnight - madridOffsetMs(instant);
+  return new Date(instant).toISOString();
 }
 
 /** Count and exact total over every matching item; only the first (most urgent) ones are kept. */

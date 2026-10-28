@@ -4,7 +4,9 @@ import { dbErrorMessage } from "@/lib/sales/errors";
 import { INVOICEABLE_ORDER_STATUSES, hasQuantityToInvoice } from "@/lib/sales/attention";
 import {
   GROUP_STATUSES,
+  filterByAmount,
   invoiceItem,
+  madridDayStartUtc,
   opportunityItem,
   orderItem,
   quoteItem,
@@ -40,12 +42,14 @@ async function fetchAll<T>(build: () => Query): Promise<T[]> {
 }
 
 /** Customer, document date and amount filters shared by every group. */
-function applyCommon(query: Query, f: PendingFilters, columns: { date: string; amount: string; customer?: boolean }): Query {
+function applyCommon(query: Query, f: PendingFilters, columns: { date: string; amount?: string; customer?: boolean }): Query {
   if (columns.customer !== false && f.customer) query = query.or(orIlike(["customer_name"], f.customer));
-  if (f.from) query = query.gte(columns.date, f.from);
-  if (f.to) query = query.lte(columns.date, columns.date === "created_at" ? `${f.to}T23:59:59.999` : f.to);
-  if (f.minAmount) query = query.gte(columns.amount, f.minAmount);
-  if (f.maxAmount) query = query.lte(columns.amount, f.maxAmount);
+  // `created_at` is a timestamp: the Madrid days map to UTC instants, `to` exclusive at the next Madrid midnight.
+  const timestamp = columns.date === "created_at";
+  if (f.from) query = query.gte(columns.date, timestamp ? madridDayStartUtc(f.from) : f.from);
+  if (f.to) query = timestamp ? query.lt(columns.date, madridDayStartUtc(f.to, 1)) : query.lte(columns.date, f.to);
+  if (columns.amount && f.minAmount) query = query.gte(columns.amount, f.minAmount);
+  if (columns.amount && f.maxAmount) query = query.lte(columns.amount, f.maxAmount);
   return query;
 }
 
@@ -62,7 +66,7 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
   const group = async (key: PendingGroupKey, run: () => Promise<PendingItem[]>): Promise<PendingGroup> =>
     f.status && !GROUP_STATUSES[key].includes(f.status) ? empty() : summarizeItems(await run());
 
-  const documents = (table: string, select: string, columns: { date: string; amount: string }): Query => {
+  const documents = (table: string, select: string, columns: { date: string; amount?: string }): Query => {
     let query = supabase.from(table).select(select);
     if (salespersonId) query = query.eq("salesperson_id", salespersonId);
     if (f.status) query = query.eq("status", f.status);
@@ -89,8 +93,8 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
   const toDeliver = () =>
     fetchAll<Parameters<typeof orderItem>[0]>(() =>
       documents("sales_orders", "id, number, customer_name, status, order_date, total", { date: "order_date", amount: "total" })
+        .in("status", GROUP_STATUSES.toDeliver)
         .is("delivered_at", null)
-        .neq("status", "CANCELLED")
         .order("order_date")
         .order("id"),
     ).then((rows) => rows.map((o) => orderItem(o, "Marcar entregado")));
@@ -100,15 +104,20 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
       documents(
         "sales_orders",
         "id, number, customer_name, status, order_date, total, sales_order_lines(quantity, quantity_invoiced, line_total)",
-        { date: "order_date", amount: "total" },
+        // No SQL amount filter: the amount shown is the unbilled value, filtered below.
+        { date: "order_date" },
       )
         .in("status", INVOICEABLE_ORDER_STATUSES)
         .order("order_date")
         .order("id"),
     ).then((rows) =>
-      rows
-        .filter((o) => hasQuantityToInvoice(o.sales_order_lines))
-        .map((o) => orderItem(o, "Crear factura", remainingValue(o.sales_order_lines))),
+      filterByAmount(
+        rows
+          .filter((o) => hasQuantityToInvoice(o.sales_order_lines))
+          .map((o) => orderItem(o, "Crear factura", remainingValue(o.sales_order_lines))),
+        f.minAmount,
+        f.maxAmount,
+      ),
     );
 
   const invoices = (overdue: boolean) =>
@@ -118,11 +127,11 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
       return (overdue ? query.lt("due_date", today) : query.gte("due_date", today)).order("due_date").order("id");
     }).then((rows) => rows.map((i) => invoiceItem(i, overdue)));
 
-  // Opportunities are admin-only (RLS) and carry no salesperson, customer name or status of these kinds,
-  // so those filters cannot match them.
+  // Opportunities are admin-only (RLS). The salesperson is their owner (a profile, like `salespeople`); they
+  // have no customer name or document status, so those filters cannot match them.
   const opportunities = () =>
-    fetchAll<Parameters<typeof opportunityItem>[0]>(() =>
-      applyCommon(
+    fetchAll<Parameters<typeof opportunityItem>[0]>(() => {
+      const query = applyCommon(
         // Left embed + is null = no quote at all, like the dashboard's attention list.
         supabase
           .from("opportunities")
@@ -131,11 +140,10 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
           .is("sales_quotes", null),
         f,
         { date: "created_at", amount: "value", customer: false },
-      )
-        .order("created_at")
-        .order("id"),
-    ).then((rows) => rows.map(opportunityItem));
-  const opportunitiesApply = permissions.isAdmin && !f.salespersonId && !f.customer && !f.status;
+      );
+      return (salespersonId ? query.eq("owner_id", salespersonId) : query).order("created_at").order("id");
+    }).then((rows) => rows.map(opportunityItem));
+  const opportunitiesApply = permissions.isAdmin && !f.customer && !f.status;
 
   const none = Promise.resolve(empty());
   const [quotesPending, ordersPending, toDeliverGroup, toInvoiceGroup, invoicesToCollect, invoicesOverdue, opportunitiesWithoutQuote] =

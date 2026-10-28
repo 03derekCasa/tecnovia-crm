@@ -20,6 +20,7 @@ export function PendingFiltersBar({
 }) {
   const filtering = Object.values(filters).some(Boolean);
   return (
+    <div className="space-y-1.5">
     <form className="crm-toolbar flex flex-wrap items-end gap-3" role="search" aria-label="Filtrar pendientes">
       {showSalesperson && (
         <div className="min-w-48">
@@ -56,5 +57,7 @@ export function PendingFiltersBar({
       <button className="rounded-[9px] bg-[#111116] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
       {filtering && <Link href="/sales/pending" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-[#55545F] hover:bg-[#F4F4F8]">Limpiar</Link>}
     </form>
+    {filters.status && <p className="crm-help">Los grupos que no admiten ese estado aparecen vacíos.</p>}
+    </div>
   );
 }
