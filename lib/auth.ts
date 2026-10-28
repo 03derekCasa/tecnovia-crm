@@ -23,6 +23,10 @@ export type CurrentProfile = {
   signature_storage_path: string | null;
   signature_updated_at: string | null;
   notes: string | null;
+  sales_enabled: boolean;
+  can_view_costs: boolean;
+  can_manage_invoices: boolean;
+  can_manage_products: boolean;
 };
 
 export async function getCurrentUserAndProfile() {
@@ -58,6 +62,10 @@ export async function getCurrentUserAndProfile() {
     signature_storage_path: null,
     signature_updated_at: null,
     notes: null,
+    sales_enabled: false,
+    can_view_costs: false,
+    can_manage_invoices: false,
+    can_manage_products: false,
   };
 
   return { user, profile: (profile as CurrentProfile | null) ?? fallback };

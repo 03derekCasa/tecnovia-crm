@@ -1,0 +1,74 @@
+import type { InvoiceStatus, PaymentMethod, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
+
+/** Business date (YYYY-MM-DD) in Europe/Madrid, matching `sales_today()` in SQL. */
+export function madridToday(): string {
+  return new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Europe/Madrid",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).format(new Date());
+}
+
+export function effectiveQuoteStatus(
+  q: { status: QuoteStatus; valid_until: string },
+  today: string = madridToday(),
+): QuoteStatus {
+  return q.status === "SENT" && q.valid_until < today ? "EXPIRED" : q.status;
+}
+
+export function effectiveInvoiceStatus(
+  i: { status: InvoiceStatus; due_date: string },
+  today: string = madridToday(),
+): InvoiceStatus {
+  return (i.status === "ISSUED" || i.status === "PARTIALLY_PAID") && i.due_date < today ? "OVERDUE" : i.status;
+}
+
+export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
+  DRAFT: "Borrador",
+  SENT: "Enviado",
+  ACCEPTED: "Aceptado",
+  REJECTED: "Rechazado",
+  EXPIRED: "Caducado",
+  CANCELLED: "Cancelado",
+};
+
+export const ORDER_STATUS_LABELS: Record<SalesOrderStatus, string> = {
+  DRAFT: "Borrador",
+  CONFIRMED: "Confirmado",
+  PROCESSING: "En preparación",
+  READY: "Listo",
+  DELIVERED: "Entregado",
+  PARTIALLY_INVOICED: "Facturado parcialmente",
+  INVOICED: "Facturado",
+  CANCELLED: "Cancelado",
+};
+
+export const INVOICE_STATUS_LABELS: Record<InvoiceStatus, string> = {
+  DRAFT: "Borrador",
+  ISSUED: "Emitida",
+  PARTIALLY_PAID: "Pagada parcialmente",
+  PAID: "Pagada",
+  OVERDUE: "Vencida",
+  CANCELLED: "Cancelada",
+};
+
+export const PAYMENT_METHOD_LABELS: Record<PaymentMethod, string> = {
+  CASH: "Efectivo",
+  CARD: "Tarjeta",
+  TRANSFER: "Transferencia",
+  OTHER: "Otro",
+};
+
+const ORDER_STEPS: SalesOrderStatus[] = ["CONFIRMED", "PROCESSING", "READY", "DELIVERED"];
+
+/**
+ * Manual order transitions allowed by SQL `set_order_status` (cancellation is a separate action):
+ * forward-only along CONFIRMED > PROCESSING > READY > DELIVERED (steps may be skipped); once invoicing
+ * started only the delivery can still be recorded.
+ */
+export function nextOrderStatuses(status: SalesOrderStatus, deliveredAt?: string | null): SalesOrderStatus[] {
+  if (status === "PARTIALLY_INVOICED" || status === "INVOICED") return deliveredAt ? [] : ["DELIVERED"];
+  if (status === "CANCELLED") return [];
+  return ORDER_STEPS.slice(ORDER_STEPS.indexOf(status) + 1);
+}
