@@ -16,9 +16,12 @@ Landing -> Request -> Opportunity -> Quote -> Sales order -> Invoice -> Payment
 - Stack: Next.js 14 App Router, TypeScript, Tailwind, Supabase (Postgres + RLS). No new UI kit, colours or fonts.
 - Business logic lives in Postgres: `security definer` RPC functions plus triggers. Next.js server actions validate
   input with Zod (`lib/validations/sales.ts`), call the RPC through the session client and return an
-  `ActionResult` (`{ ok, message, id?, fieldErrors? }`) that the client turns into a toast.
-- Sales code never uses `createAdminClient()`. It uses `createServerSupabaseClient()` (RLS applies) and `.rpc(...)`.
-  `SUPABASE_SERVICE_ROLE_KEY` stays server-only and is not used by the module.
+  `ActionResult` (`{ ok: true, message, data? }` or `{ ok: false, message, fieldErrors? }`, `lib/sales/types.ts`) that the
+  client turns into a toast.
+- Sales code uses `createServerSupabaseClient()` (RLS applies) and `.rpc(...)`. The single sanctioned exception is
+  `lib/services/sales/settings.ts`: the private `branding` bucket has no `storage.objects` policies, so the logo is uploaded,
+  downloaded and signed with `createAdminClient()` (service-role key), always after an explicit check (`requireAdmin()` to
+  upload, `requireSalesPermission()` to read). `SUPABASE_SERVICE_ROLE_KEY` stays server-only; no other sales code uses it.
 - Every write to quotes, orders, invoices and payments goes through an RPC (there are no write policies on those tables).
 - Every new SQL function sets `search_path = public` and `statement_timeout = '5s'` and raises Spanish user-facing
   errors with `errcode = 'P0001'`; the messages are surfaced to the user.
@@ -112,7 +115,7 @@ Flags on `profiles`. ADMIN implicitly has all of them. Only an ADMIN can change 
 |---|---|
 | `sales_enabled` | Can use the module: create/edit own quotes, move orders, search customers/products, create customers from the autocomplete. Prerequisite for the other three. |
 | `can_view_costs` | Sees `products.cost_price` (otherwise only `products_catalog`). |
-| `can_manage_invoices` | Sees all quotes and orders (not only own), creates invoices, registers payments, sees invoices, payments and invoice-based figures. |
+| `can_manage_invoices` | Sees and acts on all quotes and orders, not only own: `sales_can_access` (0008) lets them edit, send, accept, confirm and cancel any quote and move or cancel any order. Also creates invoices, registers payments, sees invoices, payments and invoice-based figures. |
 | `can_manage_products` | Creates/edits products and categories. Products have no DELETE policy: deactivate instead. |
 
 SQL helpers (`can_sell()`, `can_view_costs()`, `can_manage_invoices()`, `can_manage_products()`) are `security definer`
@@ -205,7 +208,12 @@ and `service_role`).
 7. Admin can void a payment or cancel an invoice with a reason.
 8. Every mutation: `SubmitButton` / pending flag disabled while the request runs -> `ActionResult` -> toast -> `router.refresh()` or
    `router.push()`. On React 18.3 `startTransition(async ...)` does not track awaited work, so client mutations use a `useState`
-   pending flag (shared hook `components/sales/use-sales-mutation.ts`).
+   pending flag. Record actions (quote, order, invoice, payment) share `components/sales/use-sales-mutation.ts`: `run(action,
+   { onFieldErrors, onSuccess })` resolves true on success, so a `ConfirmDialog` stays open with its reason on failure;
+   `onSuccess` (e.g. `router.push` after "Confirmar venta") replaces the refresh and keeps the action pending until the page changes.
+   Cancelling a quote or order asks for an optional reason, stored by `set_quote_status` / `set_order_status` (`p_reason`).
+   Shared status sets live in `lib/sales/status.ts` (`INVOICEABLE_ORDER_STATUSES`, `RECEIVABLE_INVOICE_STATUSES`,
+   `openQuotesFilter(today)`); paged reads use `fetchAllPages` (`lib/services/sales/fetch-all.ts`).
 9. Every record shows `DocumentChain`: Solicitud -> Oportunidad -> Presupuesto -> Pedido -> Factura(s).
 
 Dashboard (`/sales`): KPIs (invoiced this month, open quotes, orders to invoice, receivable, overdue, average ticket, conversion,
@@ -304,8 +312,9 @@ Rulings taken during implementation (progress log):
 - `vitest` `hookTimeout: 60000` (PGlite setup applies 0001-0009 per file); a migrated-snapshot cache was deferred.
 - Customer stats: with `can_manage_invoices` use invoice totals (sold, pending, average, last purchase); without, use non-cancelled
   order totals ("Total pedido") and hide "Pendiente de cobro".
-- Dashboard attention gains the kind `customer` (>= 2 pending documents, lowest priority); capped sources are queried separately so a
-  100-row cap cannot hide higher priority items.
+- Dashboard attention gains the kind `CUSTOMER_PENDING` (>= 2 pending documents, lowest priority; a document with both a contact
+  and a company counts for each, like the customer list); capped sources are queried separately so a 100-row cap cannot hide
+  higher priority items.
 - Pending page: amount filter on "Pendientes de facturar" uses the unbilled value; salesperson filter applies to opportunities via
   `owner_id`; date bounds at Europe/Madrid midnight; delivery group uses an explicit status list.
 
@@ -321,8 +330,10 @@ Out of scope for this MVP (the structure allows them):
 - Fiscal compliance (VeriFactu / TicketBAI); PDFs make no such claim.
 - AI agents (section 12), which need an `audit_log` table first.
 - Optional: regenerate `database.types.ts` (needs Supabase CLI access); SQL aggregates for the pending page and customer list;
-  downscale the 374 KB fallback logo; migrate `order-actions.tsx` and `quote-actions.tsx` to `use-sales-mutation.ts` (they still duplicate its
-  running/refresh/toast logic; only `invoice-actions.tsx` and `payment-form.tsx` use it).
+  downscale the 374 KB fallback logo.
+- SQL guard against re-sending an expired quote (a draft reopened from an expired quote and sent with the old `valid_until`): needs a
+  new migration 0010 in `set_quote_status`. Today only the UI blocks it ("Marcar como enviado" is disabled with
+  "Actualiza «Válido hasta» antes de enviarlo.").
 
 ## 12. Known issues
 
@@ -330,7 +341,12 @@ Out of scope for this MVP (the structure allows them):
 - `register_payment` idempotency can return the id of a voided payment and ignores who the caller is; the same key racing on two
   different invoices surfaces a raw unique-violation error.
 - Stock restore on cancelling a delivered order uses the product's current `track_stock` flag.
-- The `orders_to_invoice` KPI from `sales_report` counts orders that the attention list excludes (DRAFT / fully invoiced), so figures can differ.
+- The `orders_to_invoice` KPI from `sales_report` is defined as `status not in (CANCELLED, INVOICED)` while the attention list, the
+  pending page and the orders "Por facturar" filter use `INVOICEABLE_ORDER_STATUSES` (plus "some line has quantity left"
+  for attention and pending). DRAFT is never stored and INVOICED is set exactly when nothing remains, so the definitions differ but
+  the result is the same.
+- List pages (`listQuotes`, `listOrders`, `listInvoices`, `listPayments`, `listProducts`) are not paginated: PostgREST caps each
+  response at 1000 rows, so older rows silently drop out past that.
 - Customer stats and `listCustomers` scan documents on each request; `contact_id.in(...)` URLs get long for companies with about 200+ contacts.
 - Pending page loads everything and aggregates in memory; no service-level query tests. The "Oportunidades sin presupuesto" group relies
   on a PostgREST anti-join (`sales_quotes!left(id)` + `is(sales_quotes, null)`) and two stacked `.or()` filters: verify it in the browser.
@@ -340,8 +356,13 @@ Out of scope for this MVP (the structure allows them):
 - Logo: bucket has no `allowed_mime_types` / `file_size_limit` (checked in the app only); the form's accept list/help text is not derived
   from `LOGO_EXTENSIONS`.
 - The product 23505 message is not field specific; `CREDIT_NOTE` / `DOWN_PAYMENT` PDF titles are latent.
-- Combobox details: the create row can look selected while loading; quick-create Enter ignores IME composition.
-- `tsconfig.tsbuildinfo` is a tracked build artefact (never commit its changes); `vitest.config.mts` is not covered by the `tsc` include.
+- Combobox details: the create row can look selected while loading; quick-create Enter ignores IME composition; the
+  `RemoteSearchSelect` status messages ("Buscando…", "Sin resultados") are live regions mounted conditionally, so some screen readers
+  do not announce them.
+- Quote line errors are keyed by line index (`lines.0.quantity`): after reordering lines they point at the wrong line until the next submit.
+- `/sales/pending` amounts mean different things per group: quote and order totals, the unbilled value for "Pendientes de facturar",
+  the amount due for invoices and the opportunity value; the min/max filter applies to the amount shown.
+- `vitest.config.mts` is not covered by the `tsc` include.
 
 ## 13. AI agents analysis (section 41)
 

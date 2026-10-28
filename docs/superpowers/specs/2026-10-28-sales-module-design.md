@@ -162,7 +162,7 @@ A trigger on `payments` (insert/update) recomputes `invoices.amount_paid` from n
 | `contacts`, `companies` | existing admin policy + new `can_sell()` select | new `can_sell()` insert (create customer from autocomplete); update stays admin |
 | `opportunities` | existing admin policy (unchanged) | unchanged |
 
-`SUPABASE_SERVICE_ROLE_KEY` stays server-only. Sales services use the session client (RLS) and RPCs; the admin client is not used by the sales module.
+`SUPABASE_SERVICE_ROLE_KEY` stays server-only. Sales services use the session client (RLS) and RPCs. The single exception is the private `branding` bucket (no `storage.objects` policies): `lib/services/sales/settings.ts` uploads, downloads and signs the logo with the admin client, always after `requireAdmin()` (upload) or `requireSalesPermission()` (read).
 
 ## 4. Application structure
 
