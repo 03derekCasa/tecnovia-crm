@@ -2,14 +2,12 @@ import "server-only";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { addDaysToDate, madridToday } from "@/lib/sales/status";
-import { buildAttentionItems, type AttentionItem, type AttentionSources } from "@/lib/sales/attention";
+import { INVOICEABLE_ORDER_STATUSES, buildAttentionItems, type AttentionItem, type AttentionSources } from "@/lib/sales/attention";
 import { normalizeSalesReport, type SalesReport } from "@/lib/sales/report";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type { SalesReport, AttentionItem };
 
-/** Orders in these states can still have quantity left to invoice. */
-const INVOICEABLE_ORDER_STATUSES = ["CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED"];
 const EXPIRING_DAYS = 7;
 /** Rows read per source; the merged list is cut to `limit` afterwards, in priority order. */
 const SOURCE_LIMIT = 100;

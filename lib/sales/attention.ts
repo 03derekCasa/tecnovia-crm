@@ -31,6 +31,13 @@ export type AttentionSources = {
   opportunities: { id: string; title: string; request_id: string | null; value: number | string }[];
 };
 
+/** Orders in these states can still have quantity left to invoice. */
+export const INVOICEABLE_ORDER_STATUSES = ["CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED"];
+
+/** True when some order line still has quantity to invoice. */
+export const hasQuantityToInvoice = (lines: { quantity: number | string; quantity_invoiced: number | string }[]) =>
+  lines.some((l) => new Decimal(l.quantity).gt(l.quantity_invoiced));
+
 const money = (v: number | string) => new Decimal(v).toFixed(2);
 /** Customers with at least this many pending documents get their own item. */
 const PENDING_DOCUMENTS_THRESHOLD = 2;
@@ -47,7 +54,7 @@ export function buildAttentionItems(s: AttentionSources, today: string, soon: st
   const partial = unpaid.filter((i) => i.status === "PARTIALLY_PAID" && i.due_date >= today);
   const expiring = s.quotes.filter((q) => q.valid_until >= today && q.valid_until <= soon);
   const expired = s.quotes.filter((q) => q.valid_until < today);
-  const toInvoice = s.orders.filter((o) => o.sales_order_lines.some((l) => new Decimal(l.quantity).gt(l.quantity_invoiced)));
+  const toInvoice = s.orders.filter((o) => hasQuantityToInvoice(o.sales_order_lines));
 
   const openQuotes = s.quotes.filter((q) => q.valid_until >= today);
 
