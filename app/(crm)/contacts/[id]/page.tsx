@@ -4,7 +4,7 @@ import { getContactWithHistory } from "@/lib/services/contacts";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { SectionTabs } from "@/components/navigation/section-tabs";
-import { Building2, Mail, Phone, BriefcaseBusiness, MapPin, FileText, ArrowUpRight, Pencil, MessageSquareText } from "lucide-react";
+import { Building2, Mail, Phone, BriefcaseBusiness, MapPin, FileText, ArrowUpRight, Pencil, MessageSquareText, Receipt } from "lucide-react";
 
 export default async function ContactDetailPage({ params }: { params: { id: string } }) {
   const { contact, requests } = await getContactWithHistory(params.id);
@@ -30,6 +30,7 @@ export default async function ContactDetailPage({ params }: { params: { id: stri
             </div>
             <div className="flex flex-wrap gap-2">
               <Link href={`/contacts/${contact.id}/edit`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3.5 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]"><Pencil size={14}/> Editar</Link>
+              <Link href={`/sales/customers/contact/${contact.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3.5 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]"><Receipt size={14}/> Ficha comercial</Link>
               <a href={`mailto:${contact.email}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-[#111116] px-3.5 text-xs font-bold text-white hover:bg-[#2a2a31]"><Mail size={14}/> Escribir email</a>
               {contact.phone && <a href={`tel:${contact.phone}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3.5 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]"><Phone size={14}/> Llamar</a>}
             </div>

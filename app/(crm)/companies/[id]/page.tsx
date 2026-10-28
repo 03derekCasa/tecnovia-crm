@@ -4,7 +4,7 @@ import { getCompanyWithRelations } from "@/lib/services/companies";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { SectionTabs } from "@/components/navigation/section-tabs";
-import { Building2, Globe2, Mail, Phone, MapPin, Users, ArrowUpRight, MessageSquareText } from "lucide-react";
+import { Building2, Globe2, Mail, Phone, MapPin, Users, ArrowUpRight, MessageSquareText, Receipt } from "lucide-react";
 
 export default async function CompanyDetailPage({ params }: { params: { id: string } }) {
   const { company, contacts, requests } = await getCompanyWithRelations(params.id);
@@ -13,7 +13,7 @@ export default async function CompanyDetailPage({ params }: { params: { id: stri
     <div className="space-y-5">
       <Breadcrumbs items={[{ label: "Empresas", href: "/companies" }, { label: company.name }]} />
       <section className="crm-card overflow-hidden rounded-2xl">
-        <div className="p-5 sm:p-6"><div className="flex items-center gap-4"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Building2 size={23}/></span><div><p className="crm-kicker">Ficha de empresa</p><h2 className="mt-1 text-xl font-bold tracking-[-.035em] text-[#111116]">{company.name}</h2><p className="mt-1 text-xs text-[#55545F]">{company.trade_name || "Cuenta de empresa"}</p></div></div></div>
+        <div className="p-5 sm:p-6"><div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-center gap-4"><span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700"><Building2 size={23}/></span><div><p className="crm-kicker">Ficha de empresa</p><h2 className="mt-1 text-xl font-bold tracking-[-.035em] text-[#111116]">{company.name}</h2><p className="mt-1 text-xs text-[#55545F]">{company.trade_name || "Cuenta de empresa"}</p></div></div><Link href={`/sales/customers/company/${company.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3.5 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]"><Receipt size={14}/> Ficha comercial</Link></div></div>
         <SectionTabs items={[{ label: "Resumen", href: "#resumen", active: true }, { label: `Contactos (${contacts.length})`, href: "#contactos" }, { label: `Solicitudes (${requests.length})`, href: "#solicitudes" }]} />
       </section>
 
