@@ -91,15 +91,24 @@ export const quoteSchema = z
     path: ["contactId"],
   });
 
-export const invoiceFromOrderSchema = z.object({
-  orderId: z.string().uuid(),
-  lines: z
-    .array(z.object({ orderLineId: z.string().uuid(), quantity }))
-    .min(1, "Selecciona al menos una línea"),
-  issueDate: optionalDate,
-  dueDate: optionalDate,
-  notes: optionalText(3000),
-});
+export const invoiceFromOrderSchema = z
+  .object({
+    orderId: z.string().uuid(),
+    // Client idempotency key: a retried or double-clicked submit must not issue two invoices.
+    requestId: z.string().uuid().optional(),
+    // Every order line is sent so errors keep the form index; zero quantities leave the line out of the invoice.
+    lines: z
+      .array(z.object({ orderLineId: z.string().uuid(), quantity: stock }))
+      .transform((lines) => lines.filter((l) => !new Decimal(l.quantity).isZero()))
+      .refine((lines) => lines.length > 0, "Indica la cantidad a facturar de al menos una línea"),
+    issueDate: isoDate,
+    dueDate: isoDate,
+    notes: optionalText(3000),
+  })
+  .refine((i) => i.dueDate >= i.issueDate, {
+    message: "El vencimiento no puede ser anterior a la emisión",
+    path: ["dueDate"],
+  });
 
 export const paymentSchema = z.object({
   invoiceId: z.string().uuid(),

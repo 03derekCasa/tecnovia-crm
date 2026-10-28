@@ -4,7 +4,17 @@ import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
 import { madridToday } from "@/lib/sales/status";
 import { orIlike } from "@/lib/services/sales/search";
-import type { InvoiceStatus, Quote, QuoteLine, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
+import {
+  orderInvoices,
+  personName,
+  readOpportunity,
+  salespeopleNames,
+  toLinkedOpportunity,
+  type LinkedInvoice,
+  type LinkedOpportunity,
+  type Person,
+} from "@/lib/services/sales/related";
+import type { Quote, QuoteLine, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
 import type { QuoteInput } from "@/lib/validations/sales";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -15,66 +25,27 @@ export type QuoteListRow = Pick<
   "id" | "number" | "status" | "customer_name" | "quote_date" | "valid_until" | "total" | "currency" | "salesperson_id"
 > & { salesperson_name: string | null };
 
-export type QuoteOpportunity = { id: string; title: string; request_id: string | null; request_subject: string | null };
-
 export type QuoteDetail = Quote & {
   lines: (QuoteLine & { product_name: string | null })[];
   contact: { id: string; name: string; email: string | null } | null;
   company: { id: string; name: string } | null;
   salesperson: { id: string; name: string } | null;
   /** Only present when the user can read the opportunity (opportunities are admin-only). */
-  opportunity: QuoteOpportunity | null;
+  opportunity: LinkedOpportunity | null;
   order: { id: string; number: string; status: SalesOrderStatus } | null;
   /** Invoices of the order; null when the user cannot manage invoices. */
-  invoices: { id: string; number: string; status: InvoiceStatus; due_date: string }[] | null;
+  invoices: LinkedInvoice[] | null;
 };
 
 /** Defaults for a new quote created from an opportunity. */
 export type OpportunityQuoteDefaults = {
-  opportunity: QuoteOpportunity;
+  opportunity: LinkedOpportunity;
   contact: { id: string; name: string; email: string | null } | null;
   company: { id: string; name: string } | null;
   salesperson: { id: string; name: string } | null;
   /** Sender of the originating request, used when the opportunity has no linked contact. */
   lead: { name: string; email: string } | null;
 };
-
-type Person = { first_name: string | null; last_name: string | null; email?: string | null };
-const personName = (p: Person) => [p.first_name, p.last_name].filter(Boolean).join(" ") || p.email || "";
-
-async function salespeopleNames(ids: string[]): Promise<Map<string, string>> {
-  const unique = [...new Set(ids)];
-  if (unique.length === 0) return new Map();
-  // Names come from the `salespeople` view; `profiles` is never read directly by sales code.
-  const { data, error } = await createServerSupabaseClient()
-    .from("salespeople")
-    .select("id, first_name, last_name, email")
-    .in("id", unique);
-  if (error) throw new Error(dbErrorMessage(error));
-  return new Map((data ?? []).map((s: Person & { id: string }) => [s.id, personName(s)]));
-}
-
-// Many-to-one embeds arrive as a single object (or null).
-type OpportunityRow = {
-  id: string;
-  title: string;
-  owner_id: string | null;
-  request_id: string | null;
-  contact: (Person & { id: string }) | null;
-  company: { id: string; name: string } | null;
-  request: { subject: string; lead_first_name: string | null; lead_last_name: string | null; lead_email: string | null } | null;
-};
-
-/** Opportunity with its request, or null when it does not exist or RLS hides it (non-admins). */
-async function readOpportunity(id: string): Promise<OpportunityRow | null> {
-  const { data, error } = await createServerSupabaseClient()
-    .from("opportunities")
-    .select("id, title, owner_id, request_id, contact:contacts(id, first_name, last_name, email), company:companies(id, name), request:requests(subject, lead_first_name, lead_last_name, lead_email)")
-    .eq("id", id)
-    .maybeSingle();
-  if (error) throw new Error(dbErrorMessage(error));
-  return data as OpportunityRow | null;
-}
 
 export async function listQuotes({ q, status, salespersonId }: QuoteListFilters = {}): Promise<QuoteListRow[]> {
   await requireSalesPermission();
@@ -130,20 +101,7 @@ export async function getQuote(id: string): Promise<QuoteDetail | null> {
   if (products.error) throw new Error(dbErrorMessage(products.error));
   const productNames = new Map((products.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name]));
 
-  // Invoices are only readable by invoice managers; null means "not available", [] means "none yet".
-  let invoices: QuoteDetail["invoices"] = null;
-  if (permissions.canManageInvoices) {
-    invoices = [];
-    if (order.data) {
-      const res = await supabase
-        .from("invoices")
-        .select("id, number, status, due_date")
-        .eq("order_id", order.data.id)
-        .order("created_at");
-      if (res.error) throw new Error(dbErrorMessage(res.error));
-      invoices = res.data ?? [];
-    }
-  }
+  const invoices = await orderInvoices(order.data?.id ?? null, permissions.canManageInvoices);
 
   return {
     ...quote,
@@ -151,9 +109,7 @@ export async function getQuote(id: string): Promise<QuoteDetail | null> {
     contact: contact ? { id: contact.id, name: personName(contact), email: contact.email ?? null } : null,
     company,
     salesperson: quote.salesperson_id ? { id: quote.salesperson_id, name: names.get(quote.salesperson_id) ?? "—" } : null,
-    opportunity: opportunity
-      ? { id: opportunity.id, title: opportunity.title, request_id: opportunity.request_id, request_subject: opportunity.request?.subject ?? null }
-      : null,
+    opportunity: opportunity ? toLinkedOpportunity(opportunity) : null,
     order: order.data ?? null,
     invoices,
   };
@@ -170,12 +126,7 @@ export async function getOpportunityQuoteDefaults(opportunityId: string): Promis
   const { contact, request } = opportunity;
   const lead = request && { name: personName({ first_name: request.lead_first_name, last_name: request.lead_last_name }), email: request.lead_email ?? "" };
   return {
-    opportunity: {
-      id: opportunity.id,
-      title: opportunity.title,
-      request_id: opportunity.request_id,
-      request_subject: opportunity.request?.subject ?? null,
-    },
+    opportunity: toLinkedOpportunity(opportunity),
     contact: contact ? { id: contact.id, name: personName(contact), email: contact.email ?? null } : null,
     company: opportunity.company ?? null,
     // Owners who can no longer sell are not in the view; the form then falls back to the current user.

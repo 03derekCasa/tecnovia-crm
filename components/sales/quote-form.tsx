@@ -13,7 +13,7 @@ import type { EditorLine } from "@/components/sales/line-editor-state";
 import { customerId, toQuoteFormInput } from "@/components/sales/quote-form-input";
 import { Button } from "@/components/ui/button";
 import type { SearchResult } from "@/lib/services/sales/search";
-import type { QuoteOpportunity } from "@/lib/services/sales/quotes";
+import type { LinkedOpportunity } from "@/lib/services/sales/related";
 
 export type QuoteFormInitial = {
   customer: SearchResult | null;
@@ -25,7 +25,7 @@ export type QuoteFormInitial = {
   /** Raw link saved with the quote, kept even when the user cannot read the opportunity. */
   opportunityId: string;
   /** Readable opportunity, for display only. */
-  opportunity: QuoteOpportunity | null;
+  opportunity: LinkedOpportunity | null;
   quoteDate: string;
   validUntil: string;
   notes: string;

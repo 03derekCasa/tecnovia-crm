@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLine, computeTotals, formatMoney, formatQuantity, parseDecimal } from "@/lib/sales/money";
+import { computeLine, computeTotals, formatMoney, formatQuantity, invoicedAmount, parseDecimal, remainingQuantity } from "@/lib/sales/money";
 
 describe("parseDecimal", () => {
   it("accepts Spanish and plain formats", () => {
@@ -66,5 +66,21 @@ describe("formatters", () => {
     expect(formatMoney(1450)).toBe(new Intl.NumberFormat("es-ES", { style: "currency", currency: "EUR" }).format(1450));
     expect(formatMoney(null)).toContain("0,00");
     expect(formatQuantity("1.5")).toBe("1,5");
+  });
+});
+
+describe("order invoicing helpers", () => {
+  it("subtracts invoiced quantities without float errors", () => {
+    expect(remainingQuantity(0.3, 0.1)).toBe(0.2);
+    expect(remainingQuantity(2, 2)).toBe(0);
+  });
+
+  it("values the invoiced part of each line rounded to cents", () => {
+    const lines = [
+      { quantity: 3, quantity_invoiced: 1, line_total: 100 },
+      { quantity: 2, quantity_invoiced: 2, line_total: 50.5 },
+      { quantity: 1, quantity_invoiced: 0, line_total: 10 },
+    ];
+    expect(invoicedAmount(lines)).toBe("83.83");
   });
 });

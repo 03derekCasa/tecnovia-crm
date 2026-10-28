@@ -183,7 +183,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
       </form>
 
       {product && (
-        <section className="rounded-2xl border border-clay-200 bg-white p-5">
+        <section className="rounded-2xl border border-clay-100 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
               <h3 className="text-xs font-bold text-[#111116]">Zona de peligro</h3>

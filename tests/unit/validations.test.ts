@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   companySettingsSchema,
+  invoiceFromOrderSchema,
   paymentSchema,
   productSchema,
   quoteSchema,
@@ -84,5 +85,44 @@ describe("companySettingsSchema", () => {
 
   it("requires a trade name", () => {
     expect(companySettingsSchema.safeParse({ ...base, tradeName: " " }).success).toBe(false);
+  });
+});
+
+describe("invoiceFromOrderSchema", () => {
+  const lineId = "7d1c0f3a-2b4e-4c6d-8e9f-0a1b2c3d4e5f";
+  const base = { orderId: uuid, requestId: uuid, issueDate: "2026-10-28", dueDate: "2026-11-27" };
+
+  it("drops zero quantities and normalises the rest", () => {
+    const parsed = invoiceFromOrderSchema.safeParse({
+      ...base,
+      lines: [{ orderLineId: lineId, quantity: "0" }, { orderLineId: uuid, quantity: "1,5" }],
+    });
+    expect(parsed.success && parsed.data.lines).toEqual([{ orderLineId: uuid, quantity: "1.5" }]);
+  });
+
+  it("rejects an invoice where every quantity is zero, on the lines field", () => {
+    const parsed = invoiceFromOrderSchema.safeParse({ ...base, lines: [{ orderLineId: lineId, quantity: "0,000" }] });
+    expect(parsed.success).toBe(false);
+    expect(!parsed.success && parsed.error.issues[0]!.path).toEqual(["lines"]);
+  });
+
+  it.each(["-1", "1,2345", "abc"])("rejects quantity %s on its own line", (quantity) => {
+    const parsed = invoiceFromOrderSchema.safeParse({
+      ...base,
+      lines: [{ orderLineId: lineId, quantity: "1" }, { orderLineId: uuid, quantity }],
+    });
+    expect(!parsed.success && parsed.error.issues[0]!.path).toEqual(["lines", 1, "quantity"]);
+  });
+
+  it("requires both dates and a due date not before the issue date", () => {
+    const lines = [{ orderLineId: lineId, quantity: "1" }];
+    expect(invoiceFromOrderSchema.safeParse({ ...base, lines, issueDate: "" }).success).toBe(false);
+    const early = invoiceFromOrderSchema.safeParse({ ...base, lines, dueDate: "2026-10-27" });
+    expect(!early.success && early.error.issues[0]!.path).toEqual(["dueDate"]);
+    expect(invoiceFromOrderSchema.safeParse({ ...base, lines, dueDate: base.issueDate }).success).toBe(true);
+  });
+
+  it("rejects a non-uuid requestId", () => {
+    expect(invoiceFromOrderSchema.safeParse({ ...base, requestId: "nope", lines: [{ orderLineId: lineId, quantity: "1" }] }).success).toBe(false);
   });
 });

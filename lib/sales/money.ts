@@ -57,6 +57,18 @@ export function computeTotals(lines: LineInput[]) {
   };
 }
 
+/** Quantity of an order line still to invoice. */
+export function remainingQuantity(quantity: number, invoiced: number): number {
+  return new Decimal(quantity).minus(invoiced).toNumber();
+}
+
+/** Value of the invoiced part of an order: each line pro rata, rounded to cents per line. */
+export function invoicedAmount(lines: { quantity: number; quantity_invoiced: number; line_total: number }[]): string {
+  return lines
+    .reduce((sum, l) => sum.plus(round2(new Decimal(l.line_total).times(l.quantity_invoiced).div(l.quantity))), new Decimal(0))
+    .toFixed(2);
+}
+
 /**
  * Parses a user-typed number in Spanish ("1.250,50", "1,5") or plain ("1250.50") format.
  * Spanish convention: with a comma, dots are thousands separators and the comma is the decimal mark.
