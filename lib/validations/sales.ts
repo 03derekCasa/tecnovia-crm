@@ -114,7 +114,7 @@ export const paymentSchema = z.object({
 const prefix = z.string().trim().regex(/^[A-Z0-9]{1,6}$/, "1 a 6 caracteres: letras mayúsculas o números");
 
 export const companySettingsSchema = z.object({
-  tradeName: optionalText(200),
+  tradeName: z.string().trim().min(1, "Obligatorio").max(200),
   legalName: optionalText(200),
   taxId: optionalText(50),
   address: optionalText(250),

@@ -1,0 +1,97 @@
+import "server-only";
+import { requireAdmin } from "@/lib/auth";
+import { requireSalesPermission } from "@/lib/sales/permissions";
+import { dbErrorMessage } from "@/lib/sales/errors";
+import type { CompanySettings } from "@/lib/sales/types";
+import type { CompanySettingsInput } from "@/lib/validations/sales";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
+// The only sanctioned createAdminClient() use in the sales module: the private `branding`
+// bucket has no storage.objects policies, so the logo is uploaded, read and signed server-side,
+// always after an explicit permission check (requireAdmin to write, requireSalesPermission to read).
+import { createAdminClient } from "@/lib/supabase/admin";
+
+const BUCKET = "branding";
+const MAX_LOGO_BYTES = 1024 * 1024;
+const LOGO_EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
+const EXTENSION_MIMES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
+
+export async function getCompanySettings(): Promise<CompanySettings> {
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase.from("company_settings").select("*").eq("id", true).single();
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as CompanySettings;
+}
+
+export async function updateCompanySettings(input: CompanySettingsInput): Promise<CompanySettings> {
+  await requireAdmin();
+  const nullable = (value: string) => value || null;
+  const supabase = createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("company_settings")
+    .update({
+      trade_name: input.tradeName,
+      legal_name: nullable(input.legalName),
+      tax_id: nullable(input.taxId),
+      address: nullable(input.address),
+      city: nullable(input.city),
+      postal_code: nullable(input.postalCode),
+      country: nullable(input.country),
+      email: nullable(input.email),
+      phone: nullable(input.phone),
+      quote_validity_days: input.quoteValidityDays,
+      invoice_due_days: input.invoiceDueDays,
+      default_tax_rate: input.defaultTaxRate,
+      quote_prefix: input.quotePrefix,
+      order_prefix: input.orderPrefix,
+      invoice_prefix: input.invoicePrefix,
+    })
+    .eq("id", true)
+    .select("*")
+    .single();
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as CompanySettings;
+}
+
+/** Stores a new logo (png/jpg/webp, max 1 MB) and returns its storage path. */
+export async function uploadCompanyLogo(file: File): Promise<string> {
+  await requireAdmin();
+  const extension = LOGO_EXTENSIONS[file.type];
+  if (!extension) throw new Error("El logo debe ser una imagen PNG, JPG o WebP.");
+  if (file.size === 0) throw new Error("Selecciona una imagen.");
+  if (file.size > MAX_LOGO_BYTES) throw new Error("El logo no puede superar 1 MB.");
+
+  const { logo_storage_path: previousPath } = await getCompanySettings();
+  const admin = createAdminClient();
+  const path = `logo/${Date.now()}.${extension}`;
+  const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, file, { contentType: file.type });
+  if (uploadError) throw new Error("No se pudo subir el logo: " + uploadError.message);
+
+  const supabase = createServerSupabaseClient();
+  const { error } = await supabase.from("company_settings").update({ logo_storage_path: path }).eq("id", true);
+  if (error) {
+    await admin.storage.from(BUCKET).remove([path]);
+    throw new Error(dbErrorMessage(error));
+  }
+  if (previousPath) await admin.storage.from(BUCKET).remove([previousPath]);
+  return path;
+}
+
+/** Logo bytes for PDF rendering, or null when no logo is configured. */
+export async function getCompanyLogoBytes(): Promise<{ data: Uint8Array; mime: string } | null> {
+  await requireSalesPermission();
+  const { logo_storage_path: path } = await getCompanySettings();
+  if (!path) return null;
+  const { data, error } = await createAdminClient().storage.from(BUCKET).download(path);
+  if (error || !data) return null;
+  const mime = EXTENSION_MIMES[path.split(".").pop() ?? ""] ?? data.type;
+  return { data: new Uint8Array(await data.arrayBuffer()), mime };
+}
+
+/** Signed URL (1 hour) to display the logo, or null when none is configured. */
+export async function getCompanyLogoUrl(): Promise<string | null> {
+  await requireSalesPermission();
+  const { logo_storage_path: path } = await getCompanySettings();
+  if (!path) return null;
+  const { data, error } = await createAdminClient().storage.from(BUCKET).createSignedUrl(path, 3600);
+  return error ? null : data.signedUrl;
+}

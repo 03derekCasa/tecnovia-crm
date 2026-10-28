@@ -57,6 +57,7 @@ describe("productSchema", () => {
 
 describe("companySettingsSchema", () => {
   const base = {
+    tradeName: "Tecnovia",
     quoteValidityDays: "30",
     invoiceDueDays: "30",
     defaultTaxRate: "21",
@@ -70,5 +71,18 @@ describe("companySettingsSchema", () => {
     expect(companySettingsSchema.safeParse({ ...base, quotePrefix: "q-1" }).success).toBe(false);
     expect(companySettingsSchema.safeParse({ ...base, invoiceDueDays: "366" }).success).toBe(false);
     expect(companySettingsSchema.safeParse({ ...base, defaultTaxRate: "101" }).success).toBe(false);
+  });
+
+  it("rejects lowercase prefixes and accepts a single letter", () => {
+    expect(companySettingsSchema.safeParse({ ...base, quotePrefix: "q-" }).success).toBe(false);
+    expect(companySettingsSchema.safeParse({ ...base, quotePrefix: "Q" }).success).toBe(true);
+  });
+
+  it.each(["-1", "0"])("rejects quote validity %s days", (days) => {
+    expect(companySettingsSchema.safeParse({ ...base, quoteValidityDays: days }).success).toBe(false);
+  });
+
+  it("requires a trade name", () => {
+    expect(companySettingsSchema.safeParse({ ...base, tradeName: " " }).success).toBe(false);
   });
 });
