@@ -1,15 +1,13 @@
 "use client";
 
-import { useEffect, useRef, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useFormState } from "react-dom";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveCompanySettingsAction, uploadLogoAction } from "@/app/(crm)/settings/actions";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { validateLogoFile } from "@/lib/sales/logo";
 import type { CompanySettings } from "@/lib/sales/types";
-
-const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
-const MAX_LOGO_BYTES = 1024 * 1024;
 
 type FieldProps = {
   name: string;
@@ -48,7 +46,7 @@ function Field({ name, label, defaultValue, error, disabled, required, help, inp
 export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: CompanySettings; logoUrl: string | null; isAdmin: boolean }) {
   const router = useRouter();
   const [state, formAction] = useFormState(saveCompanySettingsAction, null);
-  const [uploading, startUpload] = useTransition();
+  const [uploading, setUploading] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
   const readOnly = !isAdmin;
   const errors = state && !state.ok ? state.fieldErrors ?? {} : {};
@@ -63,38 +61,35 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
     }
   }, [state, router]);
 
-  function uploadLogo(file: File | undefined) {
-    if (!file) return;
+  async function uploadLogo(file: File | undefined) {
+    if (!file || uploading) return;
     const reset = () => {
       if (logoInput.current) logoInput.current.value = "";
     };
-    if (!LOGO_TYPES.includes(file.type)) {
-      toast.error("El logo debe ser una imagen PNG, JPG o WebP.");
-      reset();
-      return;
-    }
-    if (file.size > MAX_LOGO_BYTES) {
-      toast.error("El logo no puede superar 1 MB.");
+    const invalid = validateLogoFile(file);
+    if (invalid) {
+      toast.error(invalid);
       reset();
       return;
     }
     const formData = new FormData();
     formData.set("logo", file);
-    startUpload(async () => {
-      try {
-        const result = await uploadLogoAction(formData);
-        if (result.ok) {
-          toast.success(`✓ ${result.message}`);
-          router.refresh();
-        } else {
-          toast.error(result.message);
-        }
-      } catch {
-        toast.error("No se pudo subir el logo. Inténtalo de nuevo.");
-      } finally {
-        reset();
+    setUploading(true);
+    try {
+      const result = await uploadLogoAction(formData);
+      if (result.ok) {
+        toast.success(`✓ ${result.message}`);
+        router.refresh();
+      } else {
+        toast.error(result.message);
       }
-    });
+    } catch (error) {
+      console.error("Logo upload failed", error);
+      toast.error(error instanceof Error && error.message ? error.message : "No se pudo subir el logo. Inténtalo de nuevo.");
+    } finally {
+      setUploading(false);
+      reset();
+    }
   }
 
   const field = (name: keyof CompanySettings, formName: string, label: string, extra: Partial<FieldProps> = {}) => (

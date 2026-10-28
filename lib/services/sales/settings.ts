@@ -2,6 +2,7 @@ import "server-only";
 import { requireAdmin } from "@/lib/auth";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
+import { LOGO_EXTENSIONS, validateLogoFile } from "@/lib/sales/logo";
 import type { CompanySettings } from "@/lib/sales/types";
 import type { CompanySettingsInput } from "@/lib/validations/sales";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -11,8 +12,6 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BUCKET = "branding";
-const MAX_LOGO_BYTES = 1024 * 1024;
-const LOGO_EXTENSIONS: Record<string, string> = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" };
 const EXTENSION_MIMES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
 export async function getCompanySettings(): Promise<CompanySettings> {
@@ -55,10 +54,10 @@ export async function updateCompanySettings(input: CompanySettingsInput): Promis
 /** Stores a new logo (png/jpg/webp, max 1 MB) and returns its storage path. */
 export async function uploadCompanyLogo(file: File): Promise<string> {
   await requireAdmin();
-  const extension = LOGO_EXTENSIONS[file.type];
-  if (!extension) throw new Error("El logo debe ser una imagen PNG, JPG o WebP.");
+  const invalid = validateLogoFile(file);
+  if (invalid) throw new Error(invalid);
   if (file.size === 0) throw new Error("Selecciona una imagen.");
-  if (file.size > MAX_LOGO_BYTES) throw new Error("El logo no puede superar 1 MB.");
+  const extension = LOGO_EXTENSIONS[file.type];
 
   const { logo_storage_path: previousPath } = await getCompanySettings();
   const admin = createAdminClient();
