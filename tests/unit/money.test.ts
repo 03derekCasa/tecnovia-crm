@@ -8,6 +8,18 @@ describe("parseDecimal", () => {
     expect(parseDecimal("1250.50")).toBe("1250.5");
   });
 
+  it("treats dot-grouped digits as Spanish thousands", () => {
+    expect(parseDecimal("1.250")).toBe("1250");
+    expect(parseDecimal("12.500")).toBe("12500");
+    expect(parseDecimal("1.250.000")).toBe("1250000");
+  });
+
+  it("treats other single dots as the decimal mark", () => {
+    expect(parseDecimal("1.25")).toBe("1.25");
+    expect(parseDecimal("0.125")).toBe("0.125");
+    expect(parseDecimal("1250.50")).toBe("1250.5");
+  });
+
   it("rejects non numeric input", () => {
     expect(parseDecimal("abc")).toBeNull();
     expect(parseDecimal("")).toBeNull();

@@ -30,6 +30,12 @@ describe("madridToday", () => {
   it("returns a YYYY-MM-DD date", () => {
     expect(madridToday()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   });
+
+  it("uses the Madrid date across the UTC midnight boundary", () => {
+    expect(madridToday(new Date("2026-12-31T23:30:00Z"))).toBe("2027-01-01");
+    expect(madridToday(new Date("2026-07-31T21:59:00Z"))).toBe("2026-07-31");
+    expect(madridToday(new Date("2026-07-31T22:00:00Z"))).toBe("2026-08-01");
+  });
 });
 
 describe("nextOrderStatuses", () => {
@@ -46,8 +52,17 @@ describe("nextOrderStatuses", () => {
     expect(nextOrderStatuses("INVOICED", "2026-03-01T10:00:00Z")).toEqual([]);
   });
 
-  it("has no transitions from cancelled orders", () => {
+  it("has no transitions from cancelled or draft orders", () => {
     expect(nextOrderStatuses("CANCELLED")).toEqual([]);
+    expect(nextOrderStatuses("DRAFT")).toEqual([]);
+  });
+
+  it("never offers CONFIRMED or CANCELLED", () => {
+    const all = ["DRAFT", "CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED", "INVOICED", "CANCELLED"] as const;
+    for (const s of all) {
+      expect(nextOrderStatuses(s)).not.toContain("CONFIRMED");
+      expect(nextOrderStatuses(s)).not.toContain("CANCELLED");
+    }
   });
 });
 

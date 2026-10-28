@@ -59,12 +59,15 @@ export function computeTotals(lines: LineInput[]) {
 
 /**
  * Parses a user-typed number in Spanish ("1.250,50", "1,5") or plain ("1250.50") format.
- * With a comma present, dots are thousands separators; otherwise the dot is the decimal mark.
- * Returns a normalised plain decimal string, or null when the input is not a number.
+ * Spanish convention: with a comma, dots are thousands separators and the comma is the decimal mark.
+ * Without a comma, dot-grouped digits ("1.250", "1.250.000") are thousands; any other dot is the decimal mark
+ * ("1.25", "0.125"). Returns a normalised plain decimal string, or null when the input is not a number.
  */
 export function parseDecimal(input: string): string | null {
   const raw = input.trim().replace(/\s/g, "");
-  const normalised = raw.includes(",") ? raw.replace(/\./g, "").replace(",", ".") : raw;
+  let normalised = raw;
+  if (raw.includes(",")) normalised = raw.replace(/\./g, "").replace(",", ".");
+  else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(raw)) normalised = raw.replace(/\./g, "");
   if (!/^-?\d+(\.\d+)?$/.test(normalised)) return null;
   return new Decimal(normalised).toFixed();
 }

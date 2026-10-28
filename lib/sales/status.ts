@@ -1,13 +1,13 @@
 import type { InvoiceStatus, PaymentMethod, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
 
 /** Business date (YYYY-MM-DD) in Europe/Madrid, matching `sales_today()` in SQL. */
-export function madridToday(): string {
+export function madridToday(now: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Europe/Madrid",
     year: "numeric",
     month: "2-digit",
     day: "2-digit",
-  }).format(new Date());
+  }).format(now);
 }
 
 export function effectiveQuoteStatus(
@@ -69,6 +69,7 @@ const ORDER_STEPS: SalesOrderStatus[] = ["CONFIRMED", "PROCESSING", "READY", "DE
  */
 export function nextOrderStatuses(status: SalesOrderStatus, deliveredAt?: string | null): SalesOrderStatus[] {
   if (status === "PARTIALLY_INVOICED" || status === "INVOICED") return deliveredAt ? [] : ["DELIVERED"];
-  if (status === "CANCELLED") return [];
+  // Orders are created CONFIRMED and SQL never accepts CONFIRMED as a target.
+  if (status === "CANCELLED" || status === "DRAFT") return [];
   return ORDER_STEPS.slice(ORDER_STEPS.indexOf(status) + 1);
 }

@@ -83,7 +83,8 @@ export const quoteSchema = z
     validUntil: optionalDate,
     notes: optionalText(3000),
     terms: optionalText(3000),
-    lines: z.array(quoteLineSchema).min(1, "Añade al menos una línea"),
+    // Drafts may have no lines; sending or confirming requires at least one (enforced in SQL).
+    lines: z.array(quoteLineSchema),
   })
   .refine((q) => q.contactId !== "" || q.companyId !== "", {
     message: "Selecciona un contacto o una empresa",

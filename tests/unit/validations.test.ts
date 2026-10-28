@@ -16,6 +16,10 @@ describe("paymentSchema", () => {
     expect(paymentSchema.safeParse({ ...base, amount }).success).toBe(false);
   });
 
+  it("rejects a non-uuid requestId", () => {
+    expect(paymentSchema.safeParse({ ...base, amount: "10", requestId: "nope" }).success).toBe(false);
+  });
+
   it("accepts Spanish format and normalises it", () => {
     const parsed = paymentSchema.safeParse({ ...base, amount: "10,55", requestId: uuid });
     expect(parsed.success && parsed.data.amount).toBe("10.55");
@@ -29,8 +33,12 @@ describe("quoteSchema", () => {
     expect(quoteSchema.safeParse({ companyId: uuid, lines: [line] }).success).toBe(true);
   });
 
-  it("requires lines and limits quantity to 3 decimals", () => {
-    expect(quoteSchema.safeParse({ contactId: uuid, lines: [] }).success).toBe(false);
+  it("allows a draft without lines and rejects a non-uuid requestId", () => {
+    expect(quoteSchema.safeParse({ contactId: uuid, lines: [] }).success).toBe(true);
+    expect(quoteSchema.safeParse({ contactId: uuid, requestId: "nope", lines: [] }).success).toBe(false);
+  });
+
+  it("limits quantity to 3 decimals", () => {
     expect(quoteSchema.safeParse({ contactId: uuid, lines: [{ ...line, quantity: "1,2345" }] }).success).toBe(false);
   });
 
