@@ -16,6 +16,7 @@ const TITLES: Record<string, string> = {
   "/me": "Mis datos",
   "/documents": "Mis documentos",
   "/my-payroll": "Mis nóminas",
+  "/sales": "Ventas",
   "/settings": "Configuración",
 };
 

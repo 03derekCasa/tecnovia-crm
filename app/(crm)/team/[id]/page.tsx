@@ -2,7 +2,8 @@ import { notFound } from "next/navigation";
 import { getEmployee } from "@/lib/services/people";
 import { Save, FileText, WalletCards, UploadCloud, ExternalLink, ClipboardList, UserRound, CalendarDays, ListChecks } from "lucide-react";
 import { StatusBadge } from "@/components/ui/badge";
-import { updateEmployeeAction, addDocumentAction, addPayrollAction, uploadAvatarAction } from "./actions";
+import { updateEmployeeAction, addDocumentAction, addPayrollAction, uploadAvatarAction, updateSalesPermissionsAction } from "./actions";
+import { SalesPermissionsForm } from "./sales-permissions-form";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { SectionTabs } from "@/components/navigation/section-tabs";
 import { SubmitButton } from "@/components/forms/submit-button";
@@ -66,6 +67,10 @@ export default async function EmployeeDetailPage({ params }: { params: { id: str
         </form>
 
         <div className="space-y-4">
+          <SalesPermissionsForm
+            action={updateSalesPermissionsAction.bind(null, params.id)}
+            initial={{ salesEnabled: profile.sales_enabled === true, canViewCosts: profile.can_view_costs === true, canManageInvoices: profile.can_manage_invoices === true, canManageProducts: profile.can_manage_products === true }}
+          />
           <section id="documentos" className="crm-card scroll-mt-24 rounded-2xl p-5">
             <div className="flex items-center gap-2"><FileText size={15} className="text-brand-700"/><h3 className="text-xs font-bold text-[#111116]">Añadir documento</h3></div>
             <form action={addDocumentAction.bind(null, params.id)} className="mt-4 space-y-4" encType="multipart/form-data">

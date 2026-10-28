@@ -16,6 +16,11 @@ const PROTECTED_PREFIXES = [
   "/documents",
   "/my-payroll",
   "/settings",
+  "/sales",
+  "/attendance",
+  "/onboarding",
+  "/evaluations",
+  "/admissions",
 ];
 
 export async function middleware(request: NextRequest) {
@@ -59,5 +64,10 @@ export const config = {
     "/documents/:path*",
     "/my-payroll/:path*",
     "/settings/:path*",
+    "/sales/:path*",
+    "/attendance/:path*",
+    "/onboarding/:path*",
+    "/evaluations/:path*",
+    "/admissions/:path*",
   ],
 };

@@ -23,10 +23,19 @@ import {
   ListChecks,
   Star,
   UserPlus2,
+  BarChart3,
+  FileText,
+  ShoppingCart,
+  Receipt,
+  Banknote,
+  Package,
+  Contact,
+  ListTodo,
 } from "lucide-react";
 import type { AppRole } from "@/lib/auth";
+import type { SalesPermissions } from "@/lib/sales/permissions";
 
-type NavItem = { href: string; label: string; icon: any; badge?: string };
+type NavItem = { href: string; label: string; icon: any; badge?: string; requires?: keyof SalesPermissions };
 type NavGroup = { label: string; items: NavItem[] };
 
 const ADMIN_NAV: NavGroup[] = [
@@ -75,6 +84,26 @@ const EMPLOYEE_NAV: NavGroup[] = [
   },
 ];
 
+const SALES_ITEMS: NavItem[] = [
+  { href: "/sales", label: "Resumen", icon: BarChart3 },
+  { href: "/sales/quotes", label: "Presupuestos", icon: FileText },
+  { href: "/sales/orders", label: "Pedidos", icon: ShoppingCart },
+  { href: "/sales/invoices", label: "Facturas", icon: Receipt, requires: "canManageInvoices" },
+  { href: "/sales/payments", label: "Pagos", icon: Banknote, requires: "canManageInvoices" },
+  { href: "/sales/products", label: "Productos", icon: Package },
+  { href: "/sales/customers", label: "Clientes", icon: Contact },
+  { href: "/sales/pending", label: "Pendientes", icon: ListTodo },
+];
+
+function buildGroups(role: AppRole, sales: SalesPermissions): NavGroup[] {
+  const groups = role === "ADMIN" ? [...ADMIN_NAV] : [...EMPLOYEE_NAV];
+  if (!sales.canSell) return groups;
+  const salesGroup: NavGroup = { label: "Ventas", items: SALES_ITEMS.filter((item) => !item.requires || sales[item.requires]) };
+  // Admins see Ventas right after "CRM"; sellers right after "Mi espacio".
+  groups.splice(role === "ADMIN" ? 2 : groups.length, 0, salesGroup);
+  return groups;
+}
+
 function Brand({ expanded = true }: { expanded?: boolean }) {
   return (
     <Link href="/dashboard" className="flex h-12 items-center gap-3 px-3">
@@ -89,9 +118,9 @@ function Brand({ expanded = true }: { expanded?: boolean }) {
   );
 }
 
-function NavContent({ role, onClose, mobile = false }: { role: AppRole; onClose?: () => void; mobile?: boolean }) {
+function NavContent({ role, salesPermissions, onClose, mobile = false }: { role: AppRole; salesPermissions: SalesPermissions; onClose?: () => void; mobile?: boolean }) {
   const pathname = usePathname();
-  const groups = role === "ADMIN" ? ADMIN_NAV : EMPLOYEE_NAV;
+  const groups = buildGroups(role, salesPermissions);
 
   return (
     <>
@@ -101,7 +130,7 @@ function NavContent({ role, onClose, mobile = false }: { role: AppRole; onClose?
             <p className={clsx("sidebar-section-label px-3 pb-2 text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996]", mobile && "sidebar-copy-force")}>{group.label}</p>
             <div className="space-y-1">
               {group.items.map(({ href, label, icon: Icon }) => {
-                const active = pathname === href || pathname.startsWith(`${href}/`);
+                const active = pathname === href || (href !== "/sales" && pathname.startsWith(`${href}/`));
                 return (
                   <Link
                     key={href}
@@ -155,14 +184,14 @@ function NavContent({ role, onClose, mobile = false }: { role: AppRole; onClose?
   );
 }
 
-export function Sidebar({ role, open = false, onClose }: { role: AppRole; open?: boolean; onClose?: () => void }) {
+export function Sidebar({ role, salesPermissions, open = false, onClose }: { role: AppRole; salesPermissions: SalesPermissions; open?: boolean; onClose?: () => void }) {
   return (
     <>
       {/* Desktop: reserva solo 72px. El panel se expande por encima del contenido al acercar el ratón. */}
       <aside className="sidebar-desktop relative hidden w-[72px] shrink-0 md:block">
         <div className="sidebar-panel absolute inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r border-[#E3E2EC] bg-white shadow-[8px_0_24px_rgba(17,17,22,0)] transition-[width,box-shadow] duration-200 ease-out hover:w-[244px] hover:shadow-[10px_0_34px_rgba(17,17,22,.08)]">
           <div className="px-1.5 pt-3"><Brand expanded={false} /></div>
-          <NavContent role={role} />
+          <NavContent role={role} salesPermissions={salesPermissions} />
         </div>
       </aside>
 
@@ -185,7 +214,7 @@ export function Sidebar({ role, open = false, onClose }: { role: AppRole; open?:
               <X size={18} />
             </button>
           </div>
-          <NavContent role={role} onClose={onClose} mobile />
+          <NavContent role={role} salesPermissions={salesPermissions} onClose={onClose} mobile />
         </aside>
       </div>
     </>

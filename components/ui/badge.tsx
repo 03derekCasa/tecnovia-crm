@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Check, CircleDot, Clock3, Minus, X, AlertTriangle } from "lucide-react";
+import { Check, CircleDot, Clock3, Minus, X, AlertTriangle, Send, CalendarX, PackageCheck, Truck, FileText } from "lucide-react";
 
 const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
   NEW: { wrap: "crm-status-lime", icon: CircleDot },
@@ -22,6 +22,17 @@ const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
   INTERVIEW: { wrap: "crm-status-amber", icon: Clock3 },
   OFFER: { wrap: "crm-status-lime", icon: CircleDot },
   OVERDUE: { wrap: "crm-status-clay", icon: AlertTriangle },
+  SENT: { wrap: "crm-status-amber", icon: Send },
+  EXPIRED: { wrap: "crm-status-clay", icon: CalendarX },
+  CONFIRMED: { wrap: "crm-status-lime", icon: Check },
+  PROCESSING: { wrap: "crm-status-amber", icon: Clock3 },
+  READY: { wrap: "crm-status-lime", icon: PackageCheck },
+  DELIVERED: { wrap: "crm-status-lime", icon: Truck },
+  PARTIALLY_INVOICED: { wrap: "crm-status-amber", icon: CircleDot },
+  INVOICED: { wrap: "crm-status-lime", icon: Check },
+  ISSUED: { wrap: "crm-status-neutral", icon: FileText },
+  PARTIALLY_PAID: { wrap: "crm-status-amber", icon: Clock3 },
+  PAID: { wrap: "crm-status-lime", icon: Check },
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -45,6 +56,17 @@ const STATUS_LABELS: Record<string, string> = {
   INTERVIEW: "Entrevista",
   OFFER: "Oferta",
   OVERDUE: "Vencida",
+  SENT: "Enviado",
+  EXPIRED: "Caducado",
+  CONFIRMED: "Confirmado",
+  PROCESSING: "En preparación",
+  READY: "Listo",
+  DELIVERED: "Entregado",
+  PARTIALLY_INVOICED: "Facturado parcial",
+  INVOICED: "Facturado",
+  ISSUED: "Emitida",
+  PARTIALLY_PAID: "Pago parcial",
+  PAID: "Pagada",
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {
