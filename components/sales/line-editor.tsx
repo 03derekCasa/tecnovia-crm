@@ -100,6 +100,7 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
                   type="product"
                   placeholder="Busca por nombre, SKU o código"
                   defaultValue={line.productId ? { value: line.productId, label: line.productLabel } : null}
+                  disabled={disabled}
                   error={error("productId")}
                   onSelect={(result) =>
                     dispatch({

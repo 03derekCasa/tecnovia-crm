@@ -24,7 +24,8 @@ export function BarChart({
   const summary = `${title}: ${data.map((d) => `${d.label} ${valueFormatter(d.value)}`).join(", ")}`;
 
   return (
-    <div className="overflow-x-auto">
+    // Wider than small screens: the scroll area is focusable so keyboard users can scroll it.
+    <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={`Gráfico: ${title}`}>
       <svg viewBox={`0 0 ${WIDTH} ${HEIGHT}`} role="img" aria-label={summary} className="h-auto w-full min-w-[480px]">
         <title>{summary}</title>
         <line x1={0} x2={WIDTH} y1={HEIGHT - BOTTOM} y2={HEIGHT - BOTTOM} stroke="#E3E2EC" />

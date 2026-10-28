@@ -161,6 +161,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
               defaultValue={customer}
               defaultQuery={leadQuery}
               onSelect={selectCustomer}
+              disabled={pending}
               createLabel="Crear cliente"
               onCreate={async (query) => {
                 setQuickErrors({});
@@ -228,6 +229,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
             placeholder="Se rellena con la empresa del contacto"
             defaultValue={company}
             onSelect={setCompany}
+            disabled={pending}
             error={errors.companyId}
           />
           {initial.opportunityId && (
@@ -254,16 +256,43 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-3">
           <div>
             <label htmlFor="quote-quoteDate" className="crm-label crm-label-required">Fecha</label>
-            <input id="quote-quoteDate" name="quoteDate" type="date" required defaultValue={initial.quoteDate} aria-invalid={errors.quoteDate ? true : undefined} className="crm-field" />
+            <input
+              id="quote-quoteDate"
+              name="quoteDate"
+              type="date"
+              required
+              disabled={pending}
+              defaultValue={initial.quoteDate}
+              aria-invalid={errors.quoteDate ? true : undefined}
+              aria-describedby={errors.quoteDate ? "quote-quoteDate-error" : undefined}
+              className="crm-field"
+            />
             {fieldError("quoteDate")}
           </div>
           <div>
             <label htmlFor="quote-validUntil" className="crm-label crm-label-required">Válido hasta</label>
-            <input id="quote-validUntil" name="validUntil" type="date" required defaultValue={initial.validUntil} aria-invalid={errors.validUntil ? true : undefined} className="crm-field" />
+            <input
+              id="quote-validUntil"
+              name="validUntil"
+              type="date"
+              required
+              disabled={pending}
+              defaultValue={initial.validUntil}
+              aria-invalid={errors.validUntil ? true : undefined}
+              aria-describedby={errors.validUntil ? "quote-validUntil-error" : undefined}
+              className="crm-field"
+            />
             {fieldError("validUntil")}
           </div>
           {isAdmin ? (
-            <RemoteSearchSelect name="salespersonId" label="Vendedor" type="salesperson" defaultValue={initial.salesperson} error={errors.salespersonId} />
+            <RemoteSearchSelect
+              name="salespersonId"
+              label="Vendedor"
+              type="salesperson"
+              defaultValue={initial.salesperson}
+              disabled={pending}
+              error={errors.salespersonId}
+            />
           ) : (
             <div>
               <p className="crm-label">Vendedor</p>

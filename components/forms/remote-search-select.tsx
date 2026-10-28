@@ -19,6 +19,7 @@ export function RemoteSearchSelect({
   createLabel,
   onCreate,
   placeholder = "Escribe para buscar…",
+  disabled = false,
   error,
 }: {
   name: string;
@@ -32,6 +33,8 @@ export function RemoteSearchSelect({
   createLabel?: string;
   onCreate?: (query: string) => Promise<SearchResult | null>;
   placeholder?: string;
+  /** Locks the search (e.g. while the form saves); the selected value is still submitted. */
+  disabled?: boolean;
   error?: string;
 }) {
   const id = useId();
@@ -44,7 +47,7 @@ export function RemoteSearchSelect({
   const [active, setActive] = useState(0);
 
   const trimmed = query.trim();
-  const expanded = open && !selected && !!trimmed;
+  const expanded = open && !disabled && !selected && !!trimmed;
   const canCreate = Boolean(createLabel && onCreate && trimmed);
   const current = found?.q === trimmed ? found : null;
   const results = current?.results ?? [];
@@ -131,6 +134,7 @@ export function RemoteSearchSelect({
           aria-invalid={error ? true : undefined}
           aria-activedescendant={activeId}
           value={query}
+          disabled={disabled}
           onFocus={() => setOpen(true)}
           onChange={e => {
             setQuery(e.target.value);
