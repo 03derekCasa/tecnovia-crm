@@ -6,6 +6,7 @@ import { dbErrorMessage, validationFailure } from "@/lib/sales/errors";
 import type { ActionResult } from "@/lib/sales/types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { findOrCreateContact, isUniqueViolation, type ContactPort } from "@/lib/services/sales/customers-core";
+import { personName } from "@/lib/services/sales/related";
 import type { SearchResult } from "@/lib/services/sales/search";
 import { normalizeCompanyName } from "@/lib/utils/normalize";
 
@@ -20,9 +21,6 @@ const quickCreateSchema = z
 
 type QuickCreateInput = z.input<typeof quickCreateSchema>;
 
-const contactLabel = (c: { first_name: string; last_name: string | null }) =>
-  [c.first_name, c.last_name].filter(Boolean).join(" ");
-
 function contactPort(): ContactPort {
   const supabase = createServerSupabaseClient();
   const select = "id, first_name, last_name";
@@ -30,13 +28,13 @@ function contactPort(): ContactPort {
     async findByNormalizedEmail(email) {
       const { data, error } = await supabase.from("contacts").select(select).eq("normalized_email", email).maybeSingle();
       if (error) throw new Error(dbErrorMessage(error));
-      return data ? { id: data.id, label: contactLabel(data) } : null;
+      return data ? { id: data.id, label: personName(data) } : null;
     },
     async insert(row) {
       const { data, error } = await supabase.from("contacts").insert(row).select(select).single();
       // Keep the code so findOrCreateContact can recover from a unique-index race.
       if (error) throw Object.assign(new Error(dbErrorMessage(error)), { code: error.code });
-      return { id: data.id, label: contactLabel(data) };
+      return { id: data.id, label: personName(data) };
     },
   };
 }

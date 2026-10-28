@@ -1,8 +1,8 @@
 import "server-only";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
-import { addDaysToDate, madridToday } from "@/lib/sales/status";
-import { INVOICEABLE_ORDER_STATUSES, buildAttentionItems, type AttentionItem, type AttentionSources } from "@/lib/sales/attention";
+import { INVOICEABLE_ORDER_STATUSES, RECEIVABLE_INVOICE_STATUSES, addDaysToDate, madridToday } from "@/lib/sales/status";
+import { buildAttentionItems, type AttentionItem, type AttentionSources } from "@/lib/sales/attention";
 import { normalizeSalesReport, type SalesReport } from "@/lib/sales/report";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -50,7 +50,7 @@ export async function getAttentionItems(limit = 10): Promise<AttentionItem[]> {
 
   // Each group is queried on its own so a large group (e.g. long-expired quotes) cannot push out a more urgent one.
   const [overdue, partial, issued, openQuotes, expiredQuotes, orders, opportunities] = await Promise.all([
-    permissions.canManageInvoices ? unpaidInvoices().in("status", ["ISSUED", "PARTIALLY_PAID"]).lt("due_date", today) : none,
+    permissions.canManageInvoices ? unpaidInvoices().in("status", RECEIVABLE_INVOICE_STATUSES).lt("due_date", today) : none,
     permissions.canManageInvoices ? unpaidInvoices().eq("status", "PARTIALLY_PAID").gte("due_date", today) : none,
     permissions.canManageInvoices ? unpaidInvoices().eq("status", "ISSUED").gte("due_date", today) : none,
     quotes().gte("valid_until", today).order("valid_until"),

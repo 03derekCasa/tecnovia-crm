@@ -3,6 +3,7 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
 import { invoicedTotal, remainingQuantity } from "@/lib/sales/money";
+import { INVOICEABLE_ORDER_STATUSES } from "@/lib/sales/status";
 import { orIlike } from "@/lib/services/sales/search";
 import {
   orderInvoices,
@@ -46,8 +47,8 @@ export async function listOrders({ q, status, salespersonId }: OrderListFilters 
   const term = q?.trim();
   if (term) query = query.or(orIlike(["number", "customer_name"], term));
   if (isUuid(salespersonId)) query = query.eq("salesperson_id", salespersonId);
-  // Same definitions as the pending lists: anything not cancelled still to invoice or to deliver.
-  if (status === "TO_INVOICE") query = query.not("status", "in", "(CANCELLED,INVOICED)");
+  // Same definitions as the pending lists: invoiceable statuses, or anything not cancelled still to deliver.
+  if (status === "TO_INVOICE") query = query.in("status", INVOICEABLE_ORDER_STATUSES);
   else if (status === "TO_DELIVER") query = query.is("delivered_at", null).neq("status", "CANCELLED");
   else if (status) query = query.eq("status", status);
   const { data, error } = await query;

@@ -1,61 +1,36 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { Download, Eye, Pencil } from "lucide-react";
 import { confirmQuoteAction, setQuoteStatusAction } from "@/app/(crm)/sales/quotes/actions";
+import { useSalesMutation } from "@/components/sales/use-sales-mutation";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { ActionResult, QuoteStatus } from "@/lib/sales/types";
+import type { QuoteStatus } from "@/lib/sales/types";
 
 type Props = {
   quoteId: string;
   /** Effective status (a SENT quote past its validity is EXPIRED). */
   status: QuoteStatus;
   order: { id: string; number: string } | null;
+  /** «Válido hasta» is before the Madrid business date. */
+  pastValidity: boolean;
 };
 
 const linkClass = "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] px-3 text-xs font-semibold transition-all";
 const secondaryLink = `${linkClass} border border-[#D2D1DD] bg-white text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]`;
 
-export function QuoteActions({ quoteId, status, order }: Props) {
+export function QuoteActions({ quoteId, status, order, pastValidity }: Props) {
   const router = useRouter();
-  const [running, setRunning] = useState(false);
-  // router.refresh() is a synchronous router update, so a transition does track it.
-  const [refreshing, startRefresh] = useTransition();
-  const pending = running || refreshing;
+  const { pending, run } = useSalesMutation();
 
-  // React 18.3 does not track async transitions, so the action itself uses a manual flag.
-  async function run<T>(action: () => Promise<ActionResult<T>>, onSuccess?: (result: ActionResult<T> & { ok: true }) => void) {
-    if (pending) return;
-    setRunning(true);
-    try {
-      const result = await action();
-      if (!result.ok) {
-        toast.error(result.message);
-        setRunning(false);
-        return;
-      }
-      toast.success(`✓ ${result.message}`);
-      if (onSuccess) {
-        // Navigating away: stay pending until the next page replaces this one.
-        onSuccess(result);
-        return;
-      }
-      startRefresh(() => {
-        setRunning(false);
-        router.refresh();
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo completar la acción.");
-      setRunning(false);
-    }
-  }
-
-  const setStatus = (next: QuoteStatus) => run(() => setQuoteStatusAction(quoteId, next));
-  const confirm = () => run(() => confirmQuoteAction(quoteId), (result) => router.push(`/sales/orders/${result.data!.orderId}`));
+  const setStatus = (next: QuoteStatus, reason?: string) => run(() => setQuoteStatusAction(quoteId, next, reason));
+  // Navigating to the new order: the button stays pending until that page replaces this one.
+  const confirm = () =>
+    run(() => confirmQuoteAction(quoteId), { onSuccess: (result) => router.push(`/sales/orders/${result.data!.orderId}`) });
+  // A draft reopened from an expired quote would be sent already expired.
+  const sendBlocked = status === "DRAFT" && pastValidity;
   // SQL refuses to cancel a quote that already has an order.
   const cancellable = !order && (status === "DRAFT" || status === "SENT" || status === "EXPIRED" || status === "ACCEPTED");
 
@@ -65,7 +40,12 @@ export function QuoteActions({ quoteId, status, order }: Props) {
         {status === "DRAFT" && (
           <>
             <Link href={`/sales/quotes/${quoteId}?edit=1`} className={secondaryLink}><Pencil size={14} /> Editar</Link>
-            <Button size="sm" disabled={pending} onClick={() => setStatus("SENT")}>Marcar como enviado</Button>
+            <Button size="sm" disabled={pending || sendBlocked} aria-describedby={sendBlocked ? "quote-send-help" : undefined} onClick={() => setStatus("SENT")}>
+              Marcar como enviado
+            </Button>
+            {sendBlocked && (
+              <p id="quote-send-help" className="text-xs font-semibold text-[#55545F]">Actualiza «Válido hasta» antes de enviarlo.</p>
+            )}
           </>
         )}
         {(status === "SENT" || status === "EXPIRED") && (
@@ -99,7 +79,8 @@ export function QuoteActions({ quoteId, status, order }: Props) {
               title="Cancelar presupuesto"
               description="El presupuesto quedará cancelado de forma definitiva. Se conserva para el historial."
               confirmLabel="Cancelar presupuesto"
-              onConfirm={() => setStatus("CANCELLED")}
+              reasonLabel="Motivo de la cancelación"
+              onConfirm={(reason) => setStatus("CANCELLED", reason)}
             />
           </div>
         </section>

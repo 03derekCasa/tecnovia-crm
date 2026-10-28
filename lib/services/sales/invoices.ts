@@ -2,7 +2,7 @@ import "server-only";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isIsoDate, isUuid } from "@/lib/sales/params";
-import { madridToday } from "@/lib/sales/status";
+import { RECEIVABLE_INVOICE_STATUSES, madridToday } from "@/lib/sales/status";
 import { orIlike } from "@/lib/services/sales/search";
 import { readOpportunity, salespeopleNames, toLinkedOpportunity, type LinkedOpportunity } from "@/lib/services/sales/related";
 import type { Invoice, InvoiceLine, InvoiceStatus, Payment, SalesOrderStatus } from "@/lib/sales/types";
@@ -28,8 +28,6 @@ export type InvoiceDetail = Invoice & {
   salesperson: { id: string; name: string } | null;
 };
 
-const RECEIVABLE = "(ISSUED,PARTIALLY_PAID)";
-
 export async function listInvoices({ q, status, from, to }: InvoiceListFilters = {}): Promise<InvoiceListRow[]> {
   await requireSalesPermission("canManageInvoices");
   const today = madridToday();
@@ -43,8 +41,8 @@ export async function listInvoices({ q, status, from, to }: InvoiceListFilters =
   if (isIsoDate(from)) query = query.gte("issue_date", from);
   if (isIsoDate(to)) query = query.lte("issue_date", to);
   // OVERDUE is derived (unpaid past the due date), so ISSUED/PARTIALLY_PAID/OVERDUE filter on the date too.
-  if (status === "RECEIVABLE") query = query.filter("status", "in", RECEIVABLE);
-  else if (status === "OVERDUE") query = query.filter("status", "in", RECEIVABLE).lt("due_date", today);
+  if (status === "RECEIVABLE") query = query.in("status", RECEIVABLE_INVOICE_STATUSES);
+  else if (status === "OVERDUE") query = query.in("status", RECEIVABLE_INVOICE_STATUSES).lt("due_date", today);
   else if (status === "ISSUED" || status === "PARTIALLY_PAID") query = query.eq("status", status).gte("due_date", today);
   else if (status) query = query.eq("status", status);
   const { data, error } = await query;

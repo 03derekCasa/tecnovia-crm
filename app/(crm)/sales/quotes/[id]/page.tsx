@@ -10,7 +10,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { singleParam } from "@/lib/sales/params";
 import { formatMoney, toInputDecimal } from "@/lib/sales/money";
-import { QUOTE_STATUS_LABELS, effectiveQuoteStatus, formatDocumentDate } from "@/lib/sales/status";
+import { QUOTE_STATUS_LABELS, effectiveQuoteStatus, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { getQuote, type QuoteDetail } from "@/lib/services/sales/quotes";
 import { getCompanySettings } from "@/lib/services/sales/settings";
 
@@ -83,7 +83,7 @@ export default async function QuotePage({ params, searchParams }: { params: { id
         />
       ) : (
         <>
-          <QuoteActions quoteId={quote.id} status={status} order={order} />
+          <QuoteActions quoteId={quote.id} status={status} order={order} pastValidity={quote.valid_until < madridToday()} />
           <section className="crm-card rounded-2xl p-5 sm:p-7">
             <h3 className="crm-form-title">Líneas</h3>
             <div className="mt-4">

@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { toMoneyString } from "@/lib/sales/money";
 
 /** Typed mirror of the `sales_report` RPC jsonb. Money is a 2-decimal string, counts are numbers. */
 export type SalesReport = {
@@ -26,8 +27,7 @@ export type SalesReport = {
 
 type Raw = Record<string, any>;
 
-// jsonb numerics may arrive as numbers or strings; Decimal keeps them exact.
-const money = (v: unknown) => new Decimal(String(v ?? 0)).toFixed(2);
+// jsonb numerics may arrive as numbers or strings; toMoneyString keeps them exact.
 const count = (v: unknown) => Number(v ?? 0);
 const list = (v: unknown): Raw[] => (Array.isArray(v) ? v : []);
 
@@ -36,34 +36,34 @@ export function normalizeSalesReport(raw: Raw | null): SalesReport {
   const cvp: Raw = raw?.collected_vs_pending ?? {};
   return {
     kpis: {
-      invoiced_this_month: money(k.invoiced_this_month),
+      invoiced_this_month: toMoneyString(k.invoiced_this_month),
       open_quotes_count: count(k.open_quotes_count),
-      open_quotes_value: money(k.open_quotes_value),
+      open_quotes_value: toMoneyString(k.open_quotes_value),
       orders_to_invoice_count: count(k.orders_to_invoice_count),
-      orders_to_invoice_value: money(k.orders_to_invoice_value),
+      orders_to_invoice_value: toMoneyString(k.orders_to_invoice_value),
       receivable_count: count(k.receivable_count),
-      receivable_value: money(k.receivable_value),
+      receivable_value: toMoneyString(k.receivable_value),
       overdue_count: count(k.overdue_count),
-      overdue_value: money(k.overdue_value),
-      average_ticket: money(k.average_ticket),
+      overdue_value: toMoneyString(k.overdue_value),
+      average_ticket: toMoneyString(k.average_ticket),
       conversion_rate: count(k.conversion_rate),
-      pipeline_value: money(k.pipeline_value),
+      pipeline_value: toMoneyString(k.pipeline_value),
     },
-    monthly: list(raw?.monthly).map((m) => ({ month: String(m.month), invoiced: money(m.invoiced) })),
-    by_salesperson: list(raw?.by_salesperson).map((s) => ({ id: s.id ?? null, name: String(s.name), invoiced: money(s.invoiced) })),
+    monthly: list(raw?.monthly).map((m) => ({ month: String(m.month), invoiced: toMoneyString(m.invoiced) })),
+    by_salesperson: list(raw?.by_salesperson).map((s) => ({ id: s.id ?? null, name: String(s.name), invoiced: toMoneyString(s.invoiced) })),
     by_customer: list(raw?.by_customer).map((c) => ({
       contact_id: c.contact_id ?? null,
       company_id: c.company_id ?? null,
       name: String(c.name),
-      invoiced: money(c.invoiced),
+      invoiced: toMoneyString(c.invoiced),
     })),
     top_products: list(raw?.top_products).map((p) => ({
       product_id: p.product_id ?? null,
       description: String(p.description),
       quantity: new Decimal(String(p.quantity ?? 0)).toFixed(),
-      revenue: money(p.revenue),
+      revenue: toMoneyString(p.revenue),
     })),
-    collected_vs_pending: { collected: money(cvp.collected), pending: money(cvp.pending) },
+    collected_vs_pending: { collected: toMoneyString(cvp.collected), pending: toMoneyString(cvp.pending) },
   };
 }
 

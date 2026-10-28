@@ -2,7 +2,7 @@ import "server-only";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
-import { madridToday } from "@/lib/sales/status";
+import { madridToday, openQuotesFilter } from "@/lib/sales/status";
 import { orIlike } from "@/lib/services/sales/search";
 import {
   orderInvoices,
@@ -59,7 +59,7 @@ export async function listQuotes({ q, status, salespersonId }: QuoteListFilters 
   if (term) query = query.or(orIlike(["number", "customer_name"], term));
   if (isUuid(salespersonId)) query = query.eq("salesperson_id", salespersonId);
   // EXPIRED is derived (SENT past its validity), so SENT/EXPIRED/OPEN filter on the date too.
-  if (status === "OPEN") query = query.or(`status.eq.DRAFT,and(status.eq.SENT,valid_until.gte.${today})`);
+  if (status === "OPEN") query = query.or(openQuotesFilter(today));
   else if (status === "SENT") query = query.eq("status", "SENT").gte("valid_until", today);
   else if (status === "EXPIRED") query = query.eq("status", "SENT").lt("valid_until", today);
   else if (status) query = query.eq("status", status);

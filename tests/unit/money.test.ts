@@ -1,5 +1,29 @@
 import { describe, expect, it } from "vitest";
-import { computeLine, computeTotals, formatMoney, formatQuantity, invoicedPercentByValue, invoicedTotal, parseDecimal, remainingQuantity } from "@/lib/sales/money";
+import {
+  computeLine,
+  computeTotals,
+  formatMoney,
+  formatQuantity,
+  invoicedPercentByValue,
+  invoicedTotal,
+  parseDecimal,
+  remainingQuantity,
+  toMoneyString,
+} from "@/lib/sales/money";
+
+describe("toMoneyString", () => {
+  it("formats numbers and numeric strings with two exact decimals", () => {
+    expect(toMoneyString(12.5)).toBe("12.50");
+    expect(toMoneyString("1250")).toBe("1250.00");
+    expect(toMoneyString("0.1")).toBe("0.10");
+    expect(toMoneyString(0.1 + 0.2)).toBe("0.30");
+  });
+
+  it("reads null and undefined as zero", () => {
+    expect(toMoneyString(null)).toBe("0.00");
+    expect(toMoneyString(undefined)).toBe("0.00");
+  });
+});
 
 describe("parseDecimal", () => {
   it("accepts Spanish and plain formats", () => {

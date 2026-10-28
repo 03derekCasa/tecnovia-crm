@@ -21,6 +21,17 @@ export function formatDocumentDate(isoDate: string): string {
   return format(parseISO(isoDate), "dd/MM/yyyy");
 }
 
+/** Orders in these states can still have quantity left to invoice (DRAFT is never stored). */
+export const INVOICEABLE_ORDER_STATUSES: readonly SalesOrderStatus[] = ["CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED"];
+
+/** Issued invoices still waiting for (part of) their payment; past their due date they show as OVERDUE. */
+export const RECEIVABLE_INVOICE_STATUSES: readonly InvoiceStatus[] = ["ISSUED", "PARTIALLY_PAID"];
+
+export const isReceivableInvoice = (status: string): boolean => (RECEIVABLE_INVOICE_STATUSES as readonly string[]).includes(status);
+
+/** PostgREST `or` filter for open quotes: drafts, and sent quotes still valid on `today` (YYYY-MM-DD). */
+export const openQuotesFilter = (today: string): string => `status.eq.DRAFT,and(status.eq.SENT,valid_until.gte.${today})`;
+
 export function effectiveQuoteStatus(
   q: { status: QuoteStatus; valid_until: string },
   today: string = madridToday(),
@@ -32,7 +43,7 @@ export function effectiveInvoiceStatus(
   i: { status: InvoiceStatus; due_date: string },
   today: string = madridToday(),
 ): InvoiceStatus {
-  return (i.status === "ISSUED" || i.status === "PARTIALLY_PAID") && i.due_date < today ? "OVERDUE" : i.status;
+  return isReceivableInvoice(i.status) && i.due_date < today ? "OVERDUE" : i.status;
 }
 
 /** Tracked products at or below their minimum stock. */

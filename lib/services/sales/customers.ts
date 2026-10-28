@@ -4,6 +4,8 @@ import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid, singleParam } from "@/lib/sales/params";
 import { computeCustomerStats, type CustomerStats } from "@/lib/sales/customer-stats";
 import { madridToday } from "@/lib/sales/status";
+import { fetchAllPages } from "@/lib/services/sales/fetch-all";
+import { personName } from "@/lib/services/sales/related";
 import { orIlike } from "@/lib/services/sales/search";
 import type { Invoice, Payment, Quote, SalesOrder } from "@/lib/sales/types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -54,30 +56,14 @@ export type CustomerSales = {
   notes: { source: string; text: string; href?: string }[];
 };
 
-const PAGE = 1000;
 const IN_CHUNK = 100;
 const MAX_LIST = 50;
-
-type Page<T> = PromiseLike<{ data: T[] | null; error: { message: string } | null }>;
-
-/** PostgREST caps responses at 1000 rows: reads every page so sums are never silently truncated. */
-async function fetchAll<T>(page: (from: number, to: number) => Page<T>): Promise<T[]> {
-  const rows: T[] = [];
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1);
-    if (error) throw new Error(dbErrorMessage(error));
-    rows.push(...(data ?? []));
-    if ((data?.length ?? 0) < PAGE) return rows;
-  }
-}
 
 function chunks<T>(items: T[]): T[][] {
   const out: T[][] = [];
   for (let i = 0; i < items.length; i += IN_CHUNK) out.push(items.slice(i, i + IN_CHUNK));
   return out;
 }
-
-const fullName = (first: string | null, last: string | null) => [first, last].filter(Boolean).join(" ");
 
 type Owners = { contact_id: string | null; company_id: string | null };
 type ListQuote = Owners & Pick<Quote, "status" | "valid_until">;
@@ -95,15 +81,11 @@ export async function listCustomers(q?: string | string[]): Promise<CustomerList
   const today = madridToday();
 
   const [quotes, orders, invoices] = await Promise.all([
-    fetchAll<ListQuote>((from, to) =>
-      supabase.from("sales_quotes").select("contact_id, company_id, status, valid_until").order("id").range(from, to),
-    ),
-    fetchAll<ListOrder>((from, to) =>
-      supabase.from("sales_orders").select("contact_id, company_id, status, total, order_date").order("id").range(from, to),
-    ),
+    fetchAllPages<ListQuote>(() => supabase.from("sales_quotes").select("contact_id, company_id, status, valid_until").order("id")),
+    fetchAllPages<ListOrder>(() => supabase.from("sales_orders").select("contact_id, company_id, status, total, order_date").order("id")),
     permissions.canManageInvoices
-      ? fetchAll<ListInvoice>((from, to) =>
-          supabase.from("invoices").select("contact_id, company_id, status, total, amount_due, issue_date").order("id").range(from, to),
+      ? fetchAllPages<ListInvoice>(() =>
+          supabase.from("invoices").select("contact_id, company_id, status, total, amount_due, issue_date").order("id"),
         )
       : Promise.resolve(null),
   ]);
@@ -202,7 +184,7 @@ export async function listCustomers(q?: string | string[]): Promise<CustomerList
     return { kind, id, name, meta, totalSold: stats?.totalSold ?? "0.00", pending: stats?.pendingCollection ?? "0.00" };
   };
   const contactRow = (c: ContactRow) =>
-    toRow("contact", c.id, fullName(c.first_name, c.last_name), [c.company?.name, c.email].filter(Boolean).join(" · "));
+    toRow("contact", c.id, personName(c), [c.company?.name, c.email].filter(Boolean).join(" · "));
   const companyRow = (c: CompanyRow) => toRow("company", c.id, c.name, c.tax_id ?? "");
 
   const byName = (a: CustomerListRow, b: CustomerListRow) => a.name.localeCompare(b.name, "es");
@@ -255,7 +237,7 @@ export async function getCustomerSales(kind: CustomerKind, id: string): Promise<
     customer = {
       kind,
       id,
-      name: fullName(c.first_name, c.last_name),
+      name: personName(c),
       subtitle: [c.job_title, c.company?.name].filter(Boolean).join(" · ") || null,
       email: c.email,
       phone: c.phone,

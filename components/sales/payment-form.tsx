@@ -55,7 +55,7 @@ export function PaymentForm({ invoiceId, amountDue, currency, today }: Props) {
           reference: text("reference"),
           notes: text("notes"),
         }),
-      setErrors,
+      { onFieldErrors: setErrors },
     );
   }
 

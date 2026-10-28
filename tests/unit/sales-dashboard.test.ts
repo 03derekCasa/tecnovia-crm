@@ -115,13 +115,13 @@ describe("buildAttentionItems", () => {
 
     it("needs at least two documents and links the contact record", () => {
       const one = buildAttentionItems({ ...none, quotes: [quote("q1", { contact_id: "c1" })] }, today, soon);
-      expect(one.filter((i) => i.kind === "customer")).toEqual([]);
+      expect(one.filter((i) => i.kind === "CUSTOMER_PENDING")).toEqual([]);
       const two = buildAttentionItems(
         { ...none, quotes: [quote("q1", { contact_id: "c1" })], orders: [order("so1", { contact_id: "c1" })] },
         today,
         soon,
       );
-      expect(two.at(-1)).toMatchObject({ kind: "customer", detail: "2 documentos pendientes", href: "/sales/customers/contact/c1", severity: "neutral" });
+      expect(two.at(-1)).toMatchObject({ kind: "CUSTOMER_PENDING", detail: "2 documentos pendientes", href: "/sales/customers/contact/c1", severity: "neutral" });
     });
 
     it("keys companies separately from contacts and sorts after opportunities", () => {
@@ -136,11 +136,29 @@ describe("buildAttentionItems", () => {
         today,
         soon,
       );
-      const customers = items.filter((i) => i.kind === "customer");
+      const customers = items.filter((i) => i.kind === "CUSTOMER_PENDING");
       expect(customers).toHaveLength(1);
       expect(customers[0]?.href).toBe("/sales/customers/company/k1");
-      expect(items.at(-1)?.kind).toBe("customer");
+      expect(items.at(-1)?.kind).toBe("CUSTOMER_PENDING");
       expect(items.at(-2)?.kind).toBe("OPPORTUNITY_WITHOUT_QUOTE");
+    });
+
+    it("counts a document with both a contact and a company for each of them", () => {
+      const items = buildAttentionItems(
+        {
+          ...none,
+          quotes: [quote("q1", { contact_id: "c1", company_id: "k1" })],
+          orders: [order("so1", { company_id: "k1" }), order("so2", { contact_id: "c1", company_id: "k1" })],
+        },
+        today,
+        soon,
+      );
+      const customers = items.filter((i) => i.kind === "CUSTOMER_PENDING");
+      // The company sorts first: it holds all three documents, its contact the two it is on.
+      expect(customers.map((c) => [c.href, c.detail])).toEqual([
+        ["/sales/customers/company/k1", "3 documentos pendientes"],
+        ["/sales/customers/contact/c1", "2 documentos pendientes"],
+      ]);
     });
 
     it("ignores expired quotes and customers without a record", () => {
@@ -149,18 +167,18 @@ describe("buildAttentionItems", () => {
         today,
         soon,
       );
-      expect(items.filter((i) => i.kind === "customer")).toEqual([]);
+      expect(items.filter((i) => i.kind === "CUSTOMER_PENDING")).toEqual([]);
     });
 
     it("counts invoices only when they are provided (invoice permission)", () => {
       const withoutInvoices = buildAttentionItems({ ...none, orders: [order("so1", { contact_id: "c1" })] }, today, soon);
-      expect(withoutInvoices.filter((i) => i.kind === "customer")).toEqual([]);
+      expect(withoutInvoices.filter((i) => i.kind === "CUSTOMER_PENDING")).toEqual([]);
       const withInvoices = buildAttentionItems(
         { ...none, orders: [order("so1", { contact_id: "c1" })], invoices: [invoice("i1", { contact_id: "c1" })] },
         today,
         soon,
       );
-      expect(withInvoices.filter((i) => i.kind === "customer")).toHaveLength(1);
+      expect(withInvoices.filter((i) => i.kind === "CUSTOMER_PENDING")).toHaveLength(1);
     });
   });
 });

@@ -102,6 +102,11 @@ export function parseDecimal(input: string): string | null {
   return new Decimal(normalised).toFixed();
 }
 
+/** A stored amount (JSON number, numeric string or null) as an exact 2-decimal string ("12.50"). */
+export function toMoneyString(value: number | string | null | undefined): string {
+  return new Decimal(String(value ?? 0)).toFixed(2);
+}
+
 export function formatMoney(value: string | number | null | undefined, currency = "EUR"): string {
   const n = value === null || value === undefined || value === "" ? 0 : Number(value);
   return new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(n);

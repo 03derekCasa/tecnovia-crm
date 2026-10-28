@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import { isReceivableInvoice } from "@/lib/sales/status";
 import type { InvoiceStatus, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
 
 export type CustomerStats = {
@@ -26,7 +27,7 @@ export function computeCustomerStats({ quotes, orders, invoices }: CustomerStats
     : orders.filter((o) => o.status !== "CANCELLED").map((o) => ({ total: o.total, date: o.order_date }));
   const totalSold = documents.reduce((sum, d) => sum.plus(d.total), new Decimal(0));
   const pending = invoices
-    ?.filter((i) => i.status === "ISSUED" || i.status === "PARTIALLY_PAID")
+    ?.filter((i) => isReceivableInvoice(i.status))
     .reduce((sum, i) => sum.plus(i.amount_due), new Decimal(0));
   return {
     totalSold: totalSold.toFixed(2),

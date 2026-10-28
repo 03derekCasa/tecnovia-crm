@@ -1,7 +1,37 @@
 import { describe, expect, it } from "vitest";
-import { addDaysToDate, effectiveInvoiceStatus, effectiveQuoteStatus, formatDocumentDate, isLowStock, madridToday, nextOrderStatuses } from "@/lib/sales/status";
+import {
+  INVOICEABLE_ORDER_STATUSES,
+  RECEIVABLE_INVOICE_STATUSES,
+  addDaysToDate,
+  effectiveInvoiceStatus,
+  effectiveQuoteStatus,
+  formatDocumentDate,
+  isLowStock,
+  isReceivableInvoice,
+  madridToday,
+  nextOrderStatuses,
+  openQuotesFilter,
+} from "@/lib/sales/status";
 import { actionFailure, dbErrorMessage, validationFailure } from "@/lib/sales/errors";
 import { productSchema, quoteSchema } from "@/lib/validations/sales";
+
+describe("shared status sets", () => {
+  it("lists the order statuses that can still be invoiced", () => {
+    expect(INVOICEABLE_ORDER_STATUSES).toEqual(["CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED"]);
+  });
+
+  it("treats issued and partially paid invoices as receivable", () => {
+    expect(RECEIVABLE_INVOICE_STATUSES).toEqual(["ISSUED", "PARTIALLY_PAID"]);
+    expect(isReceivableInvoice("ISSUED")).toBe(true);
+    expect(isReceivableInvoice("PARTIALLY_PAID")).toBe(true);
+    expect(isReceivableInvoice("PAID")).toBe(false);
+    expect(isReceivableInvoice("CANCELLED")).toBe(false);
+  });
+
+  it("builds the open quotes filter: drafts and sent quotes still valid on the given day", () => {
+    expect(openQuotesFilter("2026-10-29")).toBe("status.eq.DRAFT,and(status.eq.SENT,valid_until.gte.2026-10-29)");
+  });
+});
 
 describe("effectiveQuoteStatus", () => {
   it("expires SENT quotes past their validity", () => {

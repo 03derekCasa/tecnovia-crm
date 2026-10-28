@@ -1,7 +1,14 @@
 import Decimal from "decimal.js";
 import { dateParam, isUuid, singleParam } from "@/lib/sales/params";
-import { parseDecimal } from "@/lib/sales/money";
-import { INVOICE_STATUS_LABELS, ORDER_STATUS_LABELS, QUOTE_STATUS_LABELS, formatDocumentDate } from "@/lib/sales/status";
+import { parseDecimal, toMoneyString } from "@/lib/sales/money";
+import {
+  INVOICEABLE_ORDER_STATUSES,
+  INVOICE_STATUS_LABELS,
+  ORDER_STATUS_LABELS,
+  QUOTE_STATUS_LABELS,
+  RECEIVABLE_INVOICE_STATUSES,
+  formatDocumentDate,
+} from "@/lib/sales/status";
 
 export type PendingFilters = {
   salespersonId?: string;
@@ -47,9 +54,9 @@ export const GROUP_STATUSES: Record<PendingGroupKey, readonly string[]> = {
   ordersPending: ["CONFIRMED", "PROCESSING", "READY"],
   /** Also the status list queried for the group: orders are created CONFIRMED and DRAFT is never persisted. */
   toDeliver: ["CONFIRMED", "PROCESSING", "READY", "PARTIALLY_INVOICED", "INVOICED"],
-  toInvoice: ["CONFIRMED", "PROCESSING", "READY", "DELIVERED", "PARTIALLY_INVOICED"],
-  invoicesToCollect: ["ISSUED", "PARTIALLY_PAID"],
-  invoicesOverdue: ["ISSUED", "PARTIALLY_PAID"],
+  toInvoice: INVOICEABLE_ORDER_STATUSES,
+  invoicesToCollect: RECEIVABLE_INVOICE_STATUSES,
+  invoicesOverdue: RECEIVABLE_INVOICE_STATUSES,
   opportunitiesWithoutQuote: [],
 };
 
@@ -126,8 +133,6 @@ export function summarizeItems(all: PendingItem[]): PendingGroup {
   };
 }
 
-const money = (v: number | string) => new Decimal(v).toFixed(2);
-
 type DocumentRow = { id: string; number: string; customer_name: string | null; status: string };
 
 export const quoteItem = (q: DocumentRow & { valid_until: string; total: number | string }): PendingItem => ({
@@ -135,7 +140,7 @@ export const quoteItem = (q: DocumentRow & { valid_until: string; total: number 
   title: q.number,
   customer: q.customer_name,
   detail: `Válido hasta el ${formatDocumentDate(q.valid_until)}`,
-  amount: money(q.total),
+  amount: toMoneyString(q.total),
   href: `/sales/quotes/${q.id}`,
   hint: q.status === "DRAFT" ? "Enviar al cliente" : "Hacer seguimiento",
   status: q.status,
@@ -150,7 +155,7 @@ export const orderItem = (
   title: o.number,
   customer: o.customer_name,
   detail: `Pedido del ${formatDocumentDate(o.order_date)}`,
-  amount: money(amount),
+  amount: toMoneyString(amount),
   href: `/sales/orders/${o.id}`,
   hint,
   status: o.status,
@@ -176,7 +181,7 @@ export const invoiceItem = (
   title: i.number,
   customer: i.customer_name,
   detail: `${overdue ? "Venció" : "Vence"} el ${formatDocumentDate(i.due_date)}`,
-  amount: money(i.amount_due),
+  amount: toMoneyString(i.amount_due),
   href: `/sales/invoices/${i.id}`,
   hint: overdue ? "Reclamar cobro" : "Registrar cobro",
   status: overdue ? "OVERDUE" : i.status,
@@ -187,7 +192,7 @@ export const opportunityItem = (o: { id: string; title: string; value: number | 
   title: o.title,
   customer: null,
   detail: "Todavía no se ha preparado ningún presupuesto",
-  amount: money(o.value),
+  amount: toMoneyString(o.value),
   href: `/sales/quotes/new?opportunityId=${o.id}`,
   hint: "Crear presupuesto",
   status: null,

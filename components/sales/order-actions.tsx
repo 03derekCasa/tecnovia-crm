@@ -1,11 +1,9 @@
 "use client";
 
-import { useState, useTransition } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { toast } from "sonner";
 import { FilePlus2 } from "lucide-react";
 import { setOrderStatusAction } from "@/app/(crm)/sales/orders/actions";
+import { useSalesMutation } from "@/components/sales/use-sales-mutation";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { nextOrderStatuses } from "@/lib/sales/status";
@@ -31,33 +29,8 @@ const STEP_LABELS: Partial<Record<SalesOrderStatus, string>> = {
 const linkClass = "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] px-3 text-xs font-semibold transition-all";
 
 export function OrderActions({ orderId, status, deliveredAt, canManageInvoices, hasRemaining, invoices }: Props) {
-  const router = useRouter();
-  const [running, setRunning] = useState(false);
-  // router.refresh() is a synchronous router update, so a transition does track it.
-  const [refreshing, startRefresh] = useTransition();
-  const pending = running || refreshing;
-
-  // React 18.3 does not track async transitions, so the action itself uses a manual flag.
-  async function setStatus(next: SalesOrderStatus) {
-    if (pending) return;
-    setRunning(true);
-    try {
-      const result = await setOrderStatusAction(orderId, next);
-      if (!result.ok) {
-        toast.error(result.message);
-        setRunning(false);
-        return;
-      }
-      toast.success(`✓ ${result.message}`);
-      startRefresh(() => {
-        setRunning(false);
-        router.refresh();
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo completar la acción.");
-      setRunning(false);
-    }
-  }
+  const { pending, run } = useSalesMutation();
+  const setStatus = (next: SalesOrderStatus, reason?: string) => run(() => setOrderStatusAction(orderId, next, reason));
 
   const steps = nextOrderStatuses(status, deliveredAt);
   const cancelled = status === "CANCELLED";
@@ -103,7 +76,8 @@ export function OrderActions({ orderId, status, deliveredAt, canManageInvoices, 
                   : "El pedido quedará cancelado de forma definitiva. Se conserva para el historial."
               }
               confirmLabel="Cancelar pedido"
-              onConfirm={() => setStatus("CANCELLED")}
+              reasonLabel="Motivo de la cancelación"
+              onConfirm={(reason) => setStatus("CANCELLED", reason)}
             />
           </div>
         </section>

@@ -56,7 +56,7 @@ export const productSchema = z.object({
   active: z.boolean().default(true),
 });
 
-export const quoteLineSchema = z.object({
+const quoteLineSchema = z.object({
   productId: optionalUuid,
   description: z.string().trim().min(1, "Obligatorio").max(500),
   quantity,

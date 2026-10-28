@@ -1,6 +1,7 @@
 import "server-only";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { dbErrorMessage } from "@/lib/sales/errors";
+import { personName } from "@/lib/services/sales/related";
 
 export type SearchType = "customer" | "company" | "product" | "salesperson";
 
@@ -20,7 +21,7 @@ export const SEARCH_TYPES: readonly SearchType[] = ["customer", "company", "prod
  * Builds a quoted PostgREST filter value for `ilike`. `%`, `_` and `\` are escaped for LIKE;
  * the surrounding double quotes make `,` and `()` literal inside `.or()`.
  */
-export function ilikeValue(q: string): string {
+function ilikeValue(q: string): string {
   const like = q.replace(/[\\%_]/g, "\\$&");
   return `"%${like.replace(/[\\"]/g, "\\$&")}%"`;
 }
@@ -31,7 +32,6 @@ function eqValue(q: string): string {
 }
 
 export const orIlike = (columns: string[], q: string) => columns.map((c) => `${c}.ilike.${ilikeValue(q)}`).join(",");
-const fullName = (first: string | null, last: string | null) => [first, last].filter(Boolean).join(" ");
 
 export async function searchEntities(type: SearchType, rawQuery: string): Promise<SearchResult[]> {
   const q = rawQuery.trim();
@@ -72,7 +72,7 @@ export async function searchEntities(type: SearchType, rawQuery: string): Promis
     if (companiesRes.error) throw new Error(dbErrorMessage(companiesRes.error));
     const contacts: SearchResult[] = (contactsRes.data ?? []).map((c) => ({
       value: `contact:${c.id}`,
-      label: fullName(c.first_name, c.last_name),
+      label: personName(c),
       meta: c.email,
       kind: "contact",
       // Lets document forms pre-fill the contact's company.
@@ -113,7 +113,7 @@ export async function searchEntities(type: SearchType, rawQuery: string): Promis
   if (error) throw new Error(dbErrorMessage(error));
   return (data ?? []).map((s) => ({
     value: s.id,
-    label: fullName(s.first_name, s.last_name) || s.email,
+    label: personName(s),
     meta: s.email,
   }));
 }
