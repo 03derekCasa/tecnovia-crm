@@ -1,3 +1,4 @@
+import { addDays, format, parseISO } from "date-fns";
 import type { InvoiceStatus, PaymentMethod, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
 
 /** Business date (YYYY-MM-DD) in Europe/Madrid, matching `sales_today()` in SQL. */
@@ -8,6 +9,16 @@ export function madridToday(now: Date = new Date()): string {
     month: "2-digit",
     day: "2-digit",
   }).format(now);
+}
+
+/** Calendar date `days` after `isoDate` (YYYY-MM-DD in, YYYY-MM-DD out). */
+export function addDaysToDate(isoDate: string, days: number): string {
+  return format(addDays(parseISO(isoDate), days), "yyyy-MM-dd");
+}
+
+/** Document date (YYYY-MM-DD) as shown in lists and records: 28/10/2026. */
+export function formatDocumentDate(isoDate: string): string {
+  return format(parseISO(isoDate), "dd/MM/yyyy");
 }
 
 export function effectiveQuoteStatus(

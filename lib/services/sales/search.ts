@@ -62,7 +62,7 @@ export async function searchEntities(type: SearchType, rawQuery: string): Promis
     const [contactsRes, companiesRes] = await Promise.all([
       supabase
         .from("contacts")
-        .select("id, first_name, last_name, email")
+        .select("id, first_name, last_name, email, company_id, company:companies(name)")
         .or(orIlike(["first_name", "last_name", "email"], q))
         .order("first_name")
         .limit(MAX_RESULTS),
@@ -75,6 +75,9 @@ export async function searchEntities(type: SearchType, rawQuery: string): Promis
       label: fullName(c.first_name, c.last_name),
       meta: c.email,
       kind: "contact",
+      // Lets document forms pre-fill the contact's company.
+      // Many-to-one embed: a single object (or null) at runtime.
+      extra: { company_id: c.company_id, company_name: (c.company as unknown as { name: string } | null)?.name ?? null },
     }));
     return [...contacts, ...mapCompanies(companiesRes.data ?? [])].slice(0, MAX_RESULTS);
   }

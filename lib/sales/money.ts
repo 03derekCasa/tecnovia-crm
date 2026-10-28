@@ -77,6 +77,11 @@ export function formatMoney(value: string | number | null | undefined, currency 
   return new Intl.NumberFormat("es-ES", { style: "currency", currency }).format(n);
 }
 
+/** A stored number ("12.5", 12.5) as the user types it in an input: Spanish decimal comma, no grouping. */
+export function toInputDecimal(value: string | number | null | undefined): string {
+  return value === null || value === undefined ? "" : String(value).replace(".", ",");
+}
+
 export function formatQuantity(value: string | number | null | undefined): string {
   const n = value === null || value === undefined || value === "" ? 0 : Number(value);
   return new Intl.NumberFormat("es-ES", { maximumFractionDigits: 3 }).format(n);

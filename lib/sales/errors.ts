@@ -15,9 +15,9 @@ export function actionFailure(error: unknown, fallback = "No se pudo completar l
   return { ok: false, message: error instanceof Error ? error.message : fallback };
 }
 
-/** Failed action result carrying the first validation message of each field. */
+/** Failed action result carrying the first validation message of each field; nested fields use dotted keys ("lines.0.quantity"). */
 export function validationFailure(error: ZodError): ActionResult<never> {
   const fieldErrors: Record<string, string> = {};
-  for (const issue of error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
+  for (const issue of error.issues) fieldErrors[issue.path.join(".")] ??= issue.message;
   return { ok: false, message: "Revisa los campos marcados.", fieldErrors };
 }

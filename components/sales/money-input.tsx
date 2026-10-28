@@ -1,3 +1,5 @@
+import { toInputDecimal } from "@/lib/sales/money";
+
 type MoneyInputProps = {
   name: string;
   label: string;
@@ -11,7 +13,7 @@ type MoneyInputProps = {
 /** Text input for money, quantities and percentages. Shows numbers with the Spanish decimal comma. */
 export function MoneyInput({ name, label, required, defaultValue, suffix = "€", error, help = "Usa coma para decimales" }: MoneyInputProps) {
   const id = `money-${name}`;
-  const initial = typeof defaultValue === "number" ? String(defaultValue).replace(".", ",") : defaultValue ?? "";
+  const initial = typeof defaultValue === "number" ? toInputDecimal(defaultValue) : defaultValue ?? "";
   return (
     <div>
       <label className={`crm-label${required ? " crm-label-required" : ""}`} htmlFor={id}>{label}</label>

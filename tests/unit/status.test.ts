@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { effectiveInvoiceStatus, effectiveQuoteStatus, isLowStock, madridToday, nextOrderStatuses } from "@/lib/sales/status";
+import { addDaysToDate, effectiveInvoiceStatus, effectiveQuoteStatus, formatDocumentDate, isLowStock, madridToday, nextOrderStatuses } from "@/lib/sales/status";
 import { actionFailure, dbErrorMessage, validationFailure } from "@/lib/sales/errors";
-import { productSchema } from "@/lib/validations/sales";
+import { productSchema, quoteSchema } from "@/lib/validations/sales";
 
 describe("effectiveQuoteStatus", () => {
   it("expires SENT quotes past their validity", () => {
@@ -11,6 +11,17 @@ describe("effectiveQuoteStatus", () => {
 
   it("leaves other statuses alone", () => {
     expect(effectiveQuoteStatus({ status: "DRAFT", valid_until: "2026-01-01" }, "2026-02-01")).toBe("DRAFT");
+  });
+});
+
+describe("document dates", () => {
+  it("adds calendar days across month and year ends", () => {
+    expect(addDaysToDate("2026-10-28", 30)).toBe("2026-11-27");
+    expect(addDaysToDate("2026-12-20", 15)).toBe("2027-01-04");
+  });
+
+  it("formats ISO dates as dd/MM/yyyy", () => {
+    expect(formatDocumentDate("2026-03-05")).toBe("05/03/2026");
   });
 });
 
@@ -88,6 +99,19 @@ describe("action failures", () => {
       ok: false,
       message: "Revisa los campos marcados.",
       fieldErrors: { name: "Obligatorio", salePrice: "Número no válido" },
+    });
+  });
+
+  it("keys nested errors by their dotted path", () => {
+    const parsed = quoteSchema.safeParse({
+      contactId: "",
+      companyId: "",
+      lines: [{ description: "Router", quantity: "0", unitPrice: "10", discountPercent: "0", taxRate: "21" }],
+    });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(validationFailure(parsed.error)).toMatchObject({
+      fieldErrors: { "lines.0.quantity": "Debe ser mayor que 0" },
     });
   });
 

@@ -136,6 +136,8 @@ export type CategoryInput = z.infer<typeof categorySchema>;
 export type ProductInput = z.infer<typeof productSchema>;
 export type QuoteLineInput = z.infer<typeof quoteLineSchema>;
 export type QuoteInput = z.infer<typeof quoteSchema>;
+/** What a client sends before parsing: optional fields may be omitted. */
+export type QuoteFormInput = z.input<typeof quoteSchema>;
 export type InvoiceFromOrderInput = z.infer<typeof invoiceFromOrderSchema>;
 export type PaymentInput = z.infer<typeof paymentSchema>;
 export type CompanySettingsInput = z.infer<typeof companySettingsSchema>;
