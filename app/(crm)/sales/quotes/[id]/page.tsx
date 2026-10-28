@@ -23,6 +23,7 @@ function formInitial(quote: QuoteDetail): QuoteFormInitial {
         ? { value: `company:${company.id}`, label: company.name, kind: "company" }
         : null,
     company: company ? { value: company.id, label: company.name } : null,
+    lead: null,
     salesperson: quote.salesperson ? { value: quote.salesperson.id, label: quote.salesperson.name } : null,
     // The raw link is kept even when RLS hides the opportunity (non-admin sellers).
     opportunityId: quote.opportunity_id ?? "",

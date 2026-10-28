@@ -35,6 +35,8 @@ export type OpportunityQuoteDefaults = {
   contact: { id: string; name: string; email: string | null } | null;
   company: { id: string; name: string } | null;
   salesperson: { id: string; name: string } | null;
+  /** Sender of the originating request, used when the opportunity has no linked contact. */
+  lead: { name: string; email: string } | null;
 };
 
 type Person = { first_name: string | null; last_name: string | null; email?: string | null };
@@ -60,14 +62,14 @@ type OpportunityRow = {
   request_id: string | null;
   contact: (Person & { id: string }) | null;
   company: { id: string; name: string } | null;
-  request: { subject: string } | null;
+  request: { subject: string; lead_first_name: string | null; lead_last_name: string | null; lead_email: string | null } | null;
 };
 
 /** Opportunity with its request, or null when it does not exist or RLS hides it (non-admins). */
 async function readOpportunity(id: string): Promise<OpportunityRow | null> {
   const { data, error } = await createServerSupabaseClient()
     .from("opportunities")
-    .select("id, title, owner_id, request_id, contact:contacts(id, first_name, last_name, email), company:companies(id, name), request:requests(subject)")
+    .select("id, title, owner_id, request_id, contact:contacts(id, first_name, last_name, email), company:companies(id, name), request:requests(subject, lead_first_name, lead_last_name, lead_email)")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));
@@ -165,7 +167,8 @@ export async function getOpportunityQuoteDefaults(opportunityId: string): Promis
   if (!opportunity) return null;
   const names = await salespeopleNames(opportunity.owner_id ? [opportunity.owner_id] : []);
   const owner = opportunity.owner_id ? names.get(opportunity.owner_id) : undefined;
-  const { contact } = opportunity;
+  const { contact, request } = opportunity;
+  const lead = request && { name: personName({ first_name: request.lead_first_name, last_name: request.lead_last_name }), email: request.lead_email ?? "" };
   return {
     opportunity: {
       id: opportunity.id,
@@ -177,6 +180,7 @@ export async function getOpportunityQuoteDefaults(opportunityId: string): Promis
     company: opportunity.company ?? null,
     // Owners who can no longer sell are not in the view; the form then falls back to the current user.
     salesperson: opportunity.owner_id && owner ? { id: opportunity.owner_id, name: owner } : null,
+    lead: !contact && lead && (lead.name || lead.email) ? lead : null,
   };
 }
 

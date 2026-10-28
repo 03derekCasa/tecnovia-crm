@@ -18,6 +18,8 @@ import type { QuoteOpportunity } from "@/lib/services/sales/quotes";
 export type QuoteFormInitial = {
   customer: SearchResult | null;
   company: SearchResult | null;
+  /** Request sender to offer as a new customer when the opportunity has none. */
+  lead: { name: string; email: string } | null;
   /** Admins only: the salesperson preselected in the search. */
   salesperson: SearchResult | null;
   /** Raw link saved with the quote, kept even when the user cannot read the opportunity. */
@@ -59,6 +61,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
   const [creating, setCreating] = useState(false);
   const [pending, setPending] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  const leadQuery = initial.lead ? initial.lead.name || initial.lead.email : "";
 
   function selectCustomer(result: SearchResult | null) {
     setCustomer(result);
@@ -156,11 +159,12 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
               required
               placeholder="Nombre, email o NIF"
               defaultValue={customer}
+              defaultQuery={leadQuery}
               onSelect={selectCustomer}
               createLabel="Crear cliente"
               onCreate={async (query) => {
                 setQuickErrors({});
-                setQuickCreate({ kind: "contact", name: query, email: "", taxId: "" });
+                setQuickCreate({ kind: "contact", name: query, email: initial.lead && query === leadQuery ? initial.lead.email : "", taxId: "" });
                 return null;
               }}
               error={errors.contactId || errors.customerName}

@@ -14,6 +14,7 @@ export function RemoteSearchSelect({
   type,
   required = false,
   defaultValue = null,
+  defaultQuery = "",
   onSelect,
   createLabel,
   onCreate,
@@ -25,6 +26,8 @@ export function RemoteSearchSelect({
   type: SearchType;
   required?: boolean;
   defaultValue?: SearchResult | null;
+  /** Text the search starts with when nothing is selected. */
+  defaultQuery?: string;
   onSelect?: (result: SearchResult | null) => void;
   createLabel?: string;
   onCreate?: (query: string) => Promise<SearchResult | null>;
@@ -34,7 +37,7 @@ export function RemoteSearchSelect({
   const id = useId();
   const listId = `${id}-list`;
   const [selected, setSelected] = useState<SearchResult | null>(defaultValue);
-  const [query, setQuery] = useState(defaultValue?.label ?? "");
+  const [query, setQuery] = useState(defaultValue?.label ?? defaultQuery);
   const [found, setFound] = useState<Found | null>(null);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);

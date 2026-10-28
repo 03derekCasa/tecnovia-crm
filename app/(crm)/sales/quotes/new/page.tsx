@@ -28,6 +28,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: { o
         ? { value: `company:${company.id}`, label: company.name, kind: "company" }
         : null,
     company: company ? { value: company.id, label: company.name } : null,
+    lead: fromOpportunity?.lead ?? null,
     salesperson: owner ? { value: owner.id, label: owner.name } : me,
     opportunityId: fromOpportunity?.opportunity.id ?? "",
     opportunity: fromOpportunity?.opportunity ?? null,
