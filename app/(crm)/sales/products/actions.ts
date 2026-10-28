@@ -5,7 +5,7 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { actionFailure, validationFailure } from "@/lib/sales/errors";
 import { categorySchema, productSchema } from "@/lib/validations/sales";
 import { createCategory, createProduct, setProductActive, updateProduct } from "@/lib/services/sales/products";
-import type { ActionResult } from "@/lib/sales/types";
+import type { ActionResult, ProductCategory } from "@/lib/sales/types";
 
 function parseProduct(formData: FormData) {
   // Unchecked checkboxes are absent from FormData.
@@ -49,7 +49,7 @@ export async function setProductActiveAction(id: string, active: boolean): Promi
   }
 }
 
-export async function createCategoryAction(input: { name: string; description?: string }): Promise<ActionResult<{ id: string }>> {
+export async function createCategoryAction(input: { name: string; description?: string }): Promise<ActionResult<ProductCategory>> {
   await requireSalesPermission("canManageProducts");
   const parsed = categorySchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);

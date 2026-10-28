@@ -5,11 +5,8 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { getProduct, listCategories } from "@/lib/services/sales/products";
 import { getCompanySettings } from "@/lib/services/sales/settings";
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 export default async function EditProductPage({ params }: { params: { id: string } }) {
   await requireSalesPermission("canManageProducts");
-  if (!UUID.test(params.id)) notFound();
   const [product, categories, settings] = await Promise.all([getProduct(params.id), listCategories(), getCompanySettings()]);
   if (!product) notFound();
 

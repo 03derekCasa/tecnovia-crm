@@ -3,6 +3,7 @@ import { Package, Plus, Search } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/badge";
 import { requireSalesPermission } from "@/lib/sales/permissions";
+import { isUuid, singleParam } from "@/lib/sales/params";
 import { formatMoney, formatQuantity } from "@/lib/sales/money";
 import { isLowStock } from "@/lib/sales/status";
 import { listCategories, listProducts, type ProductFilters } from "@/lib/services/sales/products";
@@ -10,13 +11,18 @@ import { listCategories, listProducts, type ProductFilters } from "@/lib/service
 const STATUSES = ["active", "inactive", "all"] as const;
 const STATUS_OPTIONS: Record<(typeof STATUSES)[number], string> = { active: "Activos", inactive: "Inactivos", all: "Todos" };
 
-export default async function ProductsPage({ searchParams }: { searchParams: { q?: string; category?: string; status?: string } }) {
+type Param = string | string[] | undefined;
+
+export default async function ProductsPage({ searchParams }: { searchParams: { q?: Param; category?: Param; status?: Param } }) {
   const { permissions } = await requireSalesPermission();
-  const status = STATUSES.find((s) => s === searchParams.status) ?? "active";
-  const filters: ProductFilters = { q: searchParams.q, categoryId: searchParams.category, status };
+  const q = singleParam(searchParams.q)?.trim() || undefined;
+  const category = singleParam(searchParams.category);
+  const categoryId = isUuid(category) ? category : undefined;
+  const status = STATUSES.find((s) => s === singleParam(searchParams.status)) ?? "active";
+  const filters: ProductFilters = { q, categoryId, status };
   const [products, categories] = await Promise.all([listProducts(filters), listCategories()]);
   const categoryNames = new Map(categories.map((c) => [c.id, c.name]));
-  const filtering = Boolean(searchParams.q?.trim() || searchParams.category || status !== "active");
+  const filtering = Boolean(q || categoryId || status !== "active");
   const showCost = permissions.canViewCosts || permissions.canManageProducts;
   const newButton = permissions.canManageProducts && (
     <Link href="/sales/products/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-[#111116] px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo producto</Link>
@@ -36,9 +42,9 @@ export default async function ProductsPage({ searchParams }: { searchParams: { q
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search">
         <label htmlFor="product-search" className="sr-only">Buscar productos</label>
         <Search size={16} className="ml-1 text-[#8A8996]" />
-        <input id="product-search" name="q" defaultValue={searchParams.q} placeholder="Nombre, SKU o código de barras" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-[#111116] outline-none placeholder:text-[#8A8996]" />
+        <input id="product-search" name="q" defaultValue={q} placeholder="Nombre, SKU o código de barras" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-[#111116] outline-none placeholder:text-[#8A8996]" />
         <label htmlFor="product-category" className="sr-only">Categoría</label>
-        <select id="product-category" name="category" defaultValue={searchParams.category ?? ""} className="rounded-[9px] border border-[#D2D1DD] bg-white px-2 py-2 text-xs text-[#55545F]">
+        <select id="product-category" name="category" defaultValue={categoryId ?? ""} className="rounded-[9px] border border-[#D2D1DD] bg-white px-2 py-2 text-xs text-[#55545F]">
           <option value="">Todas las categorías</option>
           {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
         </select>

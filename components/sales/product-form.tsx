@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 import { useFormState } from "react-dom";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -28,7 +28,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
   const [newCategory, setNewCategory] = useState<string | null>(null);
   const [categoryError, setCategoryError] = useState<string>();
-  const [creatingCategory, startCategory] = useTransition();
+  const [creatingCategory, setCreatingCategory] = useState(false);
   const errors = state && !state.ok ? state.fieldErrors ?? {} : {};
 
   useEffect(() => {
@@ -42,23 +42,27 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
     else router.push("/sales/products");
   }, [state, product, router]);
 
-  function addCategory() {
-    const name = (newCategory ?? "").trim();
+  // React 18.3 does not track async transitions, so the pending flag is managed by hand.
+  async function addCategory() {
+    if (creatingCategory) return;
     setCategoryError(undefined);
-    startCategory(async () => {
-      const result = await createCategoryAction({ name });
+    setCreatingCategory(true);
+    try {
+      const result = await createCategoryAction({ name: (newCategory ?? "").trim() });
       if (!result.ok) {
         setCategoryError(result.fieldErrors?.name ?? result.message);
         return;
       }
       const created = result.data!;
-      setCategories((current) =>
-        [...current, { id: created.id, name, description: null, created_at: "" }].sort((a, b) => a.name.localeCompare(b.name, "es")),
-      );
+      setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, "es")));
       setCategoryId(created.id);
       setNewCategory(null);
       toast.success(`✓ ${result.message}`);
-    });
+    } catch (error) {
+      setCategoryError(error instanceof Error ? error.message : "No se pudo crear la categoría.");
+    } finally {
+      setCreatingCategory(false);
+    }
   }
 
   async function toggleActive(active: boolean) {

@@ -1,6 +1,7 @@
 import "server-only";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
+import { isUuid } from "@/lib/sales/params";
 import { orIlike } from "@/lib/services/sales/search";
 import type { Product, ProductCategory } from "@/lib/sales/types";
 import type { CategoryInput, ProductInput } from "@/lib/validations/sales";
@@ -34,7 +35,7 @@ export async function listProducts({ q, categoryId, status = "all" }: ProductFil
   let query = createServerSupabaseClient().from(table).select("*").order("name");
   const term = q?.trim();
   if (term) query = query.or(orIlike(["name", "sku", "barcode"], term));
-  if (categoryId) query = query.eq("category_id", categoryId);
+  if (isUuid(categoryId)) query = query.eq("category_id", categoryId);
   if (status !== "all") query = query.eq("active", status === "active");
   const { data, error } = await query;
   if (error) throw new Error(dbErrorMessage(error));
@@ -44,6 +45,7 @@ export async function listProducts({ q, categoryId, status = "all" }: ProductFil
 /** Single product for editing; only catalog managers can open it, so cost_price is always present. */
 export async function getProduct(id: string): Promise<Product | null> {
   await requireSalesPermission("canManageProducts");
+  if (!isUuid(id)) return null;
   const { data, error } = await createServerSupabaseClient().from("products").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));
   return data as Product | null;
@@ -62,6 +64,7 @@ export async function createProduct(input: ProductInput): Promise<{ id: string }
 
 export async function updateProduct(id: string, input: ProductInput): Promise<{ id: string }> {
   await requireSalesPermission("canManageProducts");
+  if (!isUuid(id)) throw new Error("Producto no encontrado.");
   const { data, error } = await createServerSupabaseClient()
     .from("products")
     .update(productRow(input))
@@ -75,6 +78,7 @@ export async function updateProduct(id: string, input: ProductInput): Promise<{ 
 
 export async function setProductActive(id: string, active: boolean): Promise<{ id: string }> {
   await requireSalesPermission("canManageProducts");
+  if (!isUuid(id)) throw new Error("Producto no encontrado.");
   const { data, error } = await createServerSupabaseClient()
     .from("products")
     .update({ active })
@@ -93,16 +97,16 @@ export async function listCategories(): Promise<ProductCategory[]> {
   return (data ?? []) as ProductCategory[];
 }
 
-export async function createCategory(input: CategoryInput): Promise<{ id: string }> {
+export async function createCategory(input: CategoryInput): Promise<ProductCategory> {
   await requireSalesPermission("canManageProducts");
   const { data, error } = await createServerSupabaseClient()
     .from("product_categories")
     .insert({ name: input.name, description: nullable(input.description) })
-    .select("id")
+    .select("*")
     .single();
   if (error) {
     if (error.code === "23505") throw new Error("Ya existe una categoría con ese nombre.");
     throw new Error(dbErrorMessage(error));
   }
-  return { id: data.id };
+  return data as ProductCategory;
 }
