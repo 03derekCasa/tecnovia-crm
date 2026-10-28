@@ -56,6 +56,29 @@ describe("findOrCreateContact", () => {
     expect(await total()).toBe(before);
   });
 
+  it("returns the winner when the insert loses a unique-index race", async () => {
+    const winner = { id: "w1", label: "Ganador" };
+    const finds = [null, winner];
+    const port: ContactPort = {
+      findByNormalizedEmail: async () => finds.shift() ?? null,
+      insert: async () => {
+        throw Object.assign(new Error("duplicate"), { code: "23505" });
+      },
+    };
+    const result = await findOrCreateContact(port, { name: "Nuevo", email: "race@test.dev" });
+    expect(result).toEqual({ contact: winner, existed: true });
+  });
+
+  it("rethrows other insert errors", async () => {
+    const port: ContactPort = {
+      findByNormalizedEmail: async () => null,
+      insert: async () => {
+        throw Object.assign(new Error("boom"), { code: "42501" });
+      },
+    };
+    await expect(findOrCreateContact(port, { name: "X", email: "x@test.dev" })).rejects.toThrow("boom");
+  });
+
   it("splits single-word names without a last name", () => {
     expect(splitName("  Cher ")).toEqual({ firstName: "Cher", lastName: null });
   });

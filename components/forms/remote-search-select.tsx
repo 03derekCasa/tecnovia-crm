@@ -1,9 +1,12 @@
 "use client";
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { Loader2, Plus, Search } from "lucide-react";
 import type { SearchResult, SearchType } from "@/lib/services/sales/search";
 
 const DEBOUNCE_MS = 250;
+
+/** Outcome of one search, keyed by the query it answers so stale rows never show under new text. */
+type Found = { q: string; results: SearchResult[]; failed: boolean };
 
 export function RemoteSearchSelect({
   name,
@@ -28,28 +31,25 @@ export function RemoteSearchSelect({
   placeholder?: string;
   error?: string;
 }) {
-  const listId = useId();
+  const id = useId();
+  const listId = `${id}-list`;
   const [selected, setSelected] = useState<SearchResult | null>(defaultValue);
   const [query, setQuery] = useState(defaultValue?.label ?? "");
-  const [results, setResults] = useState<SearchResult[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [found, setFound] = useState<Found | null>(null);
   const [creating, setCreating] = useState(false);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
-  const searched = useRef(false);
 
   const trimmed = query.trim();
+  const expanded = open && !selected && !!trimmed;
   const canCreate = Boolean(createLabel && onCreate && trimmed);
+  const current = found?.q === trimmed ? found : null;
+  const results = current?.results ?? [];
+  const loading = expanded && !current;
 
   useEffect(() => {
-    // A selected value already shows its label; only search while the user is typing.
-    if (selected || !open || !trimmed) {
-      setResults([]);
-      setLoading(false);
-      return;
-    }
-    setLoading(true);
+    // A selected value already shows its label; only search while the list is expanded.
+    if (!expanded) return;
     const controller = new AbortController();
     const timer = window.setTimeout(async () => {
       try {
@@ -58,23 +58,18 @@ export function RemoteSearchSelect({
         });
         if (!res.ok) throw new Error("search failed");
         const body = (await res.json()) as { results: SearchResult[] };
-        searched.current = true;
-        setResults(body.results);
-        setFailed(false);
+        setFound({ q: trimmed, results: body.results, failed: false });
         setActive(0);
-        setLoading(false);
       } catch (e) {
         if ((e as Error).name === "AbortError") return;
-        setResults([]);
-        setFailed(true);
-        setLoading(false);
+        setFound({ q: trimmed, results: [], failed: true });
       }
     }, DEBOUNCE_MS);
     return () => {
       window.clearTimeout(timer);
       controller.abort();
     };
-  }, [trimmed, type, open, selected]);
+  }, [trimmed, type, expanded]);
 
   function choose(result: SearchResult | null) {
     setSelected(result);
@@ -107,39 +102,42 @@ export function RemoteSearchSelect({
     } else if (e.key === "ArrowUp") {
       e.preventDefault();
       if (rows > 0) setActive(i => (i - 1 + rows) % rows);
-    } else if (e.key === "Enter" && open) {
+    } else if (e.key === "Enter" && expanded) {
       e.preventDefault();
       if (active < results.length) choose(results[active] ?? null);
       else if (canCreate) void create();
     }
   }
 
-  const showEmpty = open && !selected && trimmed && !loading && !failed && results.length === 0 && searched.current;
+  const activeId = expanded && active < rows ? `${listId}-${active}` : undefined;
 
   return (
     <div className="relative">
-      <label className={`crm-label ${required ? "crm-label-required" : ""}`}>{label}</label>
+      <label htmlFor={id} className={`crm-label ${required ? "crm-label-required" : ""}`}>{label}</label>
       <input type="hidden" name={name} value={selected?.value ?? ""} required={required} />
       <div className="relative">
         <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8996]" />
         <input
+          id={id}
           role="combobox"
-          aria-expanded={open}
-          aria-controls={listId}
+          aria-expanded={expanded}
+          aria-controls={expanded ? listId : undefined}
           aria-autocomplete="list"
           aria-invalid={error ? true : undefined}
-          aria-activedescendant={open && active < results.length ? `${listId}-${active}` : undefined}
+          aria-activedescendant={activeId}
           value={query}
           onFocus={() => setOpen(true)}
           onChange={e => {
             setQuery(e.target.value);
+            setActive(0);
             if (selected) {
               setSelected(null);
               onSelect?.(null);
             }
             setOpen(true);
           }}
-          onBlur={() => window.setTimeout(() => setOpen(false), 150)}
+          // Options use onMouseDown preventDefault, so a click never blurs the input before it lands.
+          onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
           className="crm-field"
@@ -148,8 +146,8 @@ export function RemoteSearchSelect({
         {loading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-[#8A8996]" />}
       </div>
       {error && <p className="crm-error">{error}</p>}
-      {open && !selected && trimmed && (
-        <div id={listId} role="listbox" className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-[#D2D1DD] bg-white p-1 shadow-xl">
+      {expanded && (
+        <div id={listId} role="listbox" aria-label={label} className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-[#D2D1DD] bg-white p-1 shadow-xl">
           {results.map((option, i) => (
             <button
               key={option.value}
@@ -166,11 +164,14 @@ export function RemoteSearchSelect({
               {option.meta && <span className="mt-0.5 block text-[9px] text-[#8A8996]">{option.meta}</span>}
             </button>
           ))}
-          {loading && <p className="px-3 py-2 text-[10px] text-[#8A8996]">Buscando…</p>}
-          {failed && <p className="px-3 py-2 text-[10px] text-[#8A8996]">No se pudo buscar. Inténtalo de nuevo.</p>}
-          {showEmpty && <p className="px-3 py-2 text-[10px] text-[#8A8996]">Sin resultados</p>}
+          {loading && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">Buscando…</p>}
+          {current?.failed && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">No se pudo buscar. Inténtalo de nuevo.</p>}
+          {current && !current.failed && results.length === 0 && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">Sin resultados</p>}
           {canCreate && (
             <button
+              id={`${listId}-${results.length}`}
+              role="option"
+              aria-selected={active === results.length}
               type="button"
               disabled={creating}
               onMouseDown={e => e.preventDefault()}

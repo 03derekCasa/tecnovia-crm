@@ -5,7 +5,7 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import type { ActionResult } from "@/lib/sales/types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import { findOrCreateContact, type ContactPort } from "@/lib/services/sales/customers-core";
+import { findOrCreateContact, isUniqueViolation, type ContactPort } from "@/lib/services/sales/customers-core";
 import type { SearchResult } from "@/lib/services/sales/search";
 import { normalizeCompanyName } from "@/lib/utils/normalize";
 
@@ -34,7 +34,8 @@ function contactPort(): ContactPort {
     },
     async insert(row) {
       const { data, error } = await supabase.from("contacts").insert(row).select(select).single();
-      if (error) throw new Error(dbErrorMessage(error));
+      // Keep the code so findOrCreateContact can recover from a unique-index race.
+      if (error) throw Object.assign(new Error(dbErrorMessage(error)), { code: error.code });
       return { id: data.id, label: contactLabel(data) };
     },
   };
@@ -52,20 +53,26 @@ async function findOrCreateCompany(name: string, taxId: string): Promise<{ resul
     kind: "company",
   });
 
-  const { data: existing, error: findError } = await supabase
-    .from("companies")
-    .select(select)
-    .eq("normalized_name", normalized)
-    .maybeSingle();
-  if (findError) throw new Error(dbErrorMessage(findError));
-  if (existing) return { result: toResult(existing), existed: true };
+  const lookup = async () => {
+    const { data, error } = await supabase.from("companies").select(select).eq("normalized_name", normalized).maybeSingle();
+    if (error) throw new Error(dbErrorMessage(error));
+    return data ? toResult(data) : null;
+  };
+
+  const existing = await lookup();
+  if (existing) return { result: existing, existed: true };
 
   const { data, error } = await supabase
     .from("companies")
     .insert({ name, normalized_name: normalized, tax_id: taxId || null })
     .select(select)
     .single();
-  if (error) throw new Error(dbErrorMessage(error));
+  if (error) {
+    // A concurrent create won the unique index between the lookup and the insert.
+    const winner = isUniqueViolation(error) ? await lookup() : null;
+    if (winner) return { result: winner, existed: true };
+    throw new Error(dbErrorMessage(error));
+  }
   return { result: toResult(data), existed: false };
 }
 
