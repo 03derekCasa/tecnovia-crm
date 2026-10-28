@@ -8,6 +8,9 @@ import { saveCompanySettingsAction, uploadLogoAction } from "@/app/(crm)/setting
 import { SubmitButton } from "@/components/forms/submit-button";
 import type { CompanySettings } from "@/lib/sales/types";
 
+const LOGO_TYPES = ["image/png", "image/jpeg", "image/webp"];
+const MAX_LOGO_BYTES = 1024 * 1024;
+
 type FieldProps = {
   name: string;
   label: string;
@@ -62,16 +65,34 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
 
   function uploadLogo(file: File | undefined) {
     if (!file) return;
+    const reset = () => {
+      if (logoInput.current) logoInput.current.value = "";
+    };
+    if (!LOGO_TYPES.includes(file.type)) {
+      toast.error("El logo debe ser una imagen PNG, JPG o WebP.");
+      reset();
+      return;
+    }
+    if (file.size > MAX_LOGO_BYTES) {
+      toast.error("El logo no puede superar 1 MB.");
+      reset();
+      return;
+    }
     const formData = new FormData();
     formData.set("logo", file);
     startUpload(async () => {
-      const result = await uploadLogoAction(formData);
-      if (logoInput.current) logoInput.current.value = "";
-      if (result.ok) {
-        toast.success(`✓ ${result.message}`);
-        router.refresh();
-      } else {
-        toast.error(result.message);
+      try {
+        const result = await uploadLogoAction(formData);
+        if (result.ok) {
+          toast.success(`✓ ${result.message}`);
+          router.refresh();
+        } else {
+          toast.error(result.message);
+        }
+      } catch {
+        toast.error("No se pudo subir el logo. Inténtalo de nuevo.");
+      } finally {
+        reset();
       }
     });
   }
