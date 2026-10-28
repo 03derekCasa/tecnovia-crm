@@ -323,7 +323,8 @@ create table if not exists public.sales_quotes (
   terms text,
   sent_at timestamptz,
   accepted_at timestamptz,
-  rejected_at timestamptz
+  rejected_at timestamptz,
+  request_id uuid -- client idempotency key (double click / retry of "create quote")
 );
 
 create table if not exists public.sales_orders (
@@ -465,7 +466,8 @@ create table if not exists public.payments (
   created_at timestamptz not null default now(),
   voided_at timestamptz,
   voided_by uuid references public.profiles(id) on delete set null,
-  void_reason text
+  void_reason text,
+  request_id uuid -- client idempotency key (double click / retry of "register payment")
 );
 
 -- Indexes -------------------------------------------------------------
@@ -495,6 +497,8 @@ create index if not exists invoices_due_date_idx on public.invoices (due_date);
 create index if not exists payments_invoice_id_idx on public.payments (invoice_id);
 create index if not exists payments_created_by_idx on public.payments (created_by);
 create index if not exists payments_voided_by_idx on public.payments (voided_by);
+create unique index if not exists sales_quotes_request_id_key on public.sales_quotes (request_id) where request_id is not null;
+create unique index if not exists payments_request_id_key on public.payments (request_id) where request_id is not null;
 
 -- Calculation triggers ------------------------------------------------
 -- Line amounts: taxable base = round(gross, 2) - discount; tax rounded per line.
@@ -740,9 +744,24 @@ declare
   v_customer_name text;
   v_customer_address text;
   v_lines jsonb := coalesce(p_lines, '[]'::jsonb);
+  v_request_id uuid := nullif(p_quote ->> 'request_id', '')::uuid;
+  v_admin boolean := public.is_admin();
 begin
   if not public.can_sell() then
     raise exception 'No tienes permiso para vender' using errcode = 'P0001';
+  end if;
+
+  -- Idempotent creation: a repeated request_id (double click, retry) returns the quote it created.
+  -- The advisory lock serialises concurrent calls carrying the same key.
+  if v_id is null and v_request_id is not null then
+    perform pg_advisory_xact_lock(hashtextextended('save_quote:' || v_request_id::text, 0));
+    select * into v_existing from public.sales_quotes where request_id = v_request_id;
+    if found then
+      if v_existing.created_by is distinct from v_uid then
+        raise exception 'La solicitud ya se usó para otro documento' using errcode = 'P0001';
+      end if;
+      return v_existing.id;
+    end if;
   end if;
 
   if v_id is not null then
@@ -783,11 +802,22 @@ begin
                           coalesce(v_company.city, v_contact.city)), ''),
     coalesce(v_company.country, v_contact.country)), '');
 
-  if v_opportunity_id is not null and not exists (select 1 from public.opportunities where id = v_opportunity_id) then
+  -- Opportunities are admin-only: other users may link only their own (or keep the current link),
+  -- and get the same message whether the opportunity exists or not.
+  if v_opportunity_id is not null
+     and v_opportunity_id is distinct from v_existing.opportunity_id
+     and not exists (
+       select 1 from public.opportunities
+       where id = v_opportunity_id and (v_admin or owner_id = v_uid)
+     ) then
     raise exception 'Oportunidad no encontrada' using errcode = 'P0001';
   end if;
 
+  -- Only an admin may assign the quote to another salesperson; others keep the current one (or themselves).
   v_salesperson_id := coalesce(nullif(p_quote ->> 'salesperson_id', '')::uuid, v_existing.salesperson_id, v_uid);
+  if not v_admin and v_salesperson_id is distinct from coalesce(v_existing.salesperson_id, v_uid) then
+    raise exception 'Solo un administrador puede asignar otro comercial' using errcode = 'P0001';
+  end if;
   if not exists (
     select 1 from public.profiles
     where id = v_salesperson_id and (role = 'ADMIN' or sales_enabled)
@@ -815,6 +845,12 @@ begin
   if exists (select 1 from jsonb_array_elements(v_lines) l where coalesce((l ->> 'quantity')::numeric, 0) <= 0) then
     raise exception 'La cantidad de cada línea debe ser mayor que cero' using errcode = 'P0001';
   end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_lines) l
+    where (l ->> 'quantity')::numeric <> round((l ->> 'quantity')::numeric, 3)
+  ) then
+    raise exception 'La cantidad no puede tener más de tres decimales' using errcode = 'P0001';
+  end if;
   if exists (select 1 from jsonb_array_elements(v_lines) l where coalesce((l ->> 'unit_price')::numeric, -1) < 0) then
     raise exception 'El precio de cada línea no puede ser negativo' using errcode = 'P0001';
   end if;
@@ -836,13 +872,14 @@ begin
   if v_id is null then
     insert into public.sales_quotes (
       number, contact_id, company_id, customer_name, customer_tax_id, customer_email, customer_phone,
-      customer_address, salesperson_id, currency, notes, created_by, opportunity_id, quote_date, valid_until, terms
+      customer_address, salesperson_id, currency, notes, created_by, opportunity_id, quote_date, valid_until, terms,
+      request_id
     )
     values (
       public.next_document_number('quote'), v_contact_id, v_company_id, v_customer_name, v_company.tax_id,
       coalesce(v_contact.email, v_company.email), coalesce(v_contact.phone, v_company.phone), v_customer_address,
       v_salesperson_id, (select currency from public.company_settings), p_quote ->> 'notes', v_uid,
-      v_opportunity_id, v_quote_date, v_valid_until, p_quote ->> 'terms'
+      v_opportunity_id, v_quote_date, v_valid_until, p_quote ->> 'terms', v_request_id
     )
     returning id into v_id;
   else
@@ -1028,9 +1065,11 @@ begin
       v_stock_sign := 1;
     end if;
   elsif v_order.status = 'CANCELLED'
-     or coalesce(array_position(v_steps, p_status), 1) = 1
-     or not (array_position(v_steps, p_status) > coalesce(array_position(v_steps, v_order.status), 0)
-             or (p_status = 'DELIVERED' and v_order.status in ('PARTIALLY_INVOICED', 'INVOICED'))) then
+     or p_status not in ('PROCESSING', 'READY', 'DELIVERED')
+     -- once invoicing started, only the delivery can still be recorded
+     or (v_order.status in ('PARTIALLY_INVOICED', 'INVOICED') and p_status <> 'DELIVERED')
+     or (v_order.status not in ('PARTIALLY_INVOICED', 'INVOICED')
+         and array_position(v_steps, p_status) <= coalesce(array_position(v_steps, v_order.status), 0)) then
     raise exception 'Cambio de estado no permitido para este pedido' using errcode = 'P0001';
   elsif p_status = 'DELIVERED' then
     v_stock_sign := -1;
@@ -1123,6 +1162,12 @@ begin
 
     if v_negative then
       raise exception 'La cantidad a facturar no puede ser negativa' using errcode = 'P0001';
+    end if;
+    if exists (
+      select 1 from jsonb_to_recordset(v_request) as r(order_line_id uuid, quantity numeric)
+      where r.quantity <> round(r.quantity, 3)
+    ) then
+      raise exception 'La cantidad no puede tener más de tres decimales' using errcode = 'P0001';
     end if;
     if jsonb_array_length(v_request) = 0 then
       raise exception 'Indica al menos una línea a facturar' using errcode = 'P0001';
@@ -1224,13 +1269,15 @@ $$;
 
 -- Payments ------------------------------------------------------------
 -- invoices.amount_paid and status are kept in sync by the payments_recompute_invoice trigger.
+-- p_request_id makes retries idempotent: a repeated key returns the payment it created.
 create or replace function public.register_payment(
   p_invoice_id uuid,
   p_amount numeric,
   p_payment_date date default public.sales_today(),
   p_method payment_method default 'TRANSFER',
   p_reference text default null,
-  p_notes text default null
+  p_notes text default null,
+  p_request_id uuid default null
 )
 returns uuid
 language plpgsql
@@ -1241,6 +1288,7 @@ as $$
 declare
   v_invoice public.invoices%rowtype;
   v_payment_id uuid;
+  v_request_invoice_id uuid;
 begin
   if not public.can_manage_invoices() then
     raise exception 'No tienes permiso para gestionar facturas' using errcode = 'P0001';
@@ -1249,6 +1297,16 @@ begin
   select * into v_invoice from public.invoices where id = p_invoice_id for update;
   if not found then
     raise exception 'Factura no encontrada' using errcode = 'P0001';
+  end if;
+  -- Checked before the status rules: the retry of a payment that settled the invoice must still succeed.
+  if p_request_id is not null then
+    select id, invoice_id into v_payment_id, v_request_invoice_id from public.payments where request_id = p_request_id;
+    if found then
+      if v_request_invoice_id <> p_invoice_id then
+        raise exception 'La solicitud ya se usó para otro documento' using errcode = 'P0001';
+      end if;
+      return v_payment_id;
+    end if;
   end if;
   if v_invoice.status = 'CANCELLED' then
     raise exception 'No se pueden registrar pagos en una factura cancelada' using errcode = 'P0001';
@@ -1268,10 +1326,12 @@ begin
     raise exception 'El importe no puede tener más de dos decimales' using errcode = 'P0001';
   end if;
 
-  insert into public.payments (invoice_id, amount, payment_date, payment_method, reference, notes, created_by)
+  insert into public.payments (
+    invoice_id, amount, payment_date, payment_method, reference, notes, created_by, request_id
+  )
   values (
     p_invoice_id, p_amount, coalesce(p_payment_date, public.sales_today()), coalesce(p_method, 'TRANSFER'),
-    nullif(btrim(p_reference), ''), nullif(btrim(p_notes), ''), auth.uid()
+    nullif(btrim(p_reference), ''), nullif(btrim(p_notes), ''), auth.uid(), p_request_id
   )
   returning id into v_payment_id;
 
@@ -1447,7 +1507,7 @@ revoke execute on function
   public.set_order_status(uuid, sales_order_status, text),
   public.create_invoice_from_order(uuid, jsonb, date, date, text),
   public.cancel_invoice(uuid, text),
-  public.register_payment(uuid, numeric, date, payment_method, text, text),
+  public.register_payment(uuid, numeric, date, payment_method, text, text, uuid),
   public.void_payment(uuid, text),
   public.sales_report(int)
 from public, anon;
@@ -1458,7 +1518,7 @@ grant execute on function
   public.set_order_status(uuid, sales_order_status, text),
   public.create_invoice_from_order(uuid, jsonb, date, date, text),
   public.cancel_invoice(uuid, text),
-  public.register_payment(uuid, numeric, date, payment_method, text, text),
+  public.register_payment(uuid, numeric, date, payment_method, text, text, uuid),
   public.void_payment(uuid, text),
   public.sales_report(int)
 to authenticated;

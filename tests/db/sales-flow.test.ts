@@ -44,8 +44,12 @@ function rpcs(getDb: () => TestDb) {
       "public.create_invoice_from_order($1, $2::jsonb, coalesce($3::date, public.sales_today()), $4::date)",
       [orderId, lines && JSON.stringify(lines), issueDate, dueDate],
     );
-  const registerPayment = (userId: string, invoiceId: string, amount: number | string) =>
-    call<string>(userId, "public.register_payment($1, $2::numeric)", [invoiceId, amount]);
+  const registerPayment = (userId: string, invoiceId: string, amount: number | string, requestId: string | null = null) =>
+    call<string>(userId, "public.register_payment($1, $2::numeric, p_request_id => $3::uuid)", [
+      invoiceId,
+      amount,
+      requestId,
+    ]);
 
   /** Draft -> sent -> accepted -> confirmed order. */
   const newOrder = async (userId: string, lines: Line[], quote: Record<string, unknown> = { customer_name: "Acme" }) => {
@@ -62,6 +66,7 @@ describe("sales migration section 3: workflow functions", () => {
   let t: TestDb;
   let admin: string;
   let seller: string;
+  let otherSeller: string;
   let invoicer: string;
   let today: string;
   let year: number;
@@ -85,6 +90,7 @@ describe("sales migration section 3: workflow functions", () => {
     t = await createTestDb();
     admin = await t.createUser({ email: "admin@test.dev", role: "ADMIN" });
     seller = await t.createUser({ email: "seller@test.dev", flags: { sales_enabled: true } });
+    otherSeller = await t.createUser({ email: "seller2@test.dev", flags: { sales_enabled: true } });
     invoicer = await t.createUser({
       email: "inv@test.dev",
       flags: { sales_enabled: true, can_manage_invoices: true },
@@ -226,6 +232,60 @@ describe("sales migration section 3: workflow functions", () => {
       await r.setQuoteStatus(seller, own, "CANCELLED");
       expect((await row("sales_quotes", own)).cancelled_by).toBe(seller);
     });
+
+    it("hides another seller's quotes and orders from save_quote, confirm_quote and set_order_status", async () => {
+      const { quoteId: theirQuote, orderId: theirOrder } = await r.newOrder(seller, [service(1, 10)]);
+      const draft = await r.saveQuote(seller, { customer_name: "Acme" }, [service(1, 10)]);
+      await expect(r.saveQuote(otherSeller, { id: draft, customer_name: "Hack" }, [service(1, 1)])).rejects.toThrow(
+        "Presupuesto no encontrado",
+      );
+      await expect(r.confirmQuote(otherSeller, theirQuote)).rejects.toThrow("Presupuesto no encontrado");
+      await expect(r.setOrderStatus(otherSeller, theirOrder, "PROCESSING")).rejects.toThrow("Pedido no encontrado");
+    });
+
+    it("lets a seller link only their own opportunities", async () => {
+      const { id: adminOpp } = await one<{ id: string }>(
+        "insert into public.opportunities (title, stage) values ('Admin opp', 'NEW') returning id",
+      );
+      const { id: ownOpp } = await one<{ id: string }>(
+        "insert into public.opportunities (title, stage, owner_id) values ('Own opp', 'NEW', $1) returning id",
+        [seller],
+      );
+      for (const id of [adminOpp, "00000000-0000-0000-0000-000000000000"]) {
+        await expect(r.saveQuote(seller, { customer_name: "Acme", opportunity_id: id }, [service(1, 1)])).rejects.toThrow(
+          "Oportunidad no encontrada",
+        );
+      }
+      const quote = await r.saveQuote(seller, { customer_name: "Acme", opportunity_id: ownOpp }, [service(1, 1)]);
+      await r.setQuoteStatus(seller, quote, "SENT");
+      expect((await row("opportunities", ownOpp)).stage).toBe("PROPOSITION");
+      expect((await row("opportunities", adminOpp)).stage).toBe("NEW");
+    });
+
+    it("lets only an admin assign another salesperson", async () => {
+      await expect(r.saveQuote(seller, { customer_name: "Acme", salesperson_id: admin }, [service(1, 1)])).rejects.toThrow(
+        "Solo un administrador puede asignar otro comercial",
+      );
+      const assigned = await r.saveQuote(admin, { customer_name: "Acme", salesperson_id: seller }, [service(1, 1)]);
+      expect((await row("sales_quotes", assigned)).salesperson_id).toBe(seller);
+    });
+
+    it("returns the same quote for a repeated request_id", async () => {
+      const requestId = "11111111-1111-4111-8111-111111111111";
+      const first = await r.saveQuote(seller, { customer_name: "Acme", request_id: requestId }, [service(1, 1)]);
+      const second = await r.saveQuote(seller, { customer_name: "Acme", request_id: requestId }, [service(1, 1)]);
+      expect(second).toBe(first);
+      const { n } = await one<{ n: number }>("select count(*)::int as n from public.sales_quotes where request_id = $1", [
+        requestId,
+      ]);
+      expect(n).toBe(1);
+    });
+
+    it("rejects line quantities with more than three decimals", async () => {
+      await expect(r.saveQuote(admin, { customer_name: "Acme" }, [service(1.0001, 1)])).rejects.toThrow(
+        "La cantidad no puede tener más de tres decimales",
+      );
+    });
   });
 
   describe("orders and stock", () => {
@@ -353,6 +413,37 @@ describe("sales migration section 3: workflow functions", () => {
 
       await expect(r.registerPayment(admin, paid, 10)).rejects.toThrow(
         "No se pueden registrar pagos en una factura cancelada",
+      );
+    });
+
+    it("only records the delivery once invoicing has started", async () => {
+      const { orderId: partOrder } = await r.newOrder(admin, [service(2, 10)]);
+      const partLine = (await orderLines(partOrder))[0]!.id!;
+      await expect(r.createInvoice(admin, partOrder, [{ order_line_id: partLine, quantity: 0.0005 }])).rejects.toThrow(
+        "La cantidad no puede tener más de tres decimales",
+      );
+      await r.createInvoice(admin, partOrder, [{ order_line_id: partLine, quantity: 1 }]);
+
+      await expect(r.setOrderStatus(admin, partOrder, "PROCESSING")).rejects.toThrow("Cambio de estado no permitido");
+      await r.setOrderStatus(admin, partOrder, "DELIVERED");
+      const order = await row("sales_orders", partOrder);
+      expect(order.status).toBe("PARTIALLY_INVOICED");
+      expect(order.delivered_at).not.toBeNull();
+    });
+
+    it("returns the same payment for a repeated request_id on the same invoice only", async () => {
+      const requestId = "22222222-2222-4222-8222-222222222222";
+      const { orderId: payOrder } = await r.newOrder(admin, [service(1, 100)]);
+      const invoiceId = await r.createInvoice(admin, payOrder);
+      const first = await r.registerPayment(admin, invoiceId, 100, requestId);
+      const second = await r.registerPayment(admin, invoiceId, 100, requestId);
+      expect(second).toBe(first);
+      expect(await row("invoices", invoiceId)).toMatchObject({ status: "PAID", amount_paid: "100.00" });
+
+      const { orderId: otherOrder } = await r.newOrder(admin, [service(1, 100)]);
+      const otherInvoice = await r.createInvoice(admin, otherOrder);
+      await expect(r.registerPayment(admin, otherInvoice, 10, requestId)).rejects.toThrow(
+        "La solicitud ya se usó para otro documento",
       );
     });
 
