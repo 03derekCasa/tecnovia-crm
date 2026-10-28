@@ -41,6 +41,13 @@ export function opportunityLevels(opportunityId: string | null, opportunity: Rea
   ];
 }
 
+/** `quote` is null when RLS hides it; every order comes from a quote, so it is still "present". */
+export function quoteLevel(quote: { id: string; number: string } | null): ChainLevel {
+  return quote
+    ? { label: "Presupuesto", state: "linked", documents: [{ number: quote.number, href: `/sales/quotes/${quote.id}` }] }
+    : { label: "Presupuesto", state: "present" };
+}
+
 export function orderLevel(order: { id: string; number: string; status: SalesOrderStatus } | null): ChainLevel {
   return order
     ? { label: "Pedido", state: "linked", documents: [{ number: order.number, href: `/sales/orders/${order.id}`, status: order.status, statusLabel: ORDER_STATUS_LABELS[order.status] }] }

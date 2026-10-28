@@ -120,6 +120,9 @@ export const paymentSchema = z.object({
   notes: optionalText(1000),
 });
 
+/** Reason required to void a payment or cancel an invoice. */
+export const reasonSchema = z.string().trim().min(1, "Indica el motivo").max(500);
+
 const prefix = z.string().trim().regex(/^[A-Z0-9]{1,6}$/, "1 a 6 caracteres: letras mayúsculas o números");
 
 export const companySettingsSchema = z.object({
@@ -149,4 +152,6 @@ export type QuoteInput = z.infer<typeof quoteSchema>;
 export type QuoteFormInput = z.input<typeof quoteSchema>;
 export type InvoiceFromOrderInput = z.infer<typeof invoiceFromOrderSchema>;
 export type PaymentInput = z.infer<typeof paymentSchema>;
+/** What the payment form sends before parsing. */
+export type PaymentFormInput = z.input<typeof paymentSchema>;
 export type CompanySettingsInput = z.infer<typeof companySettingsSchema>;

@@ -5,6 +5,7 @@ import {
   paymentSchema,
   productSchema,
   quoteSchema,
+  reasonSchema,
 } from "@/lib/validations/sales";
 
 const uuid = "0b0e7a3c-5c1f-4a53-9a6e-8c1f3d2b4a10";
@@ -124,5 +125,14 @@ describe("invoiceFromOrderSchema", () => {
 
   it("rejects a non-uuid requestId", () => {
     expect(invoiceFromOrderSchema.safeParse({ ...base, requestId: "nope", lines: [{ orderLineId: lineId, quantity: "1" }] }).success).toBe(false);
+  });
+});
+
+describe("reasonSchema", () => {
+  it("requires a trimmed, non-empty reason", () => {
+    expect(reasonSchema.safeParse("   ").success).toBe(false);
+    expect(reasonSchema.safeParse("x".repeat(501)).success).toBe(false);
+    const parsed = reasonSchema.safeParse("  Duplicada ");
+    expect(parsed.success && parsed.data).toBe("Duplicada");
   });
 });

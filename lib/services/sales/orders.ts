@@ -2,7 +2,7 @@ import "server-only";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
-import { invoicedAmount, remainingQuantity } from "@/lib/sales/money";
+import { invoicedTotal, remainingQuantity } from "@/lib/sales/money";
 import { orIlike } from "@/lib/services/sales/search";
 import {
   orderInvoices,
@@ -32,8 +32,8 @@ export type OrderDetail = SalesOrder & {
   opportunity: LinkedOpportunity | null;
   /** Null when the user cannot manage invoices. */
   invoices: LinkedInvoice[] | null;
-  /** Value of the quantities already invoiced (from the lines, so it is known without invoice access). */
-  invoiced_amount: string;
+  /** Sum of the non-cancelled invoice totals; null when the user cannot manage invoices. */
+  invoiced_amount: string | null;
 };
 
 export async function listOrders({ q, status, salespersonId }: OrderListFilters = {}): Promise<OrderListRow[]> {
@@ -86,7 +86,7 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
     salesperson: order.salesperson_id ? { id: order.salesperson_id, name: names.get(order.salesperson_id) ?? "—" } : null,
     opportunity: opportunity ? toLinkedOpportunity(opportunity) : null,
     invoices,
-    invoiced_amount: invoicedAmount(lines),
+    invoiced_amount: invoices ? invoicedTotal(invoices) : null,
   };
 }
 

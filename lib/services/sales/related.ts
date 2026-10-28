@@ -7,7 +7,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type LinkedOpportunity = { id: string; title: string; request_id: string | null; request_subject: string | null };
 
-export type LinkedInvoice = { id: string; number: string; status: InvoiceStatus; due_date: string };
+export type LinkedInvoice = { id: string; number: string; status: InvoiceStatus; due_date: string; total: number };
 
 export type Person = { first_name: string | null; last_name: string | null; email?: string | null };
 
@@ -60,7 +60,7 @@ export async function orderInvoices(orderId: string | null, canManageInvoices: b
   if (!orderId) return [];
   const { data, error } = await createServerSupabaseClient()
     .from("invoices")
-    .select("id, number, status, due_date")
+    .select("id, number, status, due_date, total")
     .eq("order_id", orderId)
     .order("created_at");
   if (error) throw new Error(dbErrorMessage(error));

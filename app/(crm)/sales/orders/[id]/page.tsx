@@ -5,10 +5,10 @@ import { DocumentChain } from "@/components/sales/document-chain";
 import { DocumentTotals } from "@/components/sales/document-totals";
 import { OrderActions } from "@/components/sales/order-actions";
 import { StatusBadge } from "@/components/ui/badge";
-import { invoicesLevel, opportunityLevels, type ChainLevel } from "@/lib/sales/chain";
+import { invoicesLevel, opportunityLevels, quoteLevel, type ChainLevel } from "@/lib/sales/chain";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { singleParam } from "@/lib/sales/params";
-import { computeTotals, formatMoney, formatQuantity } from "@/lib/sales/money";
+import { computeTotals, formatMoney, formatQuantity, invoicedPercentByQuantity } from "@/lib/sales/money";
 import { ORDER_STATUS_LABELS, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { getOrder } from "@/lib/services/sales/orders";
 
@@ -21,7 +21,13 @@ export default async function OrderPage({ params, searchParams }: { params: { id
   const statusLabel = ORDER_STATUS_LABELS[status];
   const hasRemaining = order.lines.some((l) => l.remaining > 0);
   const total = Number(order.total);
-  const progress = total > 0 ? Math.min(100, Math.round((Number(order.invoiced_amount) / total) * 100)) : hasRemaining ? 0 : 100;
+  // Invoice amounts are only readable by invoice managers; everyone else sees the invoiced share of the quantities.
+  const progress =
+    order.invoiced_amount === null
+      ? invoicedPercentByQuantity(order.lines)
+      : total > 0
+        ? Math.min(100, Math.round((Number(order.invoiced_amount) / total) * 100))
+        : hasRemaining ? 0 : 100;
   const totals = computeTotals(
     order.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unit_price, discountPercent: l.discount_percent, taxRate: l.tax_rate })),
   );
@@ -30,9 +36,7 @@ export default async function OrderPage({ params, searchParams }: { params: { id
 
   const chain: ChainLevel[] = [
     ...opportunityLevels(order.opportunity_id, order.opportunity),
-    quote
-      ? { label: "Presupuesto", state: "linked", documents: [{ number: quote.number, href: `/sales/quotes/${quote.id}` }] }
-      : { label: "Presupuesto", state: "present" },
+    quoteLevel(quote),
     { label: "Pedido", state: "linked", documents: [{ number: order.number, status, statusLabel }] },
     invoicesLevel(order.invoices),
   ];
@@ -77,12 +81,16 @@ export default async function OrderPage({ params, searchParams }: { params: { id
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="crm-form-title">Facturación</h3>
           <p className="text-xs tabular-nums text-[#55545F]">
-            <span className="font-bold text-[#111116]">{formatMoney(order.invoiced_amount, order.currency)}</span> facturado de {formatMoney(order.total, order.currency)}
+            {order.invoiced_amount === null ? (
+              <><span className="font-bold text-[#111116]">{progress} %</span> de las cantidades facturado</>
+            ) : (
+              <><span className="font-bold text-[#111116]">{formatMoney(order.invoiced_amount, order.currency)}</span> facturado de {formatMoney(order.total, order.currency)}</>
+            )}
           </p>
         </div>
         <div
           role="progressbar"
-          aria-label="Importe facturado"
+          aria-label={order.invoiced_amount === null ? "Cantidades facturadas" : "Importe facturado"}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}

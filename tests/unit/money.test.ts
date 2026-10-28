@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLine, computeTotals, formatMoney, formatQuantity, invoicedAmount, parseDecimal, remainingQuantity } from "@/lib/sales/money";
+import { computeLine, computeTotals, formatMoney, formatQuantity, invoicedPercentByQuantity, invoicedTotal, parseDecimal, remainingQuantity } from "@/lib/sales/money";
 
 describe("parseDecimal", () => {
   it("accepts Spanish and plain formats", () => {
@@ -75,12 +75,20 @@ describe("order invoicing helpers", () => {
     expect(remainingQuantity(2, 2)).toBe(0);
   });
 
-  it("values the invoiced part of each line rounded to cents", () => {
-    const lines = [
-      { quantity: 3, quantity_invoiced: 1, line_total: 100 },
-      { quantity: 2, quantity_invoiced: 2, line_total: 50.5 },
-      { quantity: 1, quantity_invoiced: 0, line_total: 10 },
+  it("sums the totals of the non-cancelled invoices exactly", () => {
+    const invoices = [
+      { status: "PAID" as const, total: 100.1 },
+      { status: "CANCELLED" as const, total: 999 },
+      { status: "ISSUED" as const, total: 0.2 },
     ];
-    expect(invoicedAmount(lines)).toBe("83.83");
+    expect(invoicedTotal(invoices)).toBe("100.30");
+    expect(invoicedTotal([])).toBe("0.00");
+  });
+
+  it("measures invoicing progress by quantity when amounts are not readable", () => {
+    expect(invoicedPercentByQuantity([{ quantity: 3, quantity_invoiced: 1 }, { quantity: 1, quantity_invoiced: 1 }])).toBe(50);
+    expect(invoicedPercentByQuantity([{ quantity: 0.3, quantity_invoiced: 0.1 }])).toBe(33);
+    expect(invoicedPercentByQuantity([{ quantity: 2, quantity_invoiced: 2 }])).toBe(100);
+    expect(invoicedPercentByQuantity([])).toBe(0);
   });
 });

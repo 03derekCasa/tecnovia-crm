@@ -2,6 +2,7 @@
 -- 0009 - Idempotent invoice creation from orders
 -- A client request_id makes a retried or double-clicked "Emitir factura" return the invoice it created.
 -- Idempotent: safe to re-run in the Supabase SQL editor (role postgres).
+-- If 0008 is ever re-run, re-run this file afterwards (0008 recreates the 5-argument overload).
 -- =====================================================================
 
 alter table public.invoices add column if not exists request_id uuid; -- client idempotency key

@@ -8,10 +8,11 @@ type MoneyInputProps = {
   suffix?: string;
   error?: string;
   help?: string;
+  disabled?: boolean;
 };
 
 /** Text input for money, quantities and percentages. Shows numbers with the Spanish decimal comma. */
-export function MoneyInput({ name, label, required, defaultValue, suffix = "€", error, help = "Usa coma para decimales" }: MoneyInputProps) {
+export function MoneyInput({ name, label, required, defaultValue, suffix = "€", error, help = "Usa coma para decimales", disabled }: MoneyInputProps) {
   const id = `money-${name}`;
   const initial = typeof defaultValue === "number" ? toInputDecimal(defaultValue) : defaultValue ?? "";
   return (
@@ -25,6 +26,7 @@ export function MoneyInput({ name, label, required, defaultValue, suffix = "€"
           inputMode="decimal"
           defaultValue={initial}
           required={required}
+          disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-${error ? "error" : "help"}`}
           className={`crm-field text-right tabular-nums${suffix ? " pr-9" : ""}`}

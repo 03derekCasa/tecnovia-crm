@@ -1,4 +1,5 @@
 import Decimal from "decimal.js";
+import type { InvoiceStatus } from "@/lib/sales/types";
 
 export type LineInput = {
   quantity: string | number;
@@ -62,11 +63,20 @@ export function remainingQuantity(quantity: number, invoiced: number): number {
   return new Decimal(quantity).minus(invoiced).toNumber();
 }
 
-/** Value of the invoiced part of an order: each line pro rata, rounded to cents per line. */
-export function invoicedAmount(lines: { quantity: number; quantity_invoiced: number; line_total: number }[]): string {
-  return lines
-    .reduce((sum, l) => sum.plus(round2(new Decimal(l.line_total).times(l.quantity_invoiced).div(l.quantity))), new Decimal(0))
+/** Amount invoiced for an order: the sum of its non-cancelled invoice totals. */
+export function invoicedTotal(invoices: { status: InvoiceStatus; total: number }[]): string {
+  return invoices
+    .filter((i) => i.status !== "CANCELLED")
+    .reduce((sum, i) => sum.plus(i.total), new Decimal(0))
     .toFixed(2);
+}
+
+/** Share of the ordered quantities already invoiced (0-100), for users who cannot read invoice amounts. */
+export function invoicedPercentByQuantity(lines: { quantity: number; quantity_invoiced: number }[]): number {
+  const ordered = lines.reduce((sum, l) => sum.plus(l.quantity), new Decimal(0));
+  if (ordered.isZero()) return 0;
+  const invoiced = lines.reduce((sum, l) => sum.plus(l.quantity_invoiced), new Decimal(0));
+  return Math.min(100, invoiced.div(ordered).times(100).floor().toNumber());
 }
 
 /**

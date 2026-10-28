@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { invoicesLevel, opportunityLevels, orderLevel } from "@/lib/sales/chain";
+import { invoicesLevel, opportunityLevels, orderLevel, quoteLevel } from "@/lib/sales/chain";
 
 const OPP = "22222222-2222-4222-8222-222222222222";
 const REQ = "88888888-8888-4888-8888-888888888888";
@@ -63,5 +63,16 @@ describe("invoicesLevel", () => {
         { number: "INV-2026-0002", href: "/sales/invoices/i2", status: "PAID", statusLabel: "Pagada" },
       ],
     });
+  });
+});
+
+describe("quoteLevel", () => {
+  it("links a readable quote and marks an unreadable one as present", () => {
+    expect(quoteLevel({ id: "q1", number: "Q-2026-0001" })).toEqual({
+      label: "Presupuesto",
+      state: "linked",
+      documents: [{ number: "Q-2026-0001", href: "/sales/quotes/q1" }],
+    });
+    expect(quoteLevel(null)).toEqual({ label: "Presupuesto", state: "present" });
   });
 });

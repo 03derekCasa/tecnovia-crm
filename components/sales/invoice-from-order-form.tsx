@@ -163,12 +163,12 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
         <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
           <div>
             <label htmlFor="invoice-issueDate" className="crm-label crm-label-required">Fecha de emisión</label>
-            <input id="invoice-issueDate" name="issueDate" type="date" required defaultValue={issueDate} disabled={pending} aria-invalid={errors.issueDate ? true : undefined} className="crm-field" />
+            <input id="invoice-issueDate" name="issueDate" type="date" required defaultValue={issueDate} disabled={pending} aria-invalid={errors.issueDate ? true : undefined} aria-describedby={errors.issueDate ? "invoice-issueDate-error" : undefined} className="crm-field" />
             {fieldError("issueDate")}
           </div>
           <div>
             <label htmlFor="invoice-dueDate" className="crm-label crm-label-required">Vencimiento</label>
-            <input id="invoice-dueDate" name="dueDate" type="date" required defaultValue={dueDate} disabled={pending} aria-invalid={errors.dueDate ? true : undefined} className="crm-field" />
+            <input id="invoice-dueDate" name="dueDate" type="date" required defaultValue={dueDate} disabled={pending} aria-invalid={errors.dueDate ? true : undefined} aria-describedby={errors.dueDate ? "invoice-dueDate-error" : undefined} className="crm-field" />
             {fieldError("dueDate")}
           </div>
           <div className="md:col-span-2">
