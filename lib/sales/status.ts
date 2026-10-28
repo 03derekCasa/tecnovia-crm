@@ -24,6 +24,11 @@ export function effectiveInvoiceStatus(
   return (i.status === "ISSUED" || i.status === "PARTIALLY_PAID") && i.due_date < today ? "OVERDUE" : i.status;
 }
 
+/** Tracked products at or below their minimum stock. */
+export function isLowStock(p: { track_stock: boolean; stock_quantity: number; minimum_stock: number }): boolean {
+  return p.track_stock && p.stock_quantity <= p.minimum_stock;
+}
+
 export const QUOTE_STATUS_LABELS: Record<QuoteStatus, string> = {
   DRAFT: "Borrador",
   SENT: "Enviado",

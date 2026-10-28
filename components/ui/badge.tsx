@@ -33,6 +33,9 @@ const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
   ISSUED: { wrap: "crm-status-neutral", icon: FileText },
   PARTIALLY_PAID: { wrap: "crm-status-amber", icon: Clock3 },
   PAID: { wrap: "crm-status-lime", icon: Check },
+  ACTIVE: { wrap: "crm-status-lime", icon: Check },
+  INACTIVE: { wrap: "crm-status-neutral", icon: Minus },
+  LOW_STOCK: { wrap: "crm-status-amber", icon: AlertTriangle },
 };
 
 const STATUS_LABELS: Record<string, string> = {
@@ -67,6 +70,9 @@ const STATUS_LABELS: Record<string, string> = {
   ISSUED: "Emitida",
   PARTIALLY_PAID: "Pago parcial",
   PAID: "Pagada",
+  ACTIVE: "Activo",
+  INACTIVE: "Inactivo",
+  LOW_STOCK: "Stock bajo",
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {

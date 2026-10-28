@@ -30,7 +30,7 @@ function eqValue(q: string): string {
   return `"${q.replace(/[\\"]/g, "\\$&")}"`;
 }
 
-const orIlike = (columns: string[], q: string) => columns.map((c) => `${c}.ilike.${ilikeValue(q)}`).join(",");
+export const orIlike = (columns: string[], q: string) => columns.map((c) => `${c}.ilike.${ilikeValue(q)}`).join(",");
 const fullName = (first: string | null, last: string | null) => [first, last].filter(Boolean).join(" ");
 
 export async function searchEntities(type: SearchType, rawQuery: string): Promise<SearchResult[]> {

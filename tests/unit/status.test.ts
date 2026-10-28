@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { effectiveInvoiceStatus, effectiveQuoteStatus, madridToday, nextOrderStatuses } from "@/lib/sales/status";
-import { dbErrorMessage } from "@/lib/sales/errors";
+import { effectiveInvoiceStatus, effectiveQuoteStatus, isLowStock, madridToday, nextOrderStatuses } from "@/lib/sales/status";
+import { actionFailure, dbErrorMessage, validationFailure } from "@/lib/sales/errors";
+import { productSchema } from "@/lib/validations/sales";
 
 describe("effectiveQuoteStatus", () => {
   it("expires SENT quotes past their validity", () => {
@@ -63,6 +64,36 @@ describe("nextOrderStatuses", () => {
       expect(nextOrderStatuses(s)).not.toContain("CONFIRMED");
       expect(nextOrderStatuses(s)).not.toContain("CANCELLED");
     }
+  });
+});
+
+describe("isLowStock", () => {
+  it("flags tracked products at or below the minimum", () => {
+    expect(isLowStock({ track_stock: true, stock_quantity: 2, minimum_stock: 5 })).toBe(true);
+    expect(isLowStock({ track_stock: true, stock_quantity: 5, minimum_stock: 5 })).toBe(true);
+    expect(isLowStock({ track_stock: true, stock_quantity: 6, minimum_stock: 5 })).toBe(false);
+  });
+
+  it("ignores products without stock control", () => {
+    expect(isLowStock({ track_stock: false, stock_quantity: 0, minimum_stock: 5 })).toBe(false);
+  });
+});
+
+describe("action failures", () => {
+  it("keeps the first validation message per field", () => {
+    const parsed = productSchema.safeParse({ name: "", salePrice: "abc", taxRate: "21" });
+    expect(parsed.success).toBe(false);
+    if (parsed.success) return;
+    expect(validationFailure(parsed.error)).toEqual({
+      ok: false,
+      message: "Revisa los campos marcados.",
+      fieldErrors: { name: "Obligatorio", salePrice: "Número no válido" },
+    });
+  });
+
+  it("uses the error message or the fallback", () => {
+    expect(actionFailure(new Error("boom"))).toEqual({ ok: false, message: "boom" });
+    expect(actionFailure("x")).toEqual({ ok: false, message: "No se pudo completar la acción." });
   });
 });
 

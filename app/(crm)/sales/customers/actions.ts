@@ -2,7 +2,7 @@
 
 import { z } from "zod";
 import { requireSalesPermission } from "@/lib/sales/permissions";
-import { dbErrorMessage } from "@/lib/sales/errors";
+import { dbErrorMessage, validationFailure } from "@/lib/sales/errors";
 import type { ActionResult } from "@/lib/sales/types";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { findOrCreateContact, isUniqueViolation, type ContactPort } from "@/lib/services/sales/customers-core";
@@ -79,11 +79,7 @@ async function findOrCreateCompany(name: string, taxId: string): Promise<{ resul
 export async function quickCreateCustomerAction(input: QuickCreateInput): Promise<ActionResult<SearchResult>> {
   await requireSalesPermission();
   const parsed = quickCreateSchema.safeParse(input);
-  if (!parsed.success) {
-    const fieldErrors: Record<string, string> = {};
-    for (const issue of parsed.error.issues) fieldErrors[String(issue.path[0])] ??= issue.message;
-    return { ok: false, message: "Revisa los campos marcados.", fieldErrors };
-  }
+  if (!parsed.success) return validationFailure(parsed.error);
   const { name, email, taxId, kind } = parsed.data;
 
   try {
