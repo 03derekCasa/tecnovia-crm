@@ -38,6 +38,7 @@ returns date
 language sql
 stable
 set search_path = public
+set statement_timeout = '5s'
 as $$ select (now() at time zone 'Europe/Madrid')::date $$;
 
 -- Permission helpers --------------------------------------------------
@@ -553,25 +554,35 @@ begin
 end;
 $$;
 
--- Keeps invoices.amount_paid and status in sync with the non-voided payments.
+-- Keeps invoices.amount_paid and status in sync with the non-voided payments
+-- (old and new invoice, so moving or deleting a payment also refreshes the old one).
+-- Cancelled invoices are never touched.
 create or replace function public.payments_recompute_invoice()
 returns trigger
 language plpgsql
 set search_path = public
 set statement_timeout = '5s'
 as $$
+declare
+  v_ids uuid[] := '{}';
+  v_id uuid;
 begin
-  update public.invoices i
-     set amount_paid = p.paid,
-         status = case
-           when p.paid > 0 and p.paid >= i.total then 'PAID'::invoice_status
-           when p.paid > 0 then 'PARTIALLY_PAID'::invoice_status
-           else 'ISSUED'::invoice_status
-         end
-    from (select coalesce(sum(amount), 0) as paid
-            from public.payments
-           where invoice_id = new.invoice_id and voided_at is null) p
-   where i.id = new.invoice_id and i.status <> 'CANCELLED';
+  if tg_op <> 'INSERT' then v_ids := v_ids || old.invoice_id; end if;
+  if tg_op <> 'DELETE' then v_ids := v_ids || new.invoice_id; end if;
+
+  for v_id in select distinct unnest(v_ids) loop
+    update public.invoices i
+       set amount_paid = p.paid,
+           status = case
+             when p.paid >= i.total then 'PAID'::invoice_status
+             when p.paid > 0 then 'PARTIALLY_PAID'::invoice_status
+             else 'ISSUED'::invoice_status
+           end
+      from (select coalesce(sum(amount), 0) as paid
+              from public.payments
+             where invoice_id = v_id and voided_at is null) p
+     where i.id = v_id and i.status <> 'CANCELLED';
+  end loop;
   return null;
 end;
 $$;
@@ -618,7 +629,7 @@ create trigger invoices_set_updated_at
 
 drop trigger if exists payments_recompute_invoice on public.payments;
 create trigger payments_recompute_invoice
-  after insert or update on public.payments
+  after insert or update or delete on public.payments
   for each row execute procedure public.payments_recompute_invoice();
 
 -- RLS: read-only for authenticated; every write goes through security definer RPCs ------
@@ -650,14 +661,806 @@ create policy "sales_orders_select" on public.sales_orders
   );
 -- Line visibility follows the parent (the subquery is itself filtered by the parent policy).
 create policy "sales_quote_lines_select" on public.sales_quote_lines
-  for select to authenticated using (exists (select 1 from public.sales_quotes q where q.id = quote_id));
+  for select to authenticated using (exists (select 1 from public.sales_quotes q where q.id = sales_quote_lines.quote_id));
 create policy "sales_order_lines_select" on public.sales_order_lines
-  for select to authenticated using (exists (select 1 from public.sales_orders o where o.id = order_id));
+  for select to authenticated using (exists (select 1 from public.sales_orders o where o.id = sales_order_lines.order_id));
 create policy "invoices_select" on public.invoices
   for select to authenticated using (public.can_manage_invoices());
 create policy "invoice_lines_select" on public.invoice_lines
   for select to authenticated using (public.can_manage_invoices());
 create policy "payments_select" on public.payments
   for select to authenticated using (public.can_manage_invoices());
+
+-- ---------------------------------------------------------------------
+-- 3) Functions (every write to sales documents goes through these RPCs)
+-- ---------------------------------------------------------------------
+
+-- Same visibility rule as the sales_quotes / sales_orders select policies.
+-- Never null: `uid in (x, null)` is null when it does not match, which an IF would not reject.
+create or replace function public.sales_can_access(p_salesperson_id uuid, p_created_by uuid)
+returns boolean
+language sql
+stable
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+  select public.can_manage_invoices()
+      or (public.can_sell() and coalesce(auth.uid() in (p_salesperson_id, p_created_by), false));
+$$;
+
+-- Derives the invoicing status of an order from its lines; cancelled orders are left alone.
+-- Without invoiced quantity the order falls back to DELIVERED or CONFIRMED.
+create or replace function public.sales_refresh_order_status(p_order_id uuid)
+returns void
+language sql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+  update public.sales_orders o
+     set status = case
+           when l.pending = 0 then 'INVOICED'::sales_order_status
+           when l.invoiced > 0 then 'PARTIALLY_INVOICED'::sales_order_status
+           when o.status in ('PARTIALLY_INVOICED', 'INVOICED') then
+             case when o.delivered_at is not null then 'DELIVERED'::sales_order_status
+                  else 'CONFIRMED'::sales_order_status end
+           else o.status
+         end
+    from (select count(*) filter (where quantity_invoiced < quantity) as pending,
+                 count(*) filter (where quantity_invoiced > 0) as invoiced
+            from public.sales_order_lines
+           where order_id = p_order_id) l
+   where o.id = p_order_id and o.status <> 'CANCELLED';
+$$;
+
+revoke execute on function public.sales_can_access(uuid, uuid),
+  public.sales_refresh_order_status(uuid) from public, anon, authenticated, service_role;
+
+-- Quotes --------------------------------------------------------------
+create or replace function public.save_quote(p_quote jsonb, p_lines jsonb)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_id uuid := nullif(p_quote ->> 'id', '')::uuid;
+  v_existing public.sales_quotes%rowtype;
+  v_contact public.contacts%rowtype;
+  v_company public.companies%rowtype;
+  v_contact_id uuid := nullif(p_quote ->> 'contact_id', '')::uuid;
+  v_company_id uuid := nullif(p_quote ->> 'company_id', '')::uuid;
+  v_opportunity_id uuid := nullif(p_quote ->> 'opportunity_id', '')::uuid;
+  v_salesperson_id uuid;
+  v_quote_date date;
+  v_valid_until date;
+  v_customer_name text;
+  v_customer_address text;
+  v_lines jsonb := coalesce(p_lines, '[]'::jsonb);
+begin
+  if not public.can_sell() then
+    raise exception 'No tienes permiso para vender' using errcode = 'P0001';
+  end if;
+
+  if v_id is not null then
+    select * into v_existing from public.sales_quotes where id = v_id for update;
+    if not found or not public.sales_can_access(v_existing.salesperson_id, v_existing.created_by) then
+      raise exception 'Presupuesto no encontrado' using errcode = 'P0001';
+    end if;
+    if v_existing.status <> 'DRAFT' then
+      raise exception 'Solo se pueden editar presupuestos en borrador' using errcode = 'P0001';
+    end if;
+  end if;
+
+  -- Customer snapshot: the company (billing data) wins over the contact; a contact brings its company.
+  if v_contact_id is not null then
+    select * into v_contact from public.contacts where id = v_contact_id;
+    if not found then
+      raise exception 'Contacto no encontrado' using errcode = 'P0001';
+    end if;
+    v_company_id := coalesce(v_company_id, v_contact.company_id);
+  end if;
+  if v_company_id is not null then
+    select * into v_company from public.companies where id = v_company_id;
+    if not found then
+      raise exception 'Empresa no encontrada' using errcode = 'P0001';
+    end if;
+  end if;
+  v_customer_name := coalesce(
+    nullif(btrim(p_quote ->> 'customer_name'), ''),
+    v_company.name,
+    nullif(concat_ws(' ', v_contact.first_name, v_contact.last_name), '')
+  );
+  if v_customer_name is null then
+    raise exception 'Indica un cliente' using errcode = 'P0001';
+  end if;
+  v_customer_address := nullif(concat_ws(', ',
+    coalesce(v_company.address, v_contact.address),
+    nullif(concat_ws(' ', coalesce(v_company.postal_code, v_contact.postal_code),
+                          coalesce(v_company.city, v_contact.city)), ''),
+    coalesce(v_company.country, v_contact.country)), '');
+
+  if v_opportunity_id is not null and not exists (select 1 from public.opportunities where id = v_opportunity_id) then
+    raise exception 'Oportunidad no encontrada' using errcode = 'P0001';
+  end if;
+
+  v_salesperson_id := coalesce(nullif(p_quote ->> 'salesperson_id', '')::uuid, v_existing.salesperson_id, v_uid);
+  if not exists (
+    select 1 from public.profiles
+    where id = v_salesperson_id and (role = 'ADMIN' or sales_enabled)
+  ) then
+    raise exception 'El comercial seleccionado no puede vender' using errcode = 'P0001';
+  end if;
+
+  v_quote_date := coalesce(nullif(p_quote ->> 'quote_date', '')::date, v_existing.quote_date, public.sales_today());
+  v_valid_until := coalesce(
+    nullif(p_quote ->> 'valid_until', '')::date,
+    v_existing.valid_until,
+    v_quote_date + (select quote_validity_days from public.company_settings)
+  );
+  if v_valid_until < v_quote_date then
+    raise exception 'La validez no puede ser anterior a la fecha del presupuesto' using errcode = 'P0001';
+  end if;
+
+  -- Lines are validated here so the user gets Spanish messages instead of constraint names.
+  if jsonb_typeof(v_lines) <> 'array' then
+    raise exception 'Las líneas del presupuesto no son válidas' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_lines) l where coalesce(btrim(l ->> 'description'), '') = '') then
+    raise exception 'Cada línea necesita una descripción' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_lines) l where coalesce((l ->> 'quantity')::numeric, 0) <= 0) then
+    raise exception 'La cantidad de cada línea debe ser mayor que cero' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from jsonb_array_elements(v_lines) l where coalesce((l ->> 'unit_price')::numeric, -1) < 0) then
+    raise exception 'El precio de cada línea no puede ser negativo' using errcode = 'P0001';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_lines) l
+    where coalesce((l ->> 'discount_percent')::numeric, 0) not between 0 and 100
+       or coalesce((l ->> 'tax_rate')::numeric, -1) not between 0 and 100
+  ) then
+    raise exception 'El descuento y el IVA deben estar entre 0 y 100' using errcode = 'P0001';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(v_lines) l
+    where nullif(l ->> 'product_id', '') is not null
+      and not exists (select 1 from public.products p where p.id = (l ->> 'product_id')::uuid)
+  ) then
+    raise exception 'Producto no encontrado' using errcode = 'P0001';
+  end if;
+
+  if v_id is null then
+    insert into public.sales_quotes (
+      number, contact_id, company_id, customer_name, customer_tax_id, customer_email, customer_phone,
+      customer_address, salesperson_id, currency, notes, created_by, opportunity_id, quote_date, valid_until, terms
+    )
+    values (
+      public.next_document_number('quote'), v_contact_id, v_company_id, v_customer_name, v_company.tax_id,
+      coalesce(v_contact.email, v_company.email), coalesce(v_contact.phone, v_company.phone), v_customer_address,
+      v_salesperson_id, (select currency from public.company_settings), p_quote ->> 'notes', v_uid,
+      v_opportunity_id, v_quote_date, v_valid_until, p_quote ->> 'terms'
+    )
+    returning id into v_id;
+  else
+    update public.sales_quotes
+       set contact_id = v_contact_id,
+           company_id = v_company_id,
+           customer_name = v_customer_name,
+           customer_tax_id = v_company.tax_id,
+           customer_email = coalesce(v_contact.email, v_company.email),
+           customer_phone = coalesce(v_contact.phone, v_company.phone),
+           customer_address = v_customer_address,
+           salesperson_id = v_salesperson_id,
+           notes = p_quote ->> 'notes',
+           opportunity_id = v_opportunity_id,
+           quote_date = v_quote_date,
+           valid_until = v_valid_until,
+           terms = p_quote ->> 'terms'
+     where id = v_id;
+    delete from public.sales_quote_lines where quote_id = v_id;
+  end if;
+
+  insert into public.sales_quote_lines (
+    quote_id, position, product_id, description, quantity, unit_price, discount_percent, tax_rate
+  )
+  select v_id, (l.ord - 1)::int, nullif(l.v ->> 'product_id', '')::uuid, btrim(l.v ->> 'description'),
+         (l.v ->> 'quantity')::numeric, (l.v ->> 'unit_price')::numeric,
+         coalesce((l.v ->> 'discount_percent')::numeric, 0), (l.v ->> 'tax_rate')::numeric
+    from jsonb_array_elements(v_lines) with ordinality as l(v, ord);
+
+  return v_id;
+end;
+$$;
+
+-- Transitions: DRAFT->SENT (needs lines), SENT->DRAFT, SENT->ACCEPTED/REJECTED,
+-- DRAFT/SENT/ACCEPTED->CANCELLED. Setting the current status again is a no-op (double click).
+create or replace function public.set_quote_status(p_quote_id uuid, p_status quote_status, p_reason text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_quote public.sales_quotes%rowtype;
+begin
+  if not public.can_sell() then
+    raise exception 'No tienes permiso para vender' using errcode = 'P0001';
+  end if;
+
+  select * into v_quote from public.sales_quotes where id = p_quote_id for update;
+  if not found or not public.sales_can_access(v_quote.salesperson_id, v_quote.created_by) then
+    raise exception 'Presupuesto no encontrado' using errcode = 'P0001';
+  end if;
+  if v_quote.status = p_status then
+    return;
+  end if;
+  if not (
+    (v_quote.status = 'DRAFT' and p_status in ('SENT', 'CANCELLED'))
+    or (v_quote.status = 'SENT' and p_status in ('DRAFT', 'ACCEPTED', 'REJECTED', 'CANCELLED'))
+    or (v_quote.status = 'ACCEPTED' and p_status = 'CANCELLED')
+  ) then
+    raise exception 'Cambio de estado no permitido para este presupuesto' using errcode = 'P0001';
+  end if;
+
+  if p_status = 'SENT' and not exists (select 1 from public.sales_quote_lines where quote_id = p_quote_id) then
+    raise exception 'El presupuesto no tiene líneas' using errcode = 'P0001';
+  end if;
+  if p_status = 'ACCEPTED' and v_quote.valid_until < public.sales_today() then
+    raise exception 'El presupuesto ha caducado' using errcode = 'P0001';
+  end if;
+  if p_status = 'CANCELLED' and exists (select 1 from public.sales_orders where quote_id = p_quote_id) then
+    raise exception 'El presupuesto ya tiene un pedido' using errcode = 'P0001';
+  end if;
+
+  update public.sales_quotes
+     set status = p_status,
+         sent_at = case when p_status = 'SENT' then now() else sent_at end,
+         accepted_at = case when p_status = 'ACCEPTED' then now() else accepted_at end,
+         rejected_at = case when p_status = 'REJECTED' then now() else rejected_at end,
+         cancelled_at = case when p_status = 'CANCELLED' then now() else cancelled_at end,
+         cancelled_by = case when p_status = 'CANCELLED' then auth.uid() else cancelled_by end,
+         cancel_reason = case when p_status = 'CANCELLED' then nullif(btrim(p_reason), '') else cancel_reason end
+   where id = p_quote_id;
+
+  if p_status = 'SENT' and v_quote.opportunity_id is not null then
+    update public.opportunities
+       set stage = 'PROPOSITION'
+     where id = v_quote.opportunity_id and stage in ('NEW', 'QUALIFIED');
+  end if;
+end;
+$$;
+
+-- Idempotent: the quote row lock serialises concurrent calls and the later one returns the same order.
+create or replace function public.confirm_quote(p_quote_id uuid)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_quote public.sales_quotes%rowtype;
+  v_order_id uuid;
+begin
+  if not public.can_sell() then
+    raise exception 'No tienes permiso para vender' using errcode = 'P0001';
+  end if;
+
+  select * into v_quote from public.sales_quotes where id = p_quote_id for update;
+  if not found or not public.sales_can_access(v_quote.salesperson_id, v_quote.created_by) then
+    raise exception 'Presupuesto no encontrado' using errcode = 'P0001';
+  end if;
+
+  select id into v_order_id from public.sales_orders where quote_id = p_quote_id;
+  if found then
+    return v_order_id;
+  end if;
+  if v_quote.status <> 'ACCEPTED' then
+    raise exception 'Solo se pueden confirmar presupuestos aceptados' using errcode = 'P0001';
+  end if;
+
+  insert into public.sales_orders (
+    number, contact_id, company_id, customer_name, customer_tax_id, customer_email, customer_phone,
+    customer_address, salesperson_id, currency, notes, created_by, quote_id, opportunity_id
+  )
+  values (
+    public.next_document_number('order'), v_quote.contact_id, v_quote.company_id, v_quote.customer_name,
+    v_quote.customer_tax_id, v_quote.customer_email, v_quote.customer_phone, v_quote.customer_address,
+    v_quote.salesperson_id, v_quote.currency, v_quote.notes, auth.uid(), p_quote_id, v_quote.opportunity_id
+  )
+  returning id into v_order_id;
+
+  insert into public.sales_order_lines (
+    order_id, position, product_id, description, quantity, unit_price, discount_percent, tax_rate, quote_line_id
+  )
+  select v_order_id, position, product_id, description, quantity, unit_price, discount_percent, tax_rate, id
+    from public.sales_quote_lines
+   where quote_id = p_quote_id;
+
+  if v_quote.opportunity_id is not null then
+    update public.opportunities
+       set stage = 'WON', value = v_quote.total
+     where id = v_quote.opportunity_id;
+  end if;
+
+  return v_order_id;
+end;
+$$;
+
+-- Orders --------------------------------------------------------------
+-- Manual workflow moves forward only: CONFIRMED -> PROCESSING -> READY -> DELIVERED.
+-- DELIVERED on a (partially) invoiced order records the delivery and keeps the invoicing status.
+-- Stock moves exactly once: on delivery, and back on cancellation of a delivered order.
+create or replace function public.set_order_status(p_order_id uuid, p_status sales_order_status, p_reason text default null)
+returns void
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_order public.sales_orders%rowtype;
+  v_steps sales_order_status[] := array['CONFIRMED', 'PROCESSING', 'READY', 'DELIVERED']::sales_order_status[];
+  v_stock_sign int := 0;
+begin
+  if not public.can_sell() then
+    raise exception 'No tienes permiso para vender' using errcode = 'P0001';
+  end if;
+
+  select * into v_order from public.sales_orders where id = p_order_id for update;
+  if not found or not public.sales_can_access(v_order.salesperson_id, v_order.created_by) then
+    raise exception 'Pedido no encontrado' using errcode = 'P0001';
+  end if;
+  if v_order.status = p_status or (p_status = 'DELIVERED' and v_order.delivered_at is not null) then
+    return;
+  end if;
+
+  if p_status = 'CANCELLED' then
+    if exists (select 1 from public.invoices where order_id = p_order_id and status <> 'CANCELLED') then
+      raise exception 'No se puede cancelar un pedido con facturas activas' using errcode = 'P0001';
+    end if;
+    if v_order.delivered_at is not null then
+      v_stock_sign := 1;
+    end if;
+  elsif v_order.status = 'CANCELLED'
+     or coalesce(array_position(v_steps, p_status), 1) = 1
+     or not (array_position(v_steps, p_status) > coalesce(array_position(v_steps, v_order.status), 0)
+             or (p_status = 'DELIVERED' and v_order.status in ('PARTIALLY_INVOICED', 'INVOICED'))) then
+    raise exception 'Cambio de estado no permitido para este pedido' using errcode = 'P0001';
+  elsif p_status = 'DELIVERED' then
+    v_stock_sign := -1;
+  end if;
+
+  if v_stock_sign <> 0 then
+    update public.products p
+       set stock_quantity = p.stock_quantity + v_stock_sign * l.quantity
+      from (select product_id, sum(quantity) as quantity
+              from public.sales_order_lines
+             where order_id = p_order_id and product_id is not null
+             group by product_id) l
+     where p.id = l.product_id and p.track_stock;
+  end if;
+
+  update public.sales_orders
+     set status = case when p_status = 'DELIVERED' and status in ('PARTIALLY_INVOICED', 'INVOICED')
+                       then status else p_status end,
+         delivered_at = case when p_status = 'DELIVERED' then now() else delivered_at end,
+         cancelled_at = case when p_status = 'CANCELLED' then now() else cancelled_at end,
+         cancelled_by = case when p_status = 'CANCELLED' then auth.uid() else cancelled_by end,
+         cancel_reason = case when p_status = 'CANCELLED' then nullif(btrim(p_reason), '') else cancel_reason end
+   where id = p_order_id;
+end;
+$$;
+
+-- Invoices ------------------------------------------------------------
+-- p_lines: [{order_line_id, quantity}] (quantity 0 skips the line); null invoices everything still pending.
+create or replace function public.create_invoice_from_order(
+  p_order_id uuid,
+  p_lines jsonb,
+  p_issue_date date default public.sales_today(),
+  p_due_date date default null,
+  p_notes text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_order public.sales_orders%rowtype;
+  v_issue_date date := coalesce(p_issue_date, public.sales_today());
+  v_due_date date;
+  v_request jsonb;
+  v_negative boolean;
+  v_invoice_id uuid;
+begin
+  if not public.can_manage_invoices() then
+    raise exception 'No tienes permiso para gestionar facturas' using errcode = 'P0001';
+  end if;
+
+  select * into v_order from public.sales_orders where id = p_order_id for update;
+  if not found then
+    raise exception 'Pedido no encontrado' using errcode = 'P0001';
+  end if;
+  if v_order.status = 'CANCELLED' then
+    raise exception 'No se puede facturar un pedido cancelado' using errcode = 'P0001';
+  end if;
+  if not exists (
+    select 1 from public.sales_order_lines where order_id = p_order_id and quantity_invoiced < quantity
+  ) then
+    raise exception 'El pedido ya está totalmente facturado' using errcode = 'P0001';
+  end if;
+
+  v_due_date := coalesce(p_due_date, v_issue_date + (select invoice_due_days from public.company_settings));
+  if v_due_date < v_issue_date then
+    raise exception 'El vencimiento no puede ser anterior a la emisión' using errcode = 'P0001';
+  end if;
+
+  -- Requested quantity per order line (repeated ids are added up, zero quantities dropped).
+  if p_lines is null then
+    select jsonb_agg(jsonb_build_object('order_line_id', id, 'quantity', quantity - quantity_invoiced))
+      into v_request
+      from public.sales_order_lines
+     where order_id = p_order_id and quantity_invoiced < quantity;
+  else
+    if jsonb_typeof(p_lines) <> 'array' then
+      raise exception 'Las líneas de la factura no son válidas' using errcode = 'P0001';
+    end if;
+    select coalesce(jsonb_agg(jsonb_build_object('order_line_id', r.order_line_id, 'quantity', r.quantity))
+                      filter (where r.quantity > 0), '[]'::jsonb),
+           coalesce(bool_or(r.quantity < 0), false)
+      into v_request, v_negative
+      from (select (l ->> 'order_line_id')::uuid as order_line_id,
+                   sum(coalesce((l ->> 'quantity')::numeric, 0)) as quantity
+              from jsonb_array_elements(p_lines) l
+             group by 1) r;
+
+    if v_negative then
+      raise exception 'La cantidad a facturar no puede ser negativa' using errcode = 'P0001';
+    end if;
+    if jsonb_array_length(v_request) = 0 then
+      raise exception 'Indica al menos una línea a facturar' using errcode = 'P0001';
+    end if;
+    if exists (
+      select 1 from jsonb_to_recordset(v_request) as r(order_line_id uuid, quantity numeric)
+      left join public.sales_order_lines l on l.id = r.order_line_id and l.order_id = p_order_id
+      where l.id is null
+    ) then
+      raise exception 'La línea no pertenece al pedido' using errcode = 'P0001';
+    end if;
+    if exists (
+      select 1 from jsonb_to_recordset(v_request) as r(order_line_id uuid, quantity numeric)
+      join public.sales_order_lines l on l.id = r.order_line_id
+      where r.quantity > l.quantity - l.quantity_invoiced
+    ) then
+      raise exception 'La cantidad a facturar supera la pendiente' using errcode = 'P0001';
+    end if;
+  end if;
+
+  insert into public.invoices (
+    number, contact_id, company_id, customer_name, customer_tax_id, customer_email, customer_phone,
+    customer_address, salesperson_id, currency, notes, created_by, order_id, issue_date, due_date
+  )
+  values (
+    public.next_document_number('invoice'), v_order.contact_id, v_order.company_id, v_order.customer_name,
+    v_order.customer_tax_id, v_order.customer_email, v_order.customer_phone, v_order.customer_address,
+    v_order.salesperson_id, v_order.currency, nullif(btrim(p_notes), ''), auth.uid(), p_order_id,
+    v_issue_date, v_due_date
+  )
+  returning id into v_invoice_id;
+
+  insert into public.invoice_lines (
+    invoice_id, position, product_id, description, quantity, unit_price, discount_percent, tax_rate, order_line_id
+  )
+  select v_invoice_id, l.position, l.product_id, l.description, r.quantity, l.unit_price,
+         l.discount_percent, l.tax_rate, l.id
+    from jsonb_to_recordset(v_request) as r(order_line_id uuid, quantity numeric)
+    join public.sales_order_lines l on l.id = r.order_line_id;
+
+  update public.sales_order_lines l
+     set quantity_invoiced = l.quantity_invoiced + r.quantity
+    from jsonb_to_recordset(v_request) as r(order_line_id uuid, quantity numeric)
+   where l.id = r.order_line_id;
+
+  perform public.sales_refresh_order_status(p_order_id);
+
+  -- Nothing to collect: a zero-total invoice is settled from the start.
+  update public.invoices set status = 'PAID' where id = v_invoice_id and total = 0;
+
+  return v_invoice_id;
+end;
+$$;
+
+create or replace function public.cancel_invoice(p_invoice_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_invoice public.invoices%rowtype;
+begin
+  if not public.is_admin() then
+    raise exception 'Solo un administrador puede cancelar facturas' using errcode = 'P0001';
+  end if;
+
+  select * into v_invoice from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'Factura no encontrada' using errcode = 'P0001';
+  end if;
+  if v_invoice.status = 'CANCELLED' then
+    return;
+  end if;
+  if exists (select 1 from public.payments where invoice_id = p_invoice_id and voided_at is null) then
+    raise exception 'La factura tiene pagos registrados; anúlalos antes de cancelarla' using errcode = 'P0001';
+  end if;
+
+  -- The order lock serialises with create_invoice_from_order on the same order.
+  perform 1 from public.sales_orders where id = v_invoice.order_id for update;
+
+  update public.sales_order_lines l
+     set quantity_invoiced = l.quantity_invoiced - i.quantity
+    from (select order_line_id, sum(quantity) as quantity
+            from public.invoice_lines
+           where invoice_id = p_invoice_id and order_line_id is not null
+           group by order_line_id) i
+   where l.id = i.order_line_id;
+
+  update public.invoices
+     set status = 'CANCELLED', cancelled_at = now(), cancelled_by = auth.uid(),
+         cancel_reason = nullif(btrim(p_reason), '')
+   where id = p_invoice_id;
+
+  perform public.sales_refresh_order_status(v_invoice.order_id);
+end;
+$$;
+
+-- Payments ------------------------------------------------------------
+-- invoices.amount_paid and status are kept in sync by the payments_recompute_invoice trigger.
+create or replace function public.register_payment(
+  p_invoice_id uuid,
+  p_amount numeric,
+  p_payment_date date default public.sales_today(),
+  p_method payment_method default 'TRANSFER',
+  p_reference text default null,
+  p_notes text default null
+)
+returns uuid
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_invoice public.invoices%rowtype;
+  v_payment_id uuid;
+begin
+  if not public.can_manage_invoices() then
+    raise exception 'No tienes permiso para gestionar facturas' using errcode = 'P0001';
+  end if;
+
+  select * into v_invoice from public.invoices where id = p_invoice_id for update;
+  if not found then
+    raise exception 'Factura no encontrada' using errcode = 'P0001';
+  end if;
+  if v_invoice.status = 'CANCELLED' then
+    raise exception 'No se pueden registrar pagos en una factura cancelada' using errcode = 'P0001';
+  end if;
+  if v_invoice.status = 'PAID' then
+    raise exception 'La factura ya está pagada' using errcode = 'P0001';
+  end if;
+  if p_amount is null or p_amount <= 0 then
+    raise exception 'El importe del pago debe ser mayor que cero' using errcode = 'P0001';
+  end if;
+  if p_amount > v_invoice.amount_due then
+    raise exception 'El pago supera el importe pendiente (% €)',
+      translate(to_char(v_invoice.amount_due, 'FM999,999,999,990.00'), ',.', '.,')
+      using errcode = 'P0001';
+  end if;
+  if p_amount <> round(p_amount, 2) then
+    raise exception 'El importe no puede tener más de dos decimales' using errcode = 'P0001';
+  end if;
+
+  insert into public.payments (invoice_id, amount, payment_date, payment_method, reference, notes, created_by)
+  values (
+    p_invoice_id, p_amount, coalesce(p_payment_date, public.sales_today()), coalesce(p_method, 'TRANSFER'),
+    nullif(btrim(p_reference), ''), nullif(btrim(p_notes), ''), auth.uid()
+  )
+  returning id into v_payment_id;
+
+  return v_payment_id;
+end;
+$$;
+
+create or replace function public.void_payment(p_payment_id uuid, p_reason text)
+returns void
+language plpgsql
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_invoice_id uuid;
+begin
+  if not public.is_admin() then
+    raise exception 'Solo un administrador puede anular pagos' using errcode = 'P0001';
+  end if;
+
+  select invoice_id into v_invoice_id from public.payments where id = p_payment_id;
+  if not found then
+    raise exception 'Pago no encontrado' using errcode = 'P0001';
+  end if;
+  -- Lock the invoice first (same order as register_payment), then the payment.
+  perform 1 from public.invoices where id = v_invoice_id for update;
+  perform 1 from public.payments where id = p_payment_id and voided_at is null for update;
+  if not found then
+    return;
+  end if;
+
+  update public.payments
+     set voided_at = now(), voided_by = auth.uid(), void_reason = nullif(btrim(p_reason), '')
+   where id = p_payment_id;
+end;
+$$;
+
+-- Reporting -----------------------------------------------------------
+-- Invoice managers (and admins) see every document; other sellers only their own quotes and
+-- orders, and every invoice-based figure is 0 or empty for them.
+-- conversion_rate is a percentage: quotes accepted / quotes sent in the last 12 months.
+create or replace function public.sales_report(p_months int default 12)
+returns jsonb
+language plpgsql
+stable
+security definer
+set search_path = public
+set statement_timeout = '5s'
+as $$
+declare
+  v_uid uuid := auth.uid();
+  v_all boolean := public.can_manage_invoices();
+  v_admin boolean := public.is_admin();
+  v_today date := public.sales_today();
+  v_month date := date_trunc('month', public.sales_today())::date;
+  v_months int := least(greatest(coalesce(p_months, 12), 1), 36);
+  v_from date;
+  v_result jsonb;
+begin
+  if not public.can_sell() then
+    raise exception 'No tienes permiso para vender' using errcode = 'P0001';
+  end if;
+  v_from := (v_month - make_interval(months => v_months - 1))::date;
+
+  with quotes as (
+    select * from public.sales_quotes q
+     where v_all or v_uid in (q.salesperson_id, q.created_by)
+  ),
+  open_quotes as (
+    select * from quotes where status = 'DRAFT' or (status = 'SENT' and valid_until >= v_today)
+  ),
+  orders_to_invoice as (
+    select o.id,
+           (select coalesce(sum(round(l.line_total * (l.quantity - l.quantity_invoiced) / l.quantity, 2)), 0)
+              from public.sales_order_lines l where l.order_id = o.id) as pending_value
+      from public.sales_orders o
+     where (v_all or v_uid in (o.salesperson_id, o.created_by))
+       and o.status not in ('CANCELLED', 'INVOICED')
+  ),
+  live_invoices as (
+    select * from public.invoices i where v_all and i.status <> 'CANCELLED'
+  ),
+  period as (
+    select * from live_invoices
+     where issue_date >= v_from and issue_date < (v_month + interval '1 month')::date
+  ),
+  receivable as (
+    select * from live_invoices where amount_due > 0
+  ),
+  conversion as (
+    select count(*) as sent, count(*) filter (where accepted_at is not null) as accepted
+      from quotes where sent_at >= now() - interval '12 months'
+  )
+  select jsonb_build_object(
+    'kpis', jsonb_build_object(
+      'invoiced_this_month', (select coalesce(sum(total), 0) from live_invoices
+                               where issue_date >= v_month and issue_date <= v_today),
+      'open_quotes_count', (select count(*) from open_quotes),
+      'open_quotes_value', (select coalesce(sum(total), 0) from open_quotes),
+      'orders_to_invoice_count', (select count(*) from orders_to_invoice),
+      'orders_to_invoice_value', (select coalesce(sum(pending_value), 0) from orders_to_invoice),
+      'receivable_count', (select count(*) from receivable),
+      'receivable_value', (select coalesce(sum(amount_due), 0) from receivable),
+      'overdue_count', (select count(*) from receivable where due_date < v_today),
+      'overdue_value', (select coalesce(sum(amount_due), 0) from receivable where due_date < v_today),
+      'average_ticket', (select coalesce(round(avg(total), 2), 0) from live_invoices
+                          where issue_date > (v_today - interval '12 months')::date and issue_date <= v_today),
+      'conversion_rate', (select case when sent = 0 then 0 else round(accepted * 100.0 / sent, 2) end
+                            from conversion),
+      'pipeline_value', (select coalesce(sum(value), 0) from public.opportunities
+                          where stage not in ('WON', 'LOST') and (v_admin or owner_id = v_uid))
+    ),
+    'monthly', (
+      select jsonb_agg(jsonb_build_object(
+               'month', to_char(m, 'YYYY-MM'),
+               'invoiced', (select coalesce(sum(total), 0) from period
+                             where issue_date >= m and issue_date < m + interval '1 month')
+             ) order by m)
+        from generate_series(v_from, v_month, interval '1 month') m
+    ),
+    'by_salesperson', (
+      select coalesce(jsonb_agg(jsonb_build_object('id', s.id, 'name', s.name, 'invoiced', s.invoiced)
+                                order by s.invoiced desc), '[]'::jsonb)
+        from (select i.salesperson_id as id,
+                     coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), p.email, 'Sin comercial') as name,
+                     sum(i.total) as invoiced
+                from period i
+                left join public.profiles p on p.id = i.salesperson_id
+               group by i.salesperson_id, p.first_name, p.last_name, p.email) s
+    ),
+    'by_customer', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'contact_id', c.contact_id, 'company_id', c.company_id, 'name', c.name, 'invoiced', c.invoiced
+             ) order by c.invoiced desc), '[]'::jsonb)
+        from (select contact_id, company_id,
+                     (array_agg(customer_name order by issue_date desc, created_at desc))[1] as name,
+                     sum(total) as invoiced
+                from period
+               group by contact_id, company_id,
+                        case when contact_id is null and company_id is null then customer_name end
+               order by invoiced desc
+               limit 10) c
+    ),
+    'top_products', (
+      select coalesce(jsonb_agg(jsonb_build_object(
+               'product_id', x.product_id, 'description', x.description, 'quantity', x.quantity, 'revenue', x.revenue
+             ) order by x.revenue desc, x.quantity desc), '[]'::jsonb)
+        from (select l.product_id, coalesce(pr.name, min(l.description)) as description,
+                     sum(l.quantity) as quantity, sum(l.line_subtotal) as revenue
+                from public.invoice_lines l
+                join period i on i.id = l.invoice_id
+                left join public.products pr on pr.id = l.product_id
+               group by l.product_id, pr.name, case when l.product_id is null then l.description end
+               order by revenue desc, quantity desc
+               limit 10) x
+    ),
+    'collected_vs_pending', (
+      select jsonb_build_object('collected', coalesce(sum(amount_paid), 0), 'pending', coalesce(sum(amount_due), 0))
+        from period
+    )
+  )
+  into v_result;
+
+  return v_result;
+end;
+$$;
+
+revoke execute on function
+  public.save_quote(jsonb, jsonb),
+  public.set_quote_status(uuid, quote_status, text),
+  public.confirm_quote(uuid),
+  public.set_order_status(uuid, sales_order_status, text),
+  public.create_invoice_from_order(uuid, jsonb, date, date, text),
+  public.cancel_invoice(uuid, text),
+  public.register_payment(uuid, numeric, date, payment_method, text, text),
+  public.void_payment(uuid, text),
+  public.sales_report(int)
+from public, anon;
+grant execute on function
+  public.save_quote(jsonb, jsonb),
+  public.set_quote_status(uuid, quote_status, text),
+  public.confirm_quote(uuid),
+  public.set_order_status(uuid, sales_order_status, text),
+  public.create_invoice_from_order(uuid, jsonb, date, date, text),
+  public.cancel_invoice(uuid, text),
+  public.register_payment(uuid, numeric, date, payment_method, text, text),
+  public.void_payment(uuid, text),
+  public.sales_report(int)
+to authenticated;
 
 notify pgrst, 'reload schema';

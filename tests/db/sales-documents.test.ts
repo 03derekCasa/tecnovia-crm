@@ -78,6 +78,69 @@ describe("sales migration section 2: documents, lines, calculations", () => {
     });
   });
 
+  it("rounds a gross amount with more than two decimals before subtracting the discount", async () => {
+    const line = await addLine(await newQuote(), 0.333, 10.01, 7.5, 21);
+    expect(line).toMatchObject({
+      line_discount: "0.25",
+      line_subtotal: "3.08",
+      line_tax: "0.65",
+      line_total: "3.73",
+    });
+  });
+
+  it("recomputes the header after a single multi-row insert", async () => {
+    const quoteId = await newQuote();
+    await t.db.query(
+      `insert into public.sales_quote_lines (quote_id, description, quantity, unit_price, discount_percent, tax_rate)
+       values ($1, 'A', 1, 100, 0, 21), ($1, 'B', 2, 50, 10, 10), ($1, 'C', 1, 20, 0, 0)`,
+      [quoteId],
+    );
+    expect(await header("sales_quotes", quoteId)).toMatchObject({
+      subtotal: "210.00",
+      discount_total: "10.00",
+      tax_total: "30.00",
+      total: "240.00",
+    });
+  });
+
+  it("deletes a quote together with its lines", async () => {
+    const quoteId = await newQuote();
+    await addLine(quoteId, 1, 10, 0, 21);
+    await t.db.query("delete from public.sales_quotes where id = $1", [quoteId]);
+    const { n } = await one<{ n: number }>(
+      "select count(*)::int as n from public.sales_quote_lines where quote_id = $1",
+      [quoteId],
+    );
+    expect(n).toBe(0);
+  });
+
+  it("recomputes the old invoice when a payment moves to another invoice or is deleted", async () => {
+    const first = await newInvoice();
+    const second = await newInvoice();
+    const { id: paymentId } = await one<{ id: string }>(
+      "insert into public.payments (invoice_id, amount, payment_method) values ($1, 300, 'CASH') returning id",
+      [first],
+    );
+    await t.db.query("update public.payments set invoice_id = $2 where id = $1", [paymentId, second]);
+    expect(await header("invoices", first)).toMatchObject({ amount_paid: "0.00", status: "ISSUED" });
+    expect(await header("invoices", second)).toMatchObject({ amount_paid: "300.00", status: "PARTIALLY_PAID" });
+
+    await t.db.query("delete from public.payments where id = $1", [paymentId]);
+    expect(await header("invoices", second)).toMatchObject({ amount_paid: "0.00", status: "ISSUED" });
+  });
+
+  it("keeps a cancelled invoice cancelled when its payments change", async () => {
+    const invoiceId = await newInvoice();
+    await t.db.query("update public.invoices set status = 'CANCELLED' where id = $1", [invoiceId]);
+    const { id: paymentId } = await one<{ id: string }>(
+      "insert into public.payments (invoice_id, amount, payment_method) values ($1, 100, 'CASH') returning id",
+      [invoiceId],
+    );
+    expect((await header("invoices", invoiceId)).status).toBe("CANCELLED");
+    await t.db.query("update public.payments set voided_at = now() where id = $1", [paymentId]);
+    expect((await header("invoices", invoiceId)).status).toBe("CANCELLED");
+  });
+
   it("recomputes the header on insert, update and delete of lines", async () => {
     const quoteId = await newQuote();
     await addLine(quoteId, 1, 100, 0, 21);
