@@ -1,0 +1,96 @@
+import Decimal from "decimal.js";
+import { formatDocumentDate } from "@/lib/sales/status";
+
+export type AttentionItem = {
+  kind:
+    | "OVERDUE_INVOICE"
+    | "PARTIAL_INVOICE"
+    | "QUOTE_EXPIRING"
+    | "QUOTE_EXPIRED"
+    | "ORDER_TO_INVOICE"
+    | "OPPORTUNITY_WITHOUT_QUOTE";
+  label: string;
+  detail: string;
+  amount?: string;
+  href: string;
+  severity: "clay" | "attention" | "neutral";
+};
+
+export type AttentionSources = {
+  invoices: { id: string; number: string; customer_name: string | null; status: string; due_date: string; amount_due: number | string }[];
+  quotes: { id: string; number: string; customer_name: string | null; valid_until: string; total: number | string }[];
+  orders: {
+    id: string;
+    number: string;
+    customer_name: string | null;
+    sales_order_lines: { quantity: number | string; quantity_invoiced: number | string }[];
+  }[];
+  opportunities: { id: string; title: string; request_id: string | null; value: number | string }[];
+};
+
+const money = (v: number | string) => new Decimal(v).toFixed(2);
+const who = (name: string | null) => name ?? "Sin cliente";
+
+/**
+ * Items in priority order: overdue invoices, partially paid, quotes expiring within 7 days, expired quotes,
+ * orders still to invoice, opportunities without a quote. Sources are already filtered by status; this applies
+ * the date rules against `today` / `soon` (YYYY-MM-DD) so a record never appears in two groups.
+ */
+export function buildAttentionItems(s: AttentionSources, today: string, soon: string): AttentionItem[] {
+  const unpaid = s.invoices.filter((i) => i.status === "ISSUED" || i.status === "PARTIALLY_PAID");
+  const overdue = unpaid.filter((i) => i.due_date < today);
+  const partial = unpaid.filter((i) => i.status === "PARTIALLY_PAID" && i.due_date >= today);
+  const expiring = s.quotes.filter((q) => q.valid_until >= today && q.valid_until <= soon);
+  const expired = s.quotes.filter((q) => q.valid_until < today);
+  const toInvoice = s.orders.filter((o) => o.sales_order_lines.some((l) => new Decimal(l.quantity).gt(l.quantity_invoiced)));
+
+  return [
+    ...overdue.map((i): AttentionItem => ({
+      kind: "OVERDUE_INVOICE",
+      label: `Factura ${i.number} vencida`,
+      detail: `${who(i.customer_name)} · venció el ${formatDocumentDate(i.due_date)}`,
+      amount: money(i.amount_due),
+      href: `/sales/invoices/${i.id}`,
+      severity: "clay",
+    })),
+    ...partial.map((i): AttentionItem => ({
+      kind: "PARTIAL_INVOICE",
+      label: `Factura ${i.number} pagada parcialmente`,
+      detail: `${who(i.customer_name)} · vence el ${formatDocumentDate(i.due_date)}`,
+      amount: money(i.amount_due),
+      href: `/sales/invoices/${i.id}`,
+      severity: "attention",
+    })),
+    ...expiring.map((q): AttentionItem => ({
+      kind: "QUOTE_EXPIRING",
+      label: `Presupuesto ${q.number} caduca pronto`,
+      detail: `${who(q.customer_name)} · válido hasta el ${formatDocumentDate(q.valid_until)}`,
+      amount: money(q.total),
+      href: `/sales/quotes/${q.id}`,
+      severity: "attention",
+    })),
+    ...expired.map((q): AttentionItem => ({
+      kind: "QUOTE_EXPIRED",
+      label: `Presupuesto ${q.number} caducado`,
+      detail: `${who(q.customer_name)} · caducó el ${formatDocumentDate(q.valid_until)}`,
+      amount: money(q.total),
+      href: `/sales/quotes/${q.id}`,
+      severity: "clay",
+    })),
+    ...toInvoice.map((o): AttentionItem => ({
+      kind: "ORDER_TO_INVOICE",
+      label: `Pedido ${o.number} pendiente de facturar`,
+      detail: who(o.customer_name),
+      href: `/sales/orders/${o.id}`,
+      severity: "neutral",
+    })),
+    ...s.opportunities.map((o): AttentionItem => ({
+      kind: "OPPORTUNITY_WITHOUT_QUOTE",
+      label: `Oportunidad sin presupuesto: ${o.title}`,
+      detail: "Todavía no se ha preparado ningún presupuesto",
+      amount: money(o.value),
+      href: o.request_id ? `/requests/${o.request_id}` : "/opportunities",
+      severity: "neutral",
+    })),
+  ];
+}
