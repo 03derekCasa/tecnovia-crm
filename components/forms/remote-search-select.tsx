@@ -104,6 +104,8 @@ export function RemoteSearchSelect({
       if (rows > 0) setActive(i => (i - 1 + rows) % rows);
     } else if (e.key === "Enter" && expanded) {
       e.preventDefault();
+      // Nothing to pick until the results for the current text have arrived.
+      if (!current) return;
       if (active < results.length) choose(results[active] ?? null);
       else if (canCreate) void create();
     }
@@ -136,7 +138,7 @@ export function RemoteSearchSelect({
             }
             setOpen(true);
           }}
-          // Options use onMouseDown preventDefault, so a click never blurs the input before it lands.
+          // The dropdown panel prevents mousedown default, so clicking inside it never blurs the input.
           onBlur={() => setOpen(false)}
           onKeyDown={onKeyDown}
           placeholder={placeholder}
@@ -147,41 +149,41 @@ export function RemoteSearchSelect({
       </div>
       {error && <p className="crm-error">{error}</p>}
       {expanded && (
-        <div id={listId} role="listbox" aria-label={label} className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-[#D2D1DD] bg-white p-1 shadow-xl">
-          {results.map((option, i) => (
-            <button
-              key={option.value}
-              id={`${listId}-${i}`}
-              role="option"
-              aria-selected={i === active}
-              type="button"
-              onMouseDown={e => e.preventDefault()}
-              onMouseEnter={() => setActive(i)}
-              onClick={() => choose(option)}
-              className={`w-full rounded-lg px-3 py-2 text-left hover:bg-[#F4F4F8] ${i === active ? "bg-[#F4F4F8]" : ""}`}
-            >
-              <span className="block text-[11px] font-bold text-[#111116]">{option.label}</span>
-              {option.meta && <span className="mt-0.5 block text-[9px] text-[#8A8996]">{option.meta}</span>}
-            </button>
-          ))}
+        <div onMouseDown={e => e.preventDefault()} className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-[#D2D1DD] bg-white p-1 shadow-xl">
+          <div id={listId} role="listbox" aria-label={label}>
+            {results.map((option, i) => (
+              <button
+                key={option.value}
+                id={`${listId}-${i}`}
+                role="option"
+                aria-selected={i === active}
+                type="button"
+                onMouseEnter={() => setActive(i)}
+                onClick={() => choose(option)}
+                className={`w-full rounded-lg px-3 py-2 text-left hover:bg-[#F4F4F8] ${i === active ? "bg-[#F4F4F8]" : ""}`}
+              >
+                <span className="block text-[11px] font-bold text-[#111116]">{option.label}</span>
+                {option.meta && <span className="mt-0.5 block text-[9px] text-[#8A8996]">{option.meta}</span>}
+              </button>
+            ))}
+            {canCreate && (
+              <button
+                id={`${listId}-${results.length}`}
+                role="option"
+                aria-selected={active === results.length}
+                type="button"
+                disabled={creating || !current}
+                onMouseEnter={() => setActive(results.length)}
+                onClick={() => void create()}
+                className={`mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-[#E3E2EC] px-3 py-2 text-[10px] font-bold text-[#111116] hover:bg-brand-50 ${active === results.length ? "bg-brand-50" : ""}`}
+              >
+                <Plus size={12} /> {createLabel} “{trimmed}”
+              </button>
+            )}
+          </div>
           {loading && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">Buscando…</p>}
           {current?.failed && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">No se pudo buscar. Inténtalo de nuevo.</p>}
           {current && !current.failed && results.length === 0 && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">Sin resultados</p>}
-          {canCreate && (
-            <button
-              id={`${listId}-${results.length}`}
-              role="option"
-              aria-selected={active === results.length}
-              type="button"
-              disabled={creating}
-              onMouseDown={e => e.preventDefault()}
-              onMouseEnter={() => setActive(results.length)}
-              onClick={() => void create()}
-              className={`mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-[#E3E2EC] px-3 py-2 text-[10px] font-bold text-[#111116] hover:bg-brand-50 ${active === results.length ? "bg-brand-50" : ""}`}
-            >
-              <Plus size={12} /> {createLabel} “{trimmed}”
-            </button>
-          )}
         </div>
       )}
     </div>
