@@ -71,7 +71,11 @@ export async function uploadCompanyLogo(file: File): Promise<string> {
     await admin.storage.from(BUCKET).remove([path]);
     throw new Error(dbErrorMessage(error));
   }
-  if (previousPath) await admin.storage.from(BUCKET).remove([previousPath]);
+  if (previousPath) {
+    // The new logo is already in use; a leftover old file is only logged.
+    const { error: removeError } = await admin.storage.from(BUCKET).remove([previousPath]);
+    if (removeError) console.error("Could not remove the previous company logo", { path: previousPath, message: removeError.message });
+  }
   return path;
 }
 
@@ -81,7 +85,10 @@ export async function getCompanyLogoBytes(): Promise<{ data: Uint8Array; mime: s
   const { logo_storage_path: path } = await getCompanySettings();
   if (!path) return null;
   const { data, error } = await createAdminClient().storage.from(BUCKET).download(path);
-  if (error || !data) return null;
+  if (error || !data) {
+    console.error("Could not download the company logo", { path, message: error?.message });
+    return null;
+  }
   const mime = EXTENSION_MIMES[path.split(".").pop() ?? ""] ?? data.type;
   return { data: new Uint8Array(await data.arrayBuffer()), mime };
 }
@@ -92,5 +99,9 @@ export async function getCompanyLogoUrl(): Promise<string | null> {
   const { logo_storage_path: path } = await getCompanySettings();
   if (!path) return null;
   const { data, error } = await createAdminClient().storage.from(BUCKET).createSignedUrl(path, 3600);
-  return error ? null : data.signedUrl;
+  if (error) {
+    console.error("Could not sign the company logo URL", { path, message: error.message });
+    return null;
+  }
+  return data.signedUrl;
 }

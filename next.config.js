@@ -5,6 +5,12 @@ const nextConfig = {
     serverComponentsExternalPackages: ["@react-pdf/renderer"],
     // Default is 1 MB, which would reject a logo of up to 1 MB before the action runs.
     serverActions: { bodySizeLimit: "2mb" },
+    // The PDF routes read the fallback logo with fs at runtime, which file tracing cannot detect.
+    // Keys are app routes without route groups; "*" avoids the glob meaning of "[id]".
+    outputFileTracingIncludes: {
+      "/sales/quotes/*/pdf": ["./public/brand/tecnovia-logo.png"],
+      "/sales/invoices/*/pdf": ["./public/brand/tecnovia-logo.png"],
+    },
   },
 };
 module.exports = nextConfig;

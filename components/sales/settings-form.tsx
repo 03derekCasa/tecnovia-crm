@@ -21,6 +21,8 @@ type FieldProps = {
   maxLength?: number;
 };
 
+const logoPreview = "mb-2 h-12 w-auto max-w-[200px] rounded-lg border border-[#E3E2EC] bg-white object-contain p-1";
+
 function Field({ name, label, defaultValue, error, disabled, required, help, inputMode, maxLength }: FieldProps) {
   const id = `settings-${name}`;
   return (
@@ -113,11 +115,17 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
           {field("phone", "phone", "Teléfono", { maxLength: 40 })}
           <div>
             <label className="crm-label" htmlFor="settings-logo">Logo</label>
-            {logoUrl && (
+            {logoUrl ? (
               // eslint-disable-next-line @next/next/no-img-element -- short-lived signed URL, no need for the image optimizer
-              <img src={logoUrl} alt="Logo de la empresa" className="mb-2 h-12 w-auto max-w-[200px] rounded-lg border border-[#E3E2EC] bg-white object-contain p-1" />
+              <img src={logoUrl} alt="Logo de la empresa" className={logoPreview} />
+            ) : (
+              <figure className="mb-2">
+                {/* eslint-disable-next-line @next/next/no-img-element -- small static preview, same markup as the uploaded logo */}
+                <img src="/brand/tecnovia-logo.png" alt="Logo por defecto de Tecnovia" className={logoPreview} />
+                <figcaption className="crm-help">Logo por defecto (Tecnovia)</figcaption>
+              </figure>
             )}
-            {isAdmin ? (
+            {isAdmin && (
               <input
                 ref={logoInput}
                 id="settings-logo"
@@ -127,8 +135,6 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
                 onChange={(event) => uploadLogo(event.target.files?.[0])}
                 className="crm-field py-2"
               />
-            ) : (
-              !logoUrl && <p className="text-xs text-[#8A8996]">Sin logo</p>
             )}
             <p className="crm-help">PNG, JPG o WebP, máximo 1 MB.</p>
           </div>

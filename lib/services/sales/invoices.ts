@@ -4,7 +4,7 @@ import { dbErrorMessage } from "@/lib/sales/errors";
 import { isIsoDate, isUuid } from "@/lib/sales/params";
 import { madridToday } from "@/lib/sales/status";
 import { orIlike } from "@/lib/services/sales/search";
-import { readOpportunity, toLinkedOpportunity, type LinkedOpportunity } from "@/lib/services/sales/related";
+import { readOpportunity, salespeopleNames, toLinkedOpportunity, type LinkedOpportunity } from "@/lib/services/sales/related";
 import type { Invoice, InvoiceLine, InvoiceStatus, Payment, SalesOrderStatus } from "@/lib/sales/types";
 import type { InvoiceFromOrderInput } from "@/lib/validations/sales";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
@@ -25,6 +25,7 @@ export type InvoiceDetail = Invoice & {
   quote: { id: string; number: string } | null;
   /** Only present when the user can read the opportunity (opportunities are admin-only). */
   opportunity: LinkedOpportunity | null;
+  salesperson: { id: string; name: string } | null;
 };
 
 const RECEIVABLE = "(ISSUED,PARTIALLY_PAID)";
@@ -70,7 +71,10 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     order: InvoiceDetail["order"] & { quote: { id: string; number: string } | null };
   };
   const { quote, ...order } = rawOrder;
-  const opportunity = order.opportunity_id ? await readOpportunity(order.opportunity_id) : null;
+  const [opportunity, names] = await Promise.all([
+    order.opportunity_id ? readOpportunity(order.opportunity_id) : null,
+    salespeopleNames(invoice.salesperson_id ? [invoice.salesperson_id] : []),
+  ]);
   return {
     ...invoice,
     lines,
@@ -78,6 +82,7 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
     order,
     quote,
     opportunity: opportunity ? toLinkedOpportunity(opportunity) : null,
+    salesperson: invoice.salesperson_id ? { id: invoice.salesperson_id, name: names.get(invoice.salesperson_id) ?? "—" } : null,
   };
 }
 
