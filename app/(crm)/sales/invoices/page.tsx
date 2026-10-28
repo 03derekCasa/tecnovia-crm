@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Receipt, Search } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/badge";
-import { isIsoDate, singleParam } from "@/lib/sales/params";
+import { dateParam, singleParam } from "@/lib/sales/params";
 import { formatMoney } from "@/lib/sales/money";
 import { INVOICE_STATUS_LABELS, effectiveInvoiceStatus, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { listInvoices, type InvoiceListFilters } from "@/lib/services/sales/invoices";
@@ -17,10 +17,6 @@ const STATUS_FILTERS: StatusFilter[] = [
   ...(Object.keys(INVOICE_STATUS_LABELS) as InvoiceStatus[]).filter((s) => s !== "DRAFT"),
 ];
 const filterLabel = (s: StatusFilter) => (s === "RECEIVABLE" ? "Pendientes de cobro" : INVOICE_STATUS_LABELS[s]);
-const dateParam = (value: Param) => {
-  const date = singleParam(value);
-  return isIsoDate(date) ? date : undefined;
-};
 
 export default async function InvoicesPage({ searchParams }: { searchParams: { q?: Param; status?: Param; from?: Param; to?: Param } }) {
   const q = singleParam(searchParams.q)?.trim() || undefined;

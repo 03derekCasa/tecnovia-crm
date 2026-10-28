@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useTransition } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
+import Decimal from "decimal.js";
 import { toast } from "sonner";
 import { LoaderCircle } from "lucide-react";
 import { registerPaymentAction } from "@/app/(crm)/sales/invoices/actions";
 import { MoneyInput } from "@/components/sales/money-input";
+import { useSalesMutation } from "@/components/sales/use-sales-mutation";
 import { Button } from "@/components/ui/button";
+import { formatMoney, parseDecimal } from "@/lib/sales/money";
 import { PAYMENT_METHOD_LABELS } from "@/lib/sales/status";
 import type { PaymentMethod } from "@/lib/sales/types";
 
@@ -14,55 +16,47 @@ type Props = {
   invoiceId: string;
   /** Pending amount, preloaded as the payment amount. Remount the form (key) when it changes. */
   amountDue: number;
+  currency: string;
   today: string;
 };
 
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
 
-export function PaymentForm({ invoiceId, amountDue, today }: Props) {
-  const router = useRouter();
+export function PaymentForm({ invoiceId, amountDue, currency, today }: Props) {
   // One idempotency key per mounted form: a double submit or retry returns the same payment.
   const [requestId] = useState(() => crypto.randomUUID());
-  const [running, setRunning] = useState(false);
-  // router.refresh() is a synchronous router update, so a transition does track it.
-  const [refreshing, startRefresh] = useTransition();
-  const pending = running || refreshing;
+  const { pending, run } = useSalesMutation();
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  // React 18.3 does not track async transitions, so the pending flag is managed by hand.
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
     const text = (name: string) => String(form.get(name) ?? "");
-    setRunning(true);
-    setErrors({});
-    try {
-      const result = await registerPaymentAction({
-        invoiceId,
-        requestId,
-        amount: text("amount"),
-        paymentDate: text("paymentDate"),
-        method: text("method") as PaymentMethod,
-        reference: text("reference"),
-        notes: text("notes"),
-      });
-      if (!result.ok) {
-        setErrors(result.fieldErrors ?? {});
-        toast.error(result.message);
-        setRunning(false);
-        return;
-      }
-      toast.success(`✓ ${result.message}`);
-      // The record remounts this form (new key, so a new requestId) for the next payment, or hides it once paid.
-      startRefresh(() => {
-        setRunning(false);
-        router.refresh();
-      });
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : "No se pudo registrar el pago.");
-      setRunning(false);
+
+    // The pending amount is known here, so an overpayment is flagged on the field (same text as SQL, which checks again).
+    const amount = parseDecimal(text("amount"));
+    if (amount !== null && new Decimal(amount).gt(amountDue)) {
+      setErrors({ amount: `El pago supera el importe pendiente (${formatMoney(amountDue, currency)})` });
+      toast.error("Revisa los campos marcados.");
+      return;
     }
+
+    setErrors({});
+    // On success the record remounts this form (new key, so a new requestId) for the next payment, or hides it once paid.
+    await run(
+      () =>
+        registerPaymentAction({
+          invoiceId,
+          requestId,
+          amount: text("amount"),
+          paymentDate: text("paymentDate"),
+          method: text("method") as PaymentMethod,
+          reference: text("reference"),
+          notes: text("notes"),
+        }),
+      setErrors,
+    );
   }
 
   const describedBy = (name: string) => (errors[name] ? `payment-${name}-error` : undefined);

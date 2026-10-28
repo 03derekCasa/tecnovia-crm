@@ -8,7 +8,7 @@ import { StatusBadge } from "@/components/ui/badge";
 import { invoicesLevel, opportunityLevels, quoteLevel, type ChainLevel } from "@/lib/sales/chain";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { singleParam } from "@/lib/sales/params";
-import { computeTotals, formatMoney, formatQuantity, invoicedPercentByQuantity } from "@/lib/sales/money";
+import { computeTotals, formatMoney, formatQuantity, invoicedPercentByValue } from "@/lib/sales/money";
 import { ORDER_STATUS_LABELS, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { getOrder } from "@/lib/services/sales/orders";
 
@@ -21,13 +21,13 @@ export default async function OrderPage({ params, searchParams }: { params: { id
   const statusLabel = ORDER_STATUS_LABELS[status];
   const hasRemaining = order.lines.some((l) => l.remaining > 0);
   const total = Number(order.total);
-  // Invoice amounts are only readable by invoice managers; everyone else sees the invoiced share of the quantities.
+  // Invoice amounts are only readable by invoice managers; everyone else sees the invoiced share of the order value.
   const progress =
-    order.invoiced_amount === null
-      ? invoicedPercentByQuantity(order.lines)
-      : total > 0
-        ? Math.min(100, Math.round((Number(order.invoiced_amount) / total) * 100))
-        : hasRemaining ? 0 : 100;
+    total <= 0
+      ? hasRemaining ? 0 : 100
+      : order.invoiced_amount === null
+        ? invoicedPercentByValue(order.lines, total)
+        : Math.min(100, Math.round((Number(order.invoiced_amount) / total) * 100));
   const totals = computeTotals(
     order.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unit_price, discountPercent: l.discount_percent, taxRate: l.tax_rate })),
   );
@@ -82,7 +82,7 @@ export default async function OrderPage({ params, searchParams }: { params: { id
           <h3 className="crm-form-title">Facturación</h3>
           <p className="text-xs tabular-nums text-[#55545F]">
             {order.invoiced_amount === null ? (
-              <><span className="font-bold text-[#111116]">{progress} %</span> de las cantidades facturado</>
+              <><span className="font-bold text-[#111116]">{progress} %</span> del pedido facturado</>
             ) : (
               <><span className="font-bold text-[#111116]">{formatMoney(order.invoiced_amount, order.currency)}</span> facturado de {formatMoney(order.total, order.currency)}</>
             )}
@@ -90,7 +90,7 @@ export default async function OrderPage({ params, searchParams }: { params: { id
         </div>
         <div
           role="progressbar"
-          aria-label={order.invoiced_amount === null ? "Cantidades facturadas" : "Importe facturado"}
+          aria-label={order.invoiced_amount === null ? "Parte facturada del pedido" : "Importe facturado"}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}

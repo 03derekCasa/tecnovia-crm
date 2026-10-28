@@ -131,7 +131,7 @@ export default async function InvoicePage({ params }: { params: { id: string } }
 
       {invoice.status !== "PAID" && !cancelled && (
         // A new key after each payment or void remounts the form: fresh requestId and pending amount.
-        <PaymentForm key={`${invoice.payments.length}-${invoice.amount_due}`} invoiceId={invoice.id} amountDue={invoice.amount_due} today={today} />
+        <PaymentForm key={`${invoice.payments.length}-${invoice.amount_due}`} invoiceId={invoice.id} amountDue={invoice.amount_due} currency={currency} today={today} />
       )}
 
       <section className="crm-card rounded-2xl p-5 sm:p-7">

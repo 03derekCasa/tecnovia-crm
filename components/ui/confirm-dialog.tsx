@@ -19,26 +19,33 @@ export function ConfirmDialog({
   /** Shows a reason textarea with this label; its trimmed text is passed to onConfirm. */
   reasonLabel?: string;
   reasonRequired?: boolean;
-  onConfirm: (reason: string) => void | Promise<void>;
+  /** Returning false (or throwing) keeps the dialog open with the typed reason, so the user can retry. */
+  onConfirm: (reason: string) => void | boolean | Promise<void | boolean>;
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [reason, setReason] = useState("");
-  const reasonId = useId();
+  const [error, setError] = useState<string | null>(null);
+  const id = useId();
+  const reasonId = `${id}-reason`;
   const missingReason = Boolean(reasonLabel) && reasonRequired && reason.trim() === "";
 
   function close() {
     setOpen(false);
     setReason("");
+    setError(null);
   }
 
   async function confirm() {
     setLoading(true);
+    setError(null);
     try {
-      await onConfirm(reason.trim());
+      const result = await onConfirm(reason.trim());
+      if (result !== false) close();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "No se pudo completar la acción.");
     } finally {
       setLoading(false);
-      close();
     }
   }
 
@@ -65,10 +72,15 @@ export function ConfirmDialog({
                   value={reason}
                   disabled={loading}
                   onChange={(e) => setReason(e.target.value)}
+                  aria-describedby={`${reasonId}-help`}
                   className="crm-field"
                 />
+                <p id={`${reasonId}-help`} className="crm-help">
+                  {reasonRequired ? "Obligatorio para confirmar. Queda guardado en el historial." : "Opcional. Queda guardado en el historial."}
+                </p>
               </div>
             )}
+            {error && <p role="alert" className="crm-error mt-3">{error}</p>}
             <div className="mt-6 flex justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={close}>Cancelar</Button>
               <Button variant="danger" size="sm" disabled={loading || missingReason} onClick={confirm}>

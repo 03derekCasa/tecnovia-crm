@@ -20,11 +20,12 @@ export async function registerPaymentAction(input: PaymentFormInput): Promise<Ac
   const parsed = paymentSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
   try {
-    const { id, amountDue, currency } = await registerPayment(parsed.data);
+    // The stored amount, not the typed one: a replayed requestId returns the original payment untouched.
+    const { id, amount, amountDue, currency } = await registerPayment(parsed.data);
     revalidateInvoice(parsed.data.invoiceId);
     return {
       ok: true,
-      message: `Pago de ${formatMoney(parsed.data.amount, currency)} registrado · Pendiente ${formatMoney(amountDue, currency)}`,
+      message: `Pago de ${formatMoney(amount, currency)} registrado · Pendiente ${formatMoney(amountDue, currency)}`,
       data: { id },
     };
   } catch (error) {

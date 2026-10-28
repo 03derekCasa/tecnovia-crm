@@ -389,6 +389,17 @@ describe("sales migration section 3: workflow functions", () => {
       );
     });
 
+    it("keeps the original payment when a repeated request_id carries a different amount", async () => {
+      const requestId = "33333333-3333-4333-8333-333333333333";
+      const { orderId: payOrder } = await r.newOrder(admin, [service(1, 1000)]);
+      const invoiceId = await r.createInvoice(admin, payOrder);
+      const first = await r.registerPayment(admin, invoiceId, 400, requestId);
+      const replay = await r.registerPayment(admin, invoiceId, 250, requestId);
+      expect(replay).toBe(first);
+      expect(await row("payments", first)).toMatchObject({ amount: "400.00" });
+      expect(await row("invoices", invoiceId)).toMatchObject({ status: "PARTIALLY_PAID", amount_paid: "400.00" });
+    });
+
     it("lets only an admin void payments", async () => {
       const { orderId: payOrder } = await r.newOrder(admin, [service(1, 100)]);
       const invoiceId = await r.createInvoice(admin, payOrder);

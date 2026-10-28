@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { computeLine, computeTotals, formatMoney, formatQuantity, invoicedPercentByQuantity, invoicedTotal, parseDecimal, remainingQuantity } from "@/lib/sales/money";
+import { computeLine, computeTotals, formatMoney, formatQuantity, invoicedPercentByValue, invoicedTotal, parseDecimal, remainingQuantity } from "@/lib/sales/money";
 
 describe("parseDecimal", () => {
   it("accepts Spanish and plain formats", () => {
@@ -85,10 +85,16 @@ describe("order invoicing helpers", () => {
     expect(invoicedTotal([])).toBe("0.00");
   });
 
-  it("measures invoicing progress by quantity when amounts are not readable", () => {
-    expect(invoicedPercentByQuantity([{ quantity: 3, quantity_invoiced: 1 }, { quantity: 1, quantity_invoiced: 1 }])).toBe(50);
-    expect(invoicedPercentByQuantity([{ quantity: 0.3, quantity_invoiced: 0.1 }])).toBe(33);
-    expect(invoicedPercentByQuantity([{ quantity: 2, quantity_invoiced: 2 }])).toBe(100);
-    expect(invoicedPercentByQuantity([])).toBe(0);
+  it("weights the invoiced share of each line by its value, rounded to cents per line", () => {
+    const lines = [
+      { quantity: 3, quantity_invoiced: 1, line_total: 100 },
+      { quantity: 2, quantity_invoiced: 2, line_total: 50.5 },
+      { quantity: 1, quantity_invoiced: 0, line_total: 10 },
+    ];
+    // 33.33 + 50.50 = 83.83 of 160.50 -> 52.23 %
+    expect(invoicedPercentByValue(lines, 160.5)).toBe(52);
+    expect(invoicedPercentByValue([{ quantity: 2, quantity_invoiced: 2, line_total: 10 }], 10)).toBe(100);
+    expect(invoicedPercentByValue([{ quantity: 1000, quantity_invoiced: 1, line_total: 1 }, { quantity: 1, quantity_invoiced: 0, line_total: 99 }], 100)).toBe(0);
+    expect(invoicedPercentByValue([], 0)).toBe(0);
   });
 });

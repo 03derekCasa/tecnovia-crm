@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { isIsoDate, isUuid, singleParam } from "@/lib/sales/params";
+import { dateParam, isIsoDate, isUuid, singleParam } from "@/lib/sales/params";
 
 describe("singleParam", () => {
   it("returns the first value of repeated params", () => {
@@ -28,5 +28,13 @@ describe("isIsoDate", () => {
     expect(isIsoDate("28/10/2026")).toBe(false);
     expect(isIsoDate("")).toBe(false);
     expect(isIsoDate(undefined)).toBe(false);
+  });
+});
+
+describe("dateParam", () => {
+  it("keeps the first value only when it is a real date", () => {
+    expect(dateParam(["2026-10-28", "2026-10-29"])).toBe("2026-10-28");
+    expect(dateParam("2026-02-30")).toBeUndefined();
+    expect(dateParam(undefined)).toBeUndefined();
   });
 });

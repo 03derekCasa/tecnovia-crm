@@ -30,9 +30,12 @@ export async function listPayments({ from, to, method }: PaymentListFilters = {}
 
 /**
  * Registers a payment; the invoice status and pending amount are updated by SQL.
- * A repeated requestId returns the payment it created. Returns the invoice's new pending amount.
+ * A repeated requestId returns the payment it created, unchanged, so the stored amount is read back
+ * (not the one just sent) together with the invoice's new pending amount.
  */
-export async function registerPayment(input: PaymentInput): Promise<{ id: string; amountDue: number; currency: string }> {
+export async function registerPayment(
+  input: PaymentInput,
+): Promise<{ id: string; amount: number; amountDue: number; currency: string }> {
   await requireSalesPermission("canManageInvoices");
   const supabase = createServerSupabaseClient();
   const { data: id, error } = await supabase.rpc("register_payment", {
@@ -46,9 +49,15 @@ export async function registerPayment(input: PaymentInput): Promise<{ id: string
     p_request_id: input.requestId ?? null,
   });
   if (error) throw new Error(dbErrorMessage(error));
-  const { data, error: readError } = await supabase.from("invoices").select("amount_due, currency").eq("id", input.invoiceId).single();
+  const { data, error: readError } = await supabase
+    .from("payments")
+    .select("amount, invoice:invoices(amount_due, currency)")
+    .eq("id", id)
+    .single();
   if (readError) throw new Error(dbErrorMessage(readError));
-  return { id, amountDue: data.amount_due, currency: data.currency };
+  // Many-to-one embed: a single object at runtime.
+  const invoice = data.invoice as unknown as Pick<Invoice, "amount_due" | "currency">;
+  return { id, amount: data.amount, amountDue: invoice.amount_due, currency: invoice.currency };
 }
 
 /** Admin only; the payment is kept (struck through) and the invoice pending amount goes back up. */

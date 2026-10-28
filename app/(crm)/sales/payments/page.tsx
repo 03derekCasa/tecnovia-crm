@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Banknote } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/badge";
-import { isIsoDate, singleParam } from "@/lib/sales/params";
+import { dateParam, singleParam } from "@/lib/sales/params";
 import { formatMoney } from "@/lib/sales/money";
 import { PAYMENT_METHOD_LABELS, formatDocumentDate } from "@/lib/sales/status";
 import { listPayments } from "@/lib/services/sales/payments";
@@ -11,10 +11,6 @@ import type { PaymentMethod } from "@/lib/sales/types";
 type Param = string | string[] | undefined;
 
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
-const dateParam = (value: Param) => {
-  const date = singleParam(value);
-  return isIsoDate(date) ? date : undefined;
-};
 
 export default async function PaymentsPage({ searchParams }: { searchParams: { from?: Param; to?: Param; method?: Param } }) {
   const from = dateParam(searchParams.from);

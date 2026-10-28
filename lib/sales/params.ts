@@ -16,3 +16,9 @@ export function isIsoDate(value: unknown): value is string {
   const date = new Date(value);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
+
+/** URL search param -> its first value when it is a real YYYY-MM-DD date, otherwise undefined. */
+export function dateParam(value: string | string[] | undefined): string | undefined {
+  const date = singleParam(value);
+  return isIsoDate(date) ? date : undefined;
+}

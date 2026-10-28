@@ -71,12 +71,20 @@ export function invoicedTotal(invoices: { status: InvoiceStatus; total: number }
     .toFixed(2);
 }
 
-/** Share of the ordered quantities already invoiced (0-100), for users who cannot read invoice amounts. */
-export function invoicedPercentByQuantity(lines: { quantity: number; quantity_invoiced: number }[]): number {
-  const ordered = lines.reduce((sum, l) => sum.plus(l.quantity), new Decimal(0));
-  if (ordered.isZero()) return 0;
-  const invoiced = lines.reduce((sum, l) => sum.plus(l.quantity_invoiced), new Decimal(0));
-  return Math.min(100, invoiced.div(ordered).times(100).floor().toNumber());
+/**
+ * Share of an order already invoiced (0-100) for users who cannot read invoice amounts: each line's invoiced
+ * part valued pro rata and rounded to cents, over the order total (same scale as the invoiced-amount bar).
+ */
+export function invoicedPercentByValue(
+  lines: { quantity: number; quantity_invoiced: number; line_total: number }[],
+  total: number,
+): number {
+  if (new Decimal(total).lte(0)) return 0;
+  const invoiced = lines.reduce(
+    (sum, l) => sum.plus(round2(new Decimal(l.line_total).times(l.quantity_invoiced).div(l.quantity))),
+    new Decimal(0),
+  );
+  return Decimal.min(100, invoiced.div(total).times(100).toDecimalPlaces(0, Decimal.ROUND_HALF_UP)).toNumber();
 }
 
 /**
