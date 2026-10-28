@@ -1,6 +1,7 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
-import { DocumentChain, type DocumentChainItem } from "@/components/sales/document-chain";
+import { DocumentChain } from "@/components/sales/document-chain";
+import { invoicesLevel, opportunityLevels, orderLevel, type ChainLevel } from "@/lib/sales/chain";
 import { LineEditor } from "@/components/sales/line-editor";
 import { toEditorLine } from "@/components/sales/line-editor-state";
 import { QuoteActions } from "@/components/sales/quote-actions";
@@ -23,6 +24,8 @@ function formInitial(quote: QuoteDetail): QuoteFormInitial {
         : null,
     company: company ? { value: company.id, label: company.name } : null,
     salesperson: quote.salesperson ? { value: quote.salesperson.id, label: quote.salesperson.name } : null,
+    // The raw link is kept even when RLS hides the opportunity (non-admin sellers).
+    opportunityId: quote.opportunity_id ?? "",
     opportunity: quote.opportunity,
     quoteDate: quote.quote_date,
     validUntil: quote.valid_until,
@@ -39,22 +42,13 @@ export default async function QuotePage({ params, searchParams }: { params: { id
 
   const status = effectiveQuoteStatus(quote);
   const editing = quote.status === "DRAFT" && singleParam(searchParams.edit) === "1";
-  const { opportunity, order } = quote;
+  const { order } = quote;
 
-  // Request and opportunity levels only appear when the user can read the opportunity (admins).
-  const chain: DocumentChainItem[] = [
-    ...(opportunity
-      ? [
-          {
-            label: "Solicitud",
-            number: opportunity.request_id ? opportunity.request_subject ?? "Solicitud" : undefined,
-            href: opportunity.request_id ? `/requests/${opportunity.request_id}` : undefined,
-          },
-          { label: "Oportunidad", number: opportunity.title, href: "/opportunities" },
-        ]
-      : []),
-    { label: "Presupuesto", number: quote.number, status, statusLabel: QUOTE_STATUS_LABELS[status] },
-    { label: "Pedido", number: order?.number, href: order ? `/sales/orders/${order.id}` : undefined },
+  const chain: ChainLevel[] = [
+    ...opportunityLevels(quote.opportunity_id, quote.opportunity),
+    { label: "Presupuesto", state: "linked", documents: [{ number: quote.number, status, statusLabel: QUOTE_STATUS_LABELS[status] }] },
+    orderLevel(order),
+    invoicesLevel(quote.invoices),
   ];
 
   return (

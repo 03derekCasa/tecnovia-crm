@@ -4,7 +4,7 @@ import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
 import { madridToday } from "@/lib/sales/status";
 import { orIlike } from "@/lib/services/sales/search";
-import type { Quote, QuoteLine, QuoteStatus } from "@/lib/sales/types";
+import type { InvoiceStatus, Quote, QuoteLine, QuoteStatus, SalesOrderStatus } from "@/lib/sales/types";
 import type { QuoteInput } from "@/lib/validations/sales";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
@@ -24,7 +24,9 @@ export type QuoteDetail = Quote & {
   salesperson: { id: string; name: string } | null;
   /** Only present when the user can read the opportunity (opportunities are admin-only). */
   opportunity: QuoteOpportunity | null;
-  order: { id: string; number: string } | null;
+  order: { id: string; number: string; status: SalesOrderStatus } | null;
+  /** Invoices of the order; null when the user cannot manage invoices. */
+  invoices: { id: string; number: string; status: InvoiceStatus; due_date: string }[] | null;
 };
 
 /** Defaults for a new quote created from an opportunity. */
@@ -96,7 +98,7 @@ export async function listQuotes({ q, status, salespersonId }: QuoteListFilters 
 }
 
 export async function getQuote(id: string): Promise<QuoteDetail | null> {
-  await requireSalesPermission();
+  const { permissions } = await requireSalesPermission();
   if (!isUuid(id)) return null;
   const supabase = createServerSupabaseClient();
   const { data, error } = await supabase
@@ -117,7 +119,7 @@ export async function getQuote(id: string): Promise<QuoteDetail | null> {
   const [names, opportunity, order, products] = await Promise.all([
     salespeopleNames(quote.salesperson_id ? [quote.salesperson_id] : []),
     quote.opportunity_id ? readOpportunity(quote.opportunity_id) : null,
-    supabase.from("sales_orders").select("id, number").eq("quote_id", quote.id).maybeSingle(),
+    supabase.from("sales_orders").select("id, number, status").eq("quote_id", quote.id).maybeSingle(),
     productIds.length
       ? supabase.from("products_catalog").select("id, name").in("id", productIds)
       : Promise.resolve({ data: [] as { id: string; name: string }[], error: null }),
@@ -125,6 +127,21 @@ export async function getQuote(id: string): Promise<QuoteDetail | null> {
   if (order.error) throw new Error(dbErrorMessage(order.error));
   if (products.error) throw new Error(dbErrorMessage(products.error));
   const productNames = new Map((products.data ?? []).map((p: { id: string; name: string }) => [p.id, p.name]));
+
+  // Invoices are only readable by invoice managers; null means "not available", [] means "none yet".
+  let invoices: QuoteDetail["invoices"] = null;
+  if (permissions.canManageInvoices) {
+    invoices = [];
+    if (order.data) {
+      const res = await supabase
+        .from("invoices")
+        .select("id, number, status, due_date")
+        .eq("order_id", order.data.id)
+        .order("created_at");
+      if (res.error) throw new Error(dbErrorMessage(res.error));
+      invoices = res.data ?? [];
+    }
+  }
 
   return {
     ...quote,
@@ -136,6 +153,7 @@ export async function getQuote(id: string): Promise<QuoteDetail | null> {
       ? { id: opportunity.id, title: opportunity.title, request_id: opportunity.request_id, request_subject: opportunity.request?.subject ?? null }
       : null,
     order: order.data ?? null,
+    invoices,
   };
 }
 

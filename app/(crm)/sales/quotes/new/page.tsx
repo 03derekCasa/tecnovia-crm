@@ -29,6 +29,7 @@ export default async function NewQuotePage({ searchParams }: { searchParams: { o
         : null,
     company: company ? { value: company.id, label: company.name } : null,
     salesperson: owner ? { value: owner.id, label: owner.name } : me,
+    opportunityId: fromOpportunity?.opportunity.id ?? "",
     opportunity: fromOpportunity?.opportunity ?? null,
     quoteDate: today,
     validUntil: addDaysToDate(today, settings.quote_validity_days),

@@ -9,7 +9,8 @@ import { quickCreateCustomerAction } from "@/app/(crm)/sales/customers/actions";
 import { saveQuoteAction } from "@/app/(crm)/sales/quotes/actions";
 import { RemoteSearchSelect } from "@/components/forms/remote-search-select";
 import { LineEditor } from "@/components/sales/line-editor";
-import { toQuoteLines, type EditorLine } from "@/components/sales/line-editor-state";
+import type { EditorLine } from "@/components/sales/line-editor-state";
+import { customerId, toQuoteFormInput } from "@/components/sales/quote-form-input";
 import { Button } from "@/components/ui/button";
 import type { SearchResult } from "@/lib/services/sales/search";
 import type { QuoteOpportunity } from "@/lib/services/sales/quotes";
@@ -19,6 +20,9 @@ export type QuoteFormInitial = {
   company: SearchResult | null;
   /** Admins only: the salesperson preselected in the search. */
   salesperson: SearchResult | null;
+  /** Raw link saved with the quote, kept even when the user cannot read the opportunity. */
+  opportunityId: string;
+  /** Readable opportunity, for display only. */
   opportunity: QuoteOpportunity | null;
   quoteDate: string;
   validUntil: string;
@@ -39,9 +43,6 @@ type Props = {
 };
 
 type QuickCreate = { kind: "contact" | "company"; name: string; email: string; taxId: string };
-
-const customerId = (value: string | undefined, kind: "contact" | "company") =>
-  value?.startsWith(`${kind}:`) ? value.slice(kind.length + 1) : "";
 
 export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency, defaultTaxRate, cancelHref }: Props) {
   const router = useRouter();
@@ -104,31 +105,35 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
     setPending(true);
     setErrors({});
     try {
-      const result = await saveQuoteAction({
-        id: quoteId ?? "",
-        requestId: quoteId ? undefined : requestId,
-        contactId: customerId(customer?.value, "contact"),
-        companyId: company?.value ?? "",
-        opportunityId: initial.opportunity?.id ?? "",
-        // Non-admins send nothing: the database keeps the current salesperson (or themselves).
-        salespersonId: isAdmin ? text("salespersonId") : "",
-        quoteDate: text("quoteDate"),
-        validUntil: text("validUntil"),
-        notes: text("notes"),
-        terms: text("terms"),
-        lines: toQuoteLines(lines),
-      });
+      const result = await saveQuoteAction(
+        toQuoteFormInput({
+          quoteId,
+          requestId,
+          customer,
+          company,
+          opportunityId: initial.opportunityId,
+          isAdmin,
+          fields: {
+            salespersonId: text("salespersonId"),
+            quoteDate: text("quoteDate"),
+            validUntil: text("validUntil"),
+            notes: text("notes"),
+            terms: text("terms"),
+          },
+          lines,
+        }),
+      );
       if (!result.ok) {
         setErrors(result.fieldErrors ?? {});
         toast.error(result.message);
+        setPending(false);
         return;
       }
       toast.success(`✓ ${result.message}`);
+      // Stays pending until the record replaces this form (the action already revalidated it).
       router.push(`/sales/quotes/${result.data!.id}`);
-      router.refresh();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo guardar el presupuesto.");
-    } finally {
       setPending(false);
     }
   }
@@ -161,7 +166,17 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
               error={errors.contactId || errors.customerName}
             />
             {quickCreate && (
-              <div className="mt-2 space-y-3 rounded-xl bg-[#F4F4F8] p-3" role="group" aria-label="Crear cliente">
+              <div
+                className="mt-2 space-y-3 rounded-xl bg-[#F4F4F8] p-3"
+                role="group"
+                aria-label="Crear cliente"
+                // The panel lives inside the quote <form>: Enter creates the customer instead of saving the quote.
+                onKeyDown={(e) => {
+                  if (e.key !== "Enter" || e.target instanceof HTMLButtonElement) return;
+                  e.preventDefault();
+                  void createCustomer();
+                }}
+              >
                 <fieldset className="flex flex-wrap gap-4 text-xs font-semibold text-[#111116]">
                   <legend className="sr-only">Tipo de cliente</legend>
                   {(["contact", "company"] as const).map((kind) => (
@@ -211,15 +226,19 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
             onSelect={setCompany}
             error={errors.companyId}
           />
-          {initial.opportunity && (
+          {initial.opportunityId && (
             <div className="md:col-span-2">
               <p className="crm-label">Oportunidad</p>
-              <Link
-                href={initial.opportunity.request_id ? `/requests/${initial.opportunity.request_id}` : "/opportunities"}
-                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111116] hover:underline"
-              >
-                {initial.opportunity.title} <ExternalLink size={12} aria-hidden="true" />
-              </Link>
+              {initial.opportunity ? (
+                <Link
+                  href={initial.opportunity.request_id ? `/requests/${initial.opportunity.request_id}` : "/opportunities"}
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111116] hover:underline"
+                >
+                  {initial.opportunity.title} <ExternalLink size={12} aria-hidden="true" />
+                </Link>
+              ) : (
+                <p className="text-xs text-[#55545F]">Vinculada</p>
+              )}
             </div>
           )}
         </div>

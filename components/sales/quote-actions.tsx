@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,25 +22,35 @@ const secondaryLink = `${linkClass} border border-[#D2D1DD] bg-white text-[#5554
 
 export function QuoteActions({ quoteId, status, order }: Props) {
   const router = useRouter();
-  const [pending, setPending] = useState(false);
+  const [running, setRunning] = useState(false);
+  // router.refresh() is a synchronous router update, so a transition does track it.
+  const [refreshing, startRefresh] = useTransition();
+  const pending = running || refreshing;
 
-  // React 18.3 does not track async transitions, so the pending flag is managed by hand.
+  // React 18.3 does not track async transitions, so the action itself uses a manual flag.
   async function run<T>(action: () => Promise<ActionResult<T>>, onSuccess?: (result: ActionResult<T> & { ok: true }) => void) {
     if (pending) return;
-    setPending(true);
+    setRunning(true);
     try {
       const result = await action();
       if (!result.ok) {
         toast.error(result.message);
+        setRunning(false);
         return;
       }
       toast.success(`✓ ${result.message}`);
-      if (onSuccess) onSuccess(result);
-      else router.refresh();
+      if (onSuccess) {
+        // Navigating away: stay pending until the next page replaces this one.
+        onSuccess(result);
+        return;
+      }
+      startRefresh(() => {
+        setRunning(false);
+        router.refresh();
+      });
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "No se pudo completar la acción.");
-    } finally {
-      setPending(false);
+      setRunning(false);
     }
   }
 
