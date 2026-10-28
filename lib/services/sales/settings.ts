@@ -12,6 +12,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const BUCKET = "branding";
+// webp stays mapped for logos uploaded before uploads were limited to PNG/JPG (the PDFs then use the fallback logo).
 const EXTENSION_MIMES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
 export async function getCompanySettings(): Promise<CompanySettings> {
@@ -51,7 +52,7 @@ export async function updateCompanySettings(input: CompanySettingsInput): Promis
   return data as CompanySettings;
 }
 
-/** Stores a new logo (png/jpg/webp, max 1 MB) and returns its storage path. */
+/** Stores a new logo (png/jpg, max 1 MB) and returns its storage path. */
 export async function uploadCompanyLogo(file: File): Promise<string> {
   await requireAdmin();
   const invalid = validateLogoFile(file);

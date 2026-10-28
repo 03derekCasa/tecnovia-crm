@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { LOGO_SIZE_MESSAGE, LOGO_TYPE_MESSAGE, MAX_LOGO_BYTES, validateLogoFile } from "@/lib/sales/logo";
 import {
   companySettingsSchema,
   invoiceFromOrderSchema,
@@ -134,5 +135,16 @@ describe("reasonSchema", () => {
     expect(reasonSchema.safeParse("x".repeat(501)).success).toBe(false);
     const parsed = reasonSchema.safeParse("  Duplicada ");
     expect(parsed.success && parsed.data).toBe("Duplicada");
+  });
+});
+
+describe("validateLogoFile", () => {
+  it("accepts PNG and JPG up to 1 MB only", () => {
+    expect(validateLogoFile({ type: "image/png", size: MAX_LOGO_BYTES })).toBeNull();
+    expect(validateLogoFile({ type: "image/jpeg", size: 1000 })).toBeNull();
+    // The PDFs cannot embed WebP.
+    expect(validateLogoFile({ type: "image/webp", size: 1000 })).toBe(LOGO_TYPE_MESSAGE);
+    expect(LOGO_TYPE_MESSAGE).toBe("El logo debe ser una imagen PNG o JPG.");
+    expect(validateLogoFile({ type: "image/png", size: MAX_LOGO_BYTES + 1 })).toBe(LOGO_SIZE_MESSAGE);
   });
 });

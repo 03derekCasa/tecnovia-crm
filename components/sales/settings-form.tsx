@@ -130,13 +130,13 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
                 ref={logoInput}
                 id="settings-logo"
                 type="file"
-                accept="image/png,image/jpeg,image/webp"
+                accept="image/png,image/jpeg"
                 disabled={uploading}
                 onChange={(event) => uploadLogo(event.target.files?.[0])}
                 className="crm-field py-2"
               />
             )}
-            <p className="crm-help">PNG, JPG o WebP, máximo 1 MB.</p>
+            <p className="crm-help">PNG o JPG, máximo 1 MB.</p>
           </div>
         </div>
       </section>

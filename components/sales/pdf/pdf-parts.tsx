@@ -1,6 +1,5 @@
-import Decimal from "decimal.js";
 import { Document, Font, Image, Page, StyleSheet, Text, View, renderToBuffer } from "@react-pdf/renderer";
-import { PDF_LOGO_FORMATS } from "@/lib/sales/logo";
+import { LOGO_EXTENSIONS } from "@/lib/sales/logo";
 import { computeLine, computeTotals, formatMoney, formatQuantity } from "@/lib/sales/money";
 import type { CompanySettings, Quote, QuoteLine } from "@/lib/sales/types";
 
@@ -30,8 +29,6 @@ export type SalesPdfProps = {
 const INK = "#111116";
 const MUTED = "#55545F";
 const RULE = "#E3E2EC";
-// The built-in Helvetica only covers WinAnsi: copy must avoid characters outside it (e.g. U+2212 minus).
-
 // Spanish words must never be split with hyphens.
 // No lineHeight anywhere: react-pdf 4.9 drops `render` texts (the page-number footer) that inherit one.
 Font.registerHyphenationCallback((word) => [word]);
@@ -60,10 +57,7 @@ const styles = StyleSheet.create({
   price: { width: 70, textAlign: "right" },
   rate: { width: 40, textAlign: "right" },
   amount: { width: 76, textAlign: "right" },
-  summary: { flexDirection: "row", justifyContent: "space-between", gap: 24, marginTop: 16 },
-  breakdown: { width: 220 },
-  breakdownCell: { flex: 1, textAlign: "right" },
-  totals: { width: 220 },
+  totals: { width: 240, marginLeft: "auto", marginTop: 16 },
   totalRow: { flexDirection: "row", justifyContent: "space-between", paddingVertical: 3 },
   grandTotal: { flexDirection: "row", justifyContent: "space-between", marginTop: 4, paddingTop: 6, borderTopWidth: 1, borderColor: INK },
   grandTotalText: { fontFamily: "Helvetica-Bold", fontSize: 12 },
@@ -77,7 +71,7 @@ const styles = StyleSheet.create({
 const toLineInput = (l: PdfLine) => ({ quantity: l.quantity, unitPrice: l.unit_price, discountPercent: l.discount_percent, taxRate: l.tax_rate });
 
 function CompanyBlock({ settings, logo }: { settings: CompanySettings; logo: PdfLogo }) {
-  const format = logo ? PDF_LOGO_FORMATS[logo.mime] : undefined;
+  const format = logo ? LOGO_EXTENSIONS[logo.mime] : undefined;
   const location = [[settings.postal_code, settings.city].filter(Boolean).join(" "), settings.country].filter(Boolean).join(", ");
   return (
     <View style={styles.company}>
@@ -111,7 +105,6 @@ function SalesDocumentPdf(props: SalesPdfProps) {
   const { title, number, dates, customer, salesperson, lines, currency, payment, notes, terms, settings, logo } = props;
   const money = (value: string | number) => formatMoney(value, currency);
   const totals = computeTotals(lines.map(toLineInput));
-  const gross = new Decimal(totals.subtotal).plus(totals.discountTotal).toFixed(2);
 
   return (
     <Document title={`${title} ${number}`} author={settings.trade_name || "Tecnovia"} creator="Tecnovia CRM" producer="Tecnovia CRM">
@@ -166,42 +159,30 @@ function SalesDocumentPdf(props: SalesPdfProps) {
           ))}
         </View>
 
-        <View style={styles.summary} wrap={false}>
-          <View style={styles.breakdown}>
-            <Text style={styles.kicker}>Desglose de impuestos</Text>
-            <View style={styles.headRow}>
-              <Text style={[styles.headCell, styles.breakdownCell, { textAlign: "left" }]}>Tipo</Text>
-              <Text style={[styles.headCell, styles.breakdownCell]}>Base</Text>
-              <Text style={[styles.headCell, styles.breakdownCell]}>Cuota</Text>
-            </View>
-            {totals.taxBreakdown.map((t) => (
-              <View key={t.rate} style={styles.row}>
-                <Text style={[styles.breakdownCell, { textAlign: "left" }]}>IVA {formatQuantity(t.rate)} %</Text>
-                <Text style={styles.breakdownCell}>{money(t.base)}</Text>
-                <Text style={styles.breakdownCell}>{money(t.tax)}</Text>
+        {/* Same rows as the record pages (DocumentTotals), so both show the same figures. */}
+        <View style={styles.totals} wrap={false}>
+          <TotalRow label="Base imponible" value={money(totals.subtotal)} />
+          {Number(totals.discountTotal) > 0 && (
+            // The built-in Helvetica only covers WinAnsi, so a plain hyphen instead of U+2212.
+            <TotalRow label="Descuentos aplicados" value={`-${money(totals.discountTotal)}`} />
+          )}
+          {totals.taxBreakdown.map((t) => (
+            <TotalRow key={t.rate} label={`IVA ${formatQuantity(t.rate)} % sobre ${money(t.base)}`} value={money(t.tax)} />
+          ))}
+          <View style={styles.grandTotal}>
+            <Text style={styles.grandTotalText}>Total</Text>
+            <Text style={styles.grandTotalText}>{money(totals.total)}</Text>
+          </View>
+          {payment && (
+            <>
+              <View style={styles.paymentRow}>
+                <Text style={styles.muted}>Pagado</Text>
+                <Text>{money(payment.paid)}</Text>
               </View>
-            ))}
-          </View>
-
-          <View style={styles.totals}>
-            <TotalRow label="Subtotal" value={money(gross)} />
-            <TotalRow label="Descuentos" value={`-${money(totals.discountTotal)}`} />
-            <TotalRow label="Impuestos" value={money(totals.taxTotal)} />
-            <View style={styles.grandTotal}>
-              <Text style={styles.grandTotalText}>Total</Text>
-              <Text style={styles.grandTotalText}>{money(totals.total)}</Text>
-            </View>
-            {payment && (
-              <>
-                <View style={styles.paymentRow}>
-                  <Text style={styles.muted}>Pagado</Text>
-                  <Text>{money(payment.paid)}</Text>
-                </View>
-                <TotalRow label="Pendiente" value={money(payment.due)} />
-                <TotalRow label="Estado del pago" value={payment.status} />
-              </>
-            )}
-          </View>
+              <TotalRow label="Pendiente" value={money(payment.due)} />
+              <TotalRow label="Estado del pago" value={payment.status} />
+            </>
+          )}
         </View>
 
         {(notes || terms) && (

@@ -150,4 +150,10 @@ describe("sales PDFs", () => {
     const buffer = await renderQuotePdf({ quote: { ...quote, notes: null, terms: null, salesperson: null }, settings: empty, logo: null });
     expect(header(buffer)).toBe("%PDF");
   });
+
+  it("skips a legacy WebP logo instead of failing", async () => {
+    const webp = { data: new Uint8Array([0x52, 0x49, 0x46, 0x46, 0, 0, 0, 0, 0x57, 0x45, 0x42, 0x50]), mime: "image/webp" };
+    const buffer = await renderQuotePdf({ quote, settings, logo: webp });
+    expect(header(buffer)).toBe("%PDF");
+  });
 });

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { NextResponse, type NextRequest } from "next/server";
 import { getCurrentUserAndProfile } from "@/lib/auth";
-import { PDF_LOGO_FORMATS } from "@/lib/sales/logo";
+import { LOGO_EXTENSIONS } from "@/lib/sales/logo";
 import { getSalesPermissions, type SalesPermissions } from "@/lib/sales/permissions";
 import { getCompanyLogoBytes } from "@/lib/services/sales/settings";
 
@@ -22,10 +22,10 @@ export function pdfNotFound(): NextResponse {
   return NextResponse.json({ error: "Documento no encontrado" }, { status: 404 });
 }
 
-/** The uploaded company logo when react-pdf can embed it (PNG/JPG), otherwise the bundled Tecnovia logo. */
+/** The uploaded company logo, or the bundled Tecnovia logo when none is set or a legacy WebP one cannot be embedded. */
 export async function getPdfLogo(): Promise<{ data: Uint8Array; mime: string }> {
   const logo = await getCompanyLogoBytes();
-  if (logo && PDF_LOGO_FORMATS[logo.mime]) return logo;
+  if (logo && LOGO_EXTENSIONS[logo.mime]) return logo;
   return { data: new Uint8Array(await readFile(FALLBACK_LOGO)), mime: "image/png" };
 }
 
