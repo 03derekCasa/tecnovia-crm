@@ -1,7 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { createTestDb, type TestDb } from "./harness";
+import { createTestDb, withRollback, type TestDb } from "./harness";
 
 const year = new Date().getFullYear();
 
@@ -51,7 +51,36 @@ describe("sales migration section 1: permissions, settings, numbering, catalog",
   });
 
   it("rejects an unknown series", async () => {
-    await expect(t.db.query("select public.next_document_number('nope')")).rejects.toThrow();
+    await expect(t.db.query("select public.next_document_number('nope')")).rejects.toThrow(
+      /Serie de documentos desconocida/,
+    );
+  });
+
+  it("revokes next_document_number from service_role", async () => {
+    await withRollback(t.db, async () => {
+      await t.db.exec("SET LOCAL ROLE service_role");
+      await expect(t.db.query("select public.next_document_number('quote')")).rejects.toThrow(/permission denied/i);
+    });
+  });
+
+  it("denies anon the catalog, salespeople and can_sell()", async () => {
+    for (const sql of [
+      "select * from public.products_catalog",
+      "select * from public.salespeople",
+      "select public.can_sell()",
+    ]) {
+      await withRollback(t.db, async () => {
+        await t.db.exec("SET LOCAL ROLE anon");
+        await expect(t.db.query(sql)).rejects.toThrow(/permission denied/i);
+      });
+    }
+  });
+
+  it("computes the business date in Europe/Madrid", async () => {
+    const { rows } = await t.db.query<{ same: boolean }>(
+      "select public.sales_today() = (now() at time zone 'Europe/Madrid')::date as same",
+    );
+    expect(rows[0]!.same).toBe(true);
   });
 
   it("does not let authenticated call next_document_number", async () => {
@@ -139,6 +168,12 @@ describe("sales migration section 1: permissions, settings, numbering, catalog",
     expect(asAdmin.affectedRows).toBe(1);
     expect(await count(seller, "public.company_settings")).toBe(1);
     expect(await count(employee, "public.company_settings")).toBe(0);
+  });
+
+  it("lets admin update the settings row but never delete it", async () => {
+    const res = await t.as(admin, (tx) => tx.query("delete from public.company_settings"));
+    expect(res.affectedRows).toBe(0);
+    expect(await count(admin, "public.company_settings")).toBe(1);
   });
 
   it("lists admins and sellers in salespeople for sellers, never plain employees", async () => {
