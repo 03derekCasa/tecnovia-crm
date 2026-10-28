@@ -98,4 +98,69 @@ describe("buildAttentionItems", () => {
     expect(items.map((i) => i.kind)).toEqual(["OPPORTUNITY_WITHOUT_QUOTE"]);
     expect(items[0]?.href).toBe("/opportunities");
   });
+
+  it("counts a quote valid until today as expiring, not expired", () => {
+    const items = buildAttentionItems(
+      { ...none, quotes: [{ id: "q1", number: "Q-1", customer_name: "Acme", valid_until: today, total: 1 }] },
+      today,
+      soon,
+    );
+    expect(items.map((i) => i.kind)).toEqual(["QUOTE_EXPIRING"]);
+  });
+
+  describe("customers with pending documents", () => {
+    const quote = (id: string, keys: object, valid_until = "2026-12-01") => ({ id, number: id, customer_name: "Acme", valid_until, total: 1, ...keys });
+    const order = (id: string, keys: object) => ({ id, number: id, customer_name: "Acme", sales_order_lines: [{ quantity: 1, quantity_invoiced: 0 }], ...keys });
+    const invoice = (id: string, keys: object) => ({ id, number: id, customer_name: "Acme", status: "ISSUED", due_date: "2026-12-01", amount_due: 1, ...keys });
+
+    it("needs at least two documents and links the contact record", () => {
+      const one = buildAttentionItems({ ...none, quotes: [quote("q1", { contact_id: "c1" })] }, today, soon);
+      expect(one.filter((i) => i.kind === "customer")).toEqual([]);
+      const two = buildAttentionItems(
+        { ...none, quotes: [quote("q1", { contact_id: "c1" })], orders: [order("so1", { contact_id: "c1" })] },
+        today,
+        soon,
+      );
+      expect(two.at(-1)).toMatchObject({ kind: "customer", detail: "2 documentos pendientes", href: "/sales/customers/contact/c1", severity: "neutral" });
+    });
+
+    it("keys companies separately from contacts and sorts after opportunities", () => {
+      const items = buildAttentionItems(
+        {
+          ...none,
+          quotes: [quote("q1", { company_id: "k1" })],
+          orders: [order("so1", { company_id: "k1" })],
+          invoices: [invoice("i1", { contact_id: "k1" })],
+          opportunities: [{ id: "o1", title: "Lead", request_id: null, value: 0 }],
+        },
+        today,
+        soon,
+      );
+      const customers = items.filter((i) => i.kind === "customer");
+      expect(customers).toHaveLength(1);
+      expect(customers[0]?.href).toBe("/sales/customers/company/k1");
+      expect(items.at(-1)?.kind).toBe("customer");
+      expect(items.at(-2)?.kind).toBe("OPPORTUNITY_WITHOUT_QUOTE");
+    });
+
+    it("ignores expired quotes and customers without a record", () => {
+      const items = buildAttentionItems(
+        { ...none, quotes: [quote("q1", { contact_id: "c1" }, "2026-10-01"), quote("q2", {})], orders: [order("so1", { contact_id: "c1" }), order("so2", {})] },
+        today,
+        soon,
+      );
+      expect(items.filter((i) => i.kind === "customer")).toEqual([]);
+    });
+
+    it("counts invoices only when they are provided (invoice permission)", () => {
+      const withoutInvoices = buildAttentionItems({ ...none, orders: [order("so1", { contact_id: "c1" })] }, today, soon);
+      expect(withoutInvoices.filter((i) => i.kind === "customer")).toEqual([]);
+      const withInvoices = buildAttentionItems(
+        { ...none, orders: [order("so1", { contact_id: "c1" })], invoices: [invoice("i1", { contact_id: "c1" })] },
+        today,
+        soon,
+      );
+      expect(withInvoices.filter((i) => i.kind === "customer")).toHaveLength(1);
+    });
+  });
 });

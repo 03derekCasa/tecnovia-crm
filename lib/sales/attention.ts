@@ -8,7 +8,8 @@ export type AttentionItem = {
     | "QUOTE_EXPIRING"
     | "QUOTE_EXPIRED"
     | "ORDER_TO_INVOICE"
-    | "OPPORTUNITY_WITHOUT_QUOTE";
+    | "OPPORTUNITY_WITHOUT_QUOTE"
+    | "customer";
   label: string;
   detail: string;
   amount?: string;
@@ -16,24 +17,28 @@ export type AttentionItem = {
   severity: "clay" | "attention" | "neutral";
 };
 
+type CustomerKeys = { contact_id?: string | null; company_id?: string | null };
+
 export type AttentionSources = {
-  invoices: { id: string; number: string; customer_name: string | null; status: string; due_date: string; amount_due: number | string }[];
-  quotes: { id: string; number: string; customer_name: string | null; valid_until: string; total: number | string }[];
-  orders: {
+  invoices: (CustomerKeys & { id: string; number: string; customer_name: string | null; status: string; due_date: string; amount_due: number | string })[];
+  quotes: (CustomerKeys & { id: string; number: string; customer_name: string | null; valid_until: string; total: number | string })[];
+  orders: (CustomerKeys & {
     id: string;
     number: string;
     customer_name: string | null;
     sales_order_lines: { quantity: number | string; quantity_invoiced: number | string }[];
-  }[];
+  })[];
   opportunities: { id: string; title: string; request_id: string | null; value: number | string }[];
 };
 
 const money = (v: number | string) => new Decimal(v).toFixed(2);
+/** Customers with at least this many pending documents get their own item. */
+const PENDING_DOCUMENTS_THRESHOLD = 2;
 const who = (name: string | null) => name ?? "Sin cliente";
 
 /**
  * Items in priority order: overdue invoices, partially paid, quotes expiring within 7 days, expired quotes,
- * orders still to invoice, opportunities without a quote. Sources are already filtered by status; this applies
+ * orders still to invoice, opportunities without a quote, customers with several pending documents. Sources are already filtered by status; this applies
  * the date rules against `today` / `soon` (YYYY-MM-DD) so a record never appears in two groups.
  */
 export function buildAttentionItems(s: AttentionSources, today: string, soon: string): AttentionItem[] {
@@ -43,6 +48,22 @@ export function buildAttentionItems(s: AttentionSources, today: string, soon: st
   const expiring = s.quotes.filter((q) => q.valid_until >= today && q.valid_until <= soon);
   const expired = s.quotes.filter((q) => q.valid_until < today);
   const toInvoice = s.orders.filter((o) => o.sales_order_lines.some((l) => new Decimal(l.quantity).gt(l.quantity_invoiced)));
+
+  const openQuotes = s.quotes.filter((q) => q.valid_until >= today);
+
+  // Pending documents per customer: open quotes, orders to invoice and unpaid invoices.
+  const customers = new Map<string, { name: string | null; kind: "contact" | "company"; id: string; count: number }>();
+  for (const d of [...openQuotes, ...toInvoice, ...unpaid]) {
+    const kind = d.contact_id ? "contact" : "company";
+    const id = d.contact_id ?? d.company_id;
+    if (!id) continue;
+    const entry = customers.get(`${kind}:${id}`) ?? { name: d.customer_name, kind, id, count: 0 };
+    entry.count += 1;
+    customers.set(`${kind}:${id}`, entry);
+  }
+  const pendingCustomers = [...customers.values()]
+    .filter((c) => c.count >= PENDING_DOCUMENTS_THRESHOLD)
+    .sort((a, b) => b.count - a.count);
 
   return [
     ...overdue.map((i): AttentionItem => ({
@@ -90,6 +111,13 @@ export function buildAttentionItems(s: AttentionSources, today: string, soon: st
       detail: "Todavía no se ha preparado ningún presupuesto",
       amount: money(o.value),
       href: o.request_id ? `/requests/${o.request_id}` : "/opportunities",
+      severity: "neutral",
+    })),
+    ...pendingCustomers.map((c): AttentionItem => ({
+      kind: "customer",
+      label: `Cliente ${who(c.name)}`,
+      detail: `${c.count} documentos pendientes`,
+      href: `/sales/customers/${c.kind}/${c.id}`,
       severity: "neutral",
     })),
   ];
