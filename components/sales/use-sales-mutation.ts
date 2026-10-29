@@ -36,7 +36,7 @@ export async function executeMutation<T>(
       effects.stop();
       return false;
     }
-    effects.notify.success(`✓ ${result.message}`);
+    effects.notify.success(result.message);
     if (onSuccess) onSuccess(result);
     else effects.refresh();
     return true;

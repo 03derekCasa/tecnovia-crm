@@ -37,7 +37,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
       toast.error(state.message);
       return;
     }
-    toast.success(`✓ ${state.message}`);
+    toast.success(state.message);
     if (product) router.refresh();
     else router.push("/sales/products");
   }, [state, product, router]);
@@ -57,7 +57,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
       setCategories((current) => [...current, created].sort((a, b) => a.name.localeCompare(b.name, "es")));
       setCategoryId(created.id);
       setNewCategory(null);
-      toast.success(`✓ ${result.message}`);
+      toast.success(result.message);
     } catch (error) {
       setCategoryError(error instanceof Error ? error.message : "No se pudo crear la categoría.");
     } finally {
@@ -68,7 +68,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
   async function toggleActive(active: boolean) {
     const result = await setProductActiveAction(product!.id, active);
     if (result.ok) {
-      toast.success(`✓ ${result.message}`);
+      toast.success(result.message);
       router.refresh();
     } else {
       toast.error(result.message);

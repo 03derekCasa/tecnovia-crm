@@ -88,7 +88,7 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
         setPending(false);
         return;
       }
-      toast.success(`✓ ${result.message}`);
+      toast.success(result.message);
       // Stays pending until the invoice replaces this form (the action already revalidated it).
       router.push(`/sales/invoices/${result.data!.invoiceId}`);
     } catch (error) {
@@ -107,14 +107,14 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
         <p className="crm-form-copy">Cada línea se precarga con lo pendiente. Pon 0 para dejarla fuera de esta factura.</p>
         {errors.lines && <p className="crm-error mt-3">{errors.lines}</p>}
         <div className="mt-4 overflow-x-auto">
-          <table className="w-full min-w-[680px] text-left">
+          <table className="w-full min-w-[560px] sm:min-w-0 text-left">
             <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
               <tr>
                 <th className="px-4 py-3">Descripción</th>
                 <th className="px-3 py-3 text-right">Pendiente</th>
                 <th className="px-3 py-3 text-right">Precio</th>
                 <th className="px-3 py-3 text-right">IVA</th>
-                <th className="w-40 px-3 py-3 text-right">A facturar</th>
+                <th className="w-24 px-2 py-3 text-right">A facturar</th>
                 <th className="px-4 py-3 text-right">Total</th>
               </tr>
             </thead>
@@ -128,7 +128,7 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
                     <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.remaining)}</td>
                     <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatMoney(line.unitPrice, currency)}</td>
                     <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.taxRate)} %</td>
-                    <td className="px-3 py-2">
+                    <td className="px-2 py-2">
                       <label htmlFor={id} className="sr-only">Cantidad a facturar de {line.description}</label>
                       <input
                         id={id}

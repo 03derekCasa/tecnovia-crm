@@ -56,7 +56,7 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
   useEffect(() => {
     if (!state) return;
     if (state.ok) {
-      toast.success(`✓ ${state.message}`);
+      toast.success(state.message);
       router.refresh();
     } else {
       toast.error(state.message);
@@ -80,7 +80,7 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
     try {
       const result = await uploadLogoAction(formData);
       if (result.ok) {
-        toast.success(`✓ ${result.message}`);
+        toast.success(result.message);
         router.refresh();
       } else {
         toast.error(result.message);

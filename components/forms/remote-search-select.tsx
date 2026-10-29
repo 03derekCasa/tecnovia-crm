@@ -86,6 +86,8 @@ export function RemoteSearchSelect({
 
   async function create() {
     if (!onCreate || creating) return;
+    // Close the list first: onCreate may open a panel the dropdown would otherwise cover.
+    setOpen(false);
     setCreating(true);
     try {
       const created = await onCreate(trimmed);

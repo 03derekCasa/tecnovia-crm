@@ -33,14 +33,14 @@ export type OpportunityRow = {
   request_id: string | null;
   contact: (Person & { id: string }) | null;
   company: { id: string; name: string } | null;
-  request: { subject: string; lead_first_name: string | null; lead_last_name: string | null; lead_email: string | null } | null;
+  request: { id: string; contact_id: string | null; subject: string; lead_first_name: string | null; lead_last_name: string | null; lead_email: string | null } | null;
 };
 
 /** Opportunity with its request, or null when it does not exist or RLS hides it (non-admins). */
 export async function readOpportunity(id: string): Promise<OpportunityRow | null> {
   const { data, error } = await createServerSupabaseClient()
     .from("opportunities")
-    .select("id, title, owner_id, request_id, contact:contacts(id, first_name, last_name, email), company:companies(id, name), request:requests(subject, lead_first_name, lead_last_name, lead_email)")
+    .select("id, title, owner_id, request_id, contact:contacts(id, first_name, last_name, email), company:companies(id, name), request:requests(id, contact_id, subject, lead_first_name, lead_last_name, lead_email)")
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));

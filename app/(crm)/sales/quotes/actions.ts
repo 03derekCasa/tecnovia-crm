@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { actionFailure, validationFailure } from "@/lib/sales/errors";
 import { quoteSchema, type QuoteFormInput } from "@/lib/validations/sales";
-import { confirmQuote, saveQuote, setQuoteStatus } from "@/lib/services/sales/quotes";
+import { confirmQuote, linkQuoteCustomerToRequest, saveQuote, setQuoteStatus } from "@/lib/services/sales/quotes";
 import type { ActionResult, QuoteStatus } from "@/lib/sales/types";
 
 // EXPIRED is derived from the date and never set by hand.
@@ -27,6 +27,10 @@ export async function saveQuoteAction(input: QuoteFormInput): Promise<ActionResu
   if (!parsed.success) return validationFailure(parsed.error);
   try {
     const data = await saveQuote(parsed.data);
+    // The quote is already saved; failing to link the request must not turn that into an error.
+    if (parsed.data.opportunityId && parsed.data.contactId) {
+      await linkQuoteCustomerToRequest(parsed.data.opportunityId, parsed.data.contactId).catch((e) => console.error("linkQuoteCustomerToRequest failed", e));
+    }
     revalidateQuote(data.id);
     return { ok: true, message: `Presupuesto ${data.number} guardado`, data };
   } catch (error) {

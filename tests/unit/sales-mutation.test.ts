@@ -10,7 +10,7 @@ describe("executeMutation", () => {
   it("refreshes after a success without onSuccess", async () => {
     const fx = effects();
     expect(await executeMutation(async () => ({ ok: true, message: "Pedido cancelado" }), {}, fx)).toBe(true);
-    expect(fx.notify.success).toHaveBeenCalledWith("✓ Pedido cancelado");
+    expect(fx.notify.success).toHaveBeenCalledWith("Pedido cancelado");
     expect(fx.refresh).toHaveBeenCalledOnce();
     expect(fx.stop).not.toHaveBeenCalled();
   });

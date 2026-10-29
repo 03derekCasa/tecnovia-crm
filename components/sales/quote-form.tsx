@@ -88,7 +88,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
         toast.error(result.message);
         return;
       }
-      toast.success(`✓ ${result.message}`);
+      toast.success(result.message);
       selectCustomer(result.data!);
       setCustomerKey((k) => k + 1);
       setQuickCreate(null);
@@ -132,7 +132,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
         setPending(false);
         return;
       }
-      toast.success(`✓ ${result.message}`);
+      toast.success(result.message);
       // Stays pending until the record replaces this form (the action already revalidated it).
       router.push(`/sales/quotes/${result.data!.id}`);
     } catch (error) {

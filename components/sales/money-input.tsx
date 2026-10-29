@@ -29,7 +29,9 @@ export function MoneyInput({ name, label, required, defaultValue, suffix = "€"
           disabled={disabled}
           aria-invalid={error ? true : undefined}
           aria-describedby={`${id}-${error ? "error" : "help"}`}
-          className={`crm-field text-right tabular-nums${suffix ? " pr-9" : ""}`}
+          className="crm-field text-right tabular-nums"
+          // Inline: .crm-field sets its own padding, which would win over a utility class. Room for the suffix: right-3 + its width + a gap.
+          style={suffix ? { paddingRight: `${1.25 + suffix.length * 0.55}rem` } : undefined}
         />
         {suffix && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-[#8A8996]">{suffix}</span>}
       </div>

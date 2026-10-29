@@ -3,6 +3,8 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
 import { madridToday, openQuotesFilter } from "@/lib/sales/status";
+import { requestToLink } from "@/lib/sales/request-link";
+import { linkRequestToContact } from "@/lib/services/contacts";
 import { orIlike } from "@/lib/services/sales/search";
 import {
   orderInvoices,
@@ -179,6 +181,19 @@ export async function saveQuote(input: QuoteInput): Promise<{ id: string; number
   const { data, error: readError } = await supabase.from("sales_quotes").select("id, number").eq("id", id).single();
   if (readError) throw new Error(dbErrorMessage(readError));
   return data;
+}
+
+/**
+ * Links the opportunity's request to the quote's contact customer so the customer record can navigate
+ * back to the opportunity. Admin-only; a request that already has a contact is left alone.
+ */
+export async function linkQuoteCustomerToRequest(opportunityId: string, contactId: string): Promise<void> {
+  const { permissions } = await requireSalesPermission();
+  if (!permissions.isAdmin || !isUuid(opportunityId)) return;
+  const opportunity = await readOpportunity(opportunityId);
+  const request = opportunity?.request && opportunity.request_id ? { id: opportunity.request_id, contactId: opportunity.request.contact_id } : null;
+  const requestId = requestToLink({ isAdmin: permissions.isAdmin, contactId, request });
+  if (requestId) await linkRequestToContact(requestId, contactId);
 }
 
 export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: string): Promise<void> {
