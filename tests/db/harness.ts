@@ -45,7 +45,7 @@ export async function createTestDb(opts: { through?: string } = {}): Promise<Tes
   for (const file of files.slice(0, last + 1)) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
   }
-  await db.exec("grant select, insert, update, delete on all tables in schema public to authenticated");
+  await db.exec("grant select, insert, update, delete on all tables in schema public to authenticated, service_role");
 
   return {
     db,

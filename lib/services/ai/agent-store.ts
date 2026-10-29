@@ -1,14 +1,23 @@
 import "server-only";
 
 import { AlreadyRunningError, type AgentStore } from "@/lib/ai/daily-sales-agent";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import type { Db } from "@/lib/supabase/server";
 
 const AGENT = "daily_sales";
 const ALREADY_RUNNING = "Ya se está generando un briefing";
 
-export function createAgentStore(): AgentStore {
-  const supabase = createServerSupabaseClient();
+export function createAgentStore(supabase: Db): AgentStore & { hasBriefingFor(date: string): Promise<boolean> } {
   return {
+    async hasBriefingFor(date) {
+      const { data, error } = await supabase
+        .from("ai_daily_sales_briefings")
+        .select("id")
+        .eq("briefing_date", date)
+        .is("user_id", null)
+        .limit(1);
+      if (error) throw new Error(error.message);
+      return (data ?? []).length > 0;
+    },
     async startRun() {
       const { data, error } = await supabase.rpc("start_ai_agent_run", { p_agent: AGENT });
       if (error) {

@@ -12,6 +12,7 @@ const nextConfig = {
       "/sales/invoices/*/pdf": ["./public/brand/tecnovia-logo.png"],
       // The agent reads its system prompt with fs at runtime.
       "/api/ai/daily-sales/run": ["./lib/ai/prompts/*.txt"],
+      "/api/cron/daily-sales-agent": ["./lib/ai/prompts/*.txt"],
     },
   },
 };

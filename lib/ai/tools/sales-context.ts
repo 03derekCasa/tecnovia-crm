@@ -4,9 +4,10 @@ import { differenceInCalendarDays, parseISO } from "date-fns";
 import { buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
 import { toMoneyString } from "@/lib/sales/money";
 import { madridDayStartUtc } from "@/lib/sales/pending";
+import type { SalesPermissions } from "@/lib/sales/permissions";
 import { addDaysToDate, isLowStock, madridToday } from "@/lib/sales/status";
-import { getAttentionItems, getSalesReport, rows } from "@/lib/services/sales/reports";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { fetchAttentionItems, fetchSalesReport, rows } from "@/lib/services/sales/reports";
+import type { Db } from "@/lib/supabase/server";
 
 const WINDOW_DAYS = 6;
 const ATTENTION_LIMIT = 25;
@@ -22,8 +23,8 @@ type Result<T> = { data: T[] | null; error: { message: string } | null; count?: 
 const sum = (values: (number | string)[]) =>
   values.reduce<Decimal>((acc, v) => acc.plus(String(v)), new Decimal(0));
 
-async function loadSalesToday(today: string): Promise<ContextSources["salesToday"]> {
-  const r = await createServerSupabaseClient()
+async function loadSalesToday(supabase: Db, today: string): Promise<ContextSources["salesToday"]> {
+  const r = await supabase
     .from("invoices")
     .select("total")
     .neq("status", "CANCELLED")
@@ -33,8 +34,8 @@ async function loadSalesToday(today: string): Promise<ContextSources["salesToday
   return { count: invoices.length, total: sum(invoices.map((i) => i.total)).toFixed(2) };
 }
 
-async function loadRecentPayments(today: string): Promise<ContextSources["recentPayments"]> {
-  const r = await createServerSupabaseClient()
+async function loadRecentPayments(supabase: Db, today: string): Promise<ContextSources["recentPayments"]> {
+  const r = await supabase
     .from("payments")
     .select("invoice_id, amount, payment_date, invoices(number, customer_name)")
     .is("voided_at", null)
@@ -62,8 +63,8 @@ async function loadRecentPayments(today: string): Promise<ContextSources["recent
   };
 }
 
-async function loadAcceptedQuotes(today: string): Promise<ContextSources["acceptedQuotes"]> {
-  const r = await createServerSupabaseClient()
+async function loadAcceptedQuotes(supabase: Db, today: string): Promise<ContextSources["acceptedQuotes"]> {
+  const r = await supabase
     .from("sales_quotes")
     .select("id, number, customer_name, total, accepted_at")
     .gte("accepted_at", madridDayStartUtc(today, -WINDOW_DAYS))
@@ -77,8 +78,8 @@ async function loadAcceptedQuotes(today: string): Promise<ContextSources["accept
   };
 }
 
-async function loadStaleOpportunities(today: string): Promise<{ items: ContextSources["staleOpportunities"]; count: number }> {
-  const r = await createServerSupabaseClient()
+async function loadStaleOpportunities(supabase: Db, today: string): Promise<{ items: ContextSources["staleOpportunities"]; count: number }> {
+  const r = await supabase
     .from("opportunities")
     .select("id, title, stage, value, request_id, updated_at", { count: "exact" })
     .not("stage", "in", "(WON,LOST)")
@@ -98,8 +99,8 @@ async function loadStaleOpportunities(today: string): Promise<{ items: ContextSo
   };
 }
 
-async function loadLowStock(): Promise<ContextSources["lowStock"]> {
-  const r = await createServerSupabaseClient()
+async function loadLowStock(supabase: Db): Promise<ContextSources["lowStock"]> {
+  const r = await supabase
     .from("products")
     .select("id, name, sku, stock_quantity, minimum_stock, track_stock")
     .eq("active", true)
@@ -122,16 +123,16 @@ async function loadLowStock(): Promise<ContextSources["lowStock"]> {
     }));
 }
 
-export async function loadDailySalesContext(): Promise<ReturnType<typeof buildDailySalesContext>> {
+export async function loadDailySalesContext(supabase: Db, permissions: SalesPermissions): Promise<ReturnType<typeof buildDailySalesContext>> {
   const today = madridToday();
   const [report, attention, salesToday, recentPayments, acceptedQuotes, staleOpportunities, lowStock] = await Promise.all([
-    getSalesReport(),
-    getAttentionItems(ATTENTION_LIMIT),
-    loadSalesToday(today),
-    loadRecentPayments(today),
-    loadAcceptedQuotes(today),
-    loadStaleOpportunities(today),
-    loadLowStock(),
+    fetchSalesReport(supabase),
+    fetchAttentionItems(supabase, permissions, ATTENTION_LIMIT),
+    loadSalesToday(supabase, today),
+    loadRecentPayments(supabase, today),
+    loadAcceptedQuotes(supabase, today),
+    loadStaleOpportunities(supabase, today),
+    loadLowStock(supabase),
   ]);
   return buildDailySalesContext({
     today,

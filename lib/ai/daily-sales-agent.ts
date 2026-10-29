@@ -49,6 +49,7 @@ export type AgentDeps = {
   loadContext: () => Promise<ReturnType<typeof buildDailySalesContext>>;
   callModel: typeof callModel;
   systemPrompt: string;
+  trigger: "manual" | "cron";
   /** Clock in ms, injectable for tests. */
   now?: () => number;
 };
@@ -137,7 +138,7 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
   let outputTokens = 0;
   let answeredModel: string | null = null;
   let primaryError: string | null = null;
-  const metadata = () => ({ attempts, fallback_used: fallbackUsed, repaired, ...(primaryError && { primary_error: primaryError }) });
+  const metadata = () => ({ attempts, fallback_used: fallbackUsed, repaired, trigger: deps.trigger, ...(primaryError && { primary_error: primaryError }) });
 
   const call = async (model: string, messages: ChatMessage[]): Promise<ModelResponse> => {
     const remaining = remainingMs();
