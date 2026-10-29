@@ -133,4 +133,10 @@ An ADMIN can generate a daily sales briefing with an LLM (OpenRouter or Google A
 - `AI_FALLBACK_MODEL` (optional)
 - `AI_TIMEOUT_MS` (default `45000`)
 
+A Vercel Cron Job (`vercel.json`) calls `GET /api/cron/daily-sales-agent` on weekdays at 07:00 UTC (08:00-08:59 Madrid in winter, 09:00-09:59 in summer on Hobby) and generates the briefing if today's does not exist yet. It needs migration `supabase/migrations/0012_ai_cron_system_access.sql` and one more server-only variable:
+
+- `CRON_SECRET` (random, at least 16 characters; Vercel sends it as `Authorization: Bearer <CRON_SECRET>`). Add it in the Vercel project settings with the AI variables and redeploy.
+
+Local test: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily-sales-agent`.
+
 Architecture, endpoint, errors, security and known limits are in [`AI_DAILY_SALES_AGENT.md`](./AI_DAILY_SALES_AGENT.md).

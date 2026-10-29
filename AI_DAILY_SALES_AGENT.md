@@ -1,6 +1,6 @@
 # AI daily sales agent - context
 
-Handover document for the daily sales briefing (Tramo 1, branch `feature/ai-daily-sales`).
+Handover document for the daily sales briefing (Tramo 1, branch `feature/ai-daily-sales`; Tramo 2, the daily cron, branch `feature/ai-daily-sales-cron`).
 It describes what exists in the code. When this file, the design spec
 (`docs/superpowers/specs/2026-10-29-ai-daily-sales-agent-design.md`) and the code disagree, the code and migration 0011 win.
 UI copy is Spanish (Spain); code, comments and docs are English.
@@ -51,7 +51,7 @@ read with `fs` at runtime and file tracing cannot detect it. The sidebar has a "
 ## 2. Environment variables
 
 All are server-only. Never prefix them with `NEXT_PUBLIC_`. They are not in `.env.example`; add them to `.env.local` (and to the
-Vercel project settings) by hand. Do not commit values.
+Vercel project settings) by hand. Do not commit values. The cron also needs `CRON_SECRET` (section 16).
 
 | Variable | Default | Meaning |
 |---|---|---|
@@ -211,8 +211,8 @@ and never contain the key or the raw model output.
 
 - ADMIN only: the briefing summarises company-wide invoicing and receivables. Checked in the route, in the page (`requireAdmin()`),
   in RLS (`is_admin()`) and in every RPC.
-- Reads and writes use the ADMIN's session (`createServerSupabaseClient()`); the agent never uses `createAdminClient()` or the
-  service role.
+- Reads and writes use the ADMIN's session (`createServerSupabaseClient()`); the manual agent never uses `createAdminClient()` or the
+  service role. Only the cron route does (section 16).
 - No personal contact data goes to the model (no email, phone or address); customer names and amounts do.
 - Env vars are server-only; the key is redacted from provider error messages and never returned or logged.
 - Free providers may log prompts. This is acceptable only because the CRM data is fictitious. Do not point a free model at real
@@ -245,8 +245,85 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
 - The failed-run notice on the dashboard compares `timestamptz` strings lexically (same PostgREST format, so it works).
 - A run left RUNNING by a crashed function blocks new runs for up to 5 minutes, then `start_ai_agent_run` closes it as `STALE`.
 
-## 15. Pending (Tramos 2-4)
+## 15. Pending (Tramos 3-4)
 
-Tramo 2: scheduled run (cron endpoint protected by `CRON_SECRET`). Later tramos: Configuración -> IA screen, memory of previous
-briefings, tool calling, per-seller briefings (`user_id` is already in the table), cost estimation in money, and any agent that
-proposes or performs write actions (needs the `audit_log` described in `SALES_MODULE_CONTEXT.md` section 13).
+Configuración -> IA screen, memory of previous briefings, tool calling, per-seller briefings (`user_id` is already in the table),
+cost estimation in money, and any agent that proposes or performs write actions (needs the `audit_log` described in
+`SALES_MODULE_CONTEXT.md` section 13).
+
+## 16. Daily cron (Tramo 2)
+
+A Vercel Cron Job generates the briefing without a user session.
+
+```
+Vercel Cron -> GET /api/cron/daily-sales-agent       app/api/cron/daily-sales-agent/route.ts
+     isAuthorizedCron(header, CRON_SECRET)           lib/ai/cron-auth.ts
+     readAiConfig (503) -> createAdminClient() -> hasBriefingFor(madridToday())
+     -> runDailySalesWith({ supabase, permissions: SYSTEM_PERMISSIONS, trigger: "cron", config, store })
+                                                     lib/services/ai/run-daily-sales.ts
+```
+
+The route also exports `POST` (same handler), with `runtime = "nodejs"`, `maxDuration = 60` and `dynamic = "force-dynamic"`.
+
+### Schedule
+
+`vercel.json`: `{ "crons": [{ "path": "/api/cron/daily-sales-agent", "schedule": "0 7 * * 1-5" }] }`. Cron expressions are UTC and run
+Monday to Friday. On the Hobby plan Vercel runs the job at any minute within the scheduled hour, so the run happens between
+08:00 and 08:59 Madrid in winter (UTC+1) and between 09:00 and 09:59 in summer (UTC+2).
+
+### Authentication
+
+Vercel calls the path with `GET` and `Authorization: Bearer <CRON_SECRET>`. `isAuthorizedCron` compares the header with the secret
+in constant time (`timingSafeEqual`).
+
+| Status | When | Body |
+|---|---|---|
+| 503 | `CRON_SECRET` not set | `{ "error": "CRON_SECRET no configurado" }` |
+| 401 | Header missing, wrong scheme or wrong secret | `{ "error": "No autorizado" }` |
+| 503 | AI config invalid (`AI_ENABLED` not `true`, missing key, ...) | the `readAiConfig` message |
+| 200 | Today's (Madrid) briefing already exists | `{ "skipped": true, "briefingDate": "YYYY-MM-DD" }` |
+| 200 | Briefing generated | `{ "briefingDate": "...", "generatedAt": "<ISO>" }` |
+| 500 | The existence check failed | `No se pudo comprobar el briefing de hoy.` |
+| other | The run failed | same status mapping as the manual endpoint (section 6), via `statusFor` |
+
+### Idempotency
+
+Vercel does not retry a failed invocation and may, rarely, deliver the same one twice. Two rules cover this:
+
+- The cron never overwrites: if today's briefing exists (generated manually or automatically) it answers `skipped` and calls no
+  model. The manual "Actualizar briefing" still replaces today's row.
+- The DB lock (`start_ai_agent_run`, one RUNNING run per agent) blocks concurrent runs, so a duplicate delivery racing the first
+  one gets 409.
+
+There is no retry loop. If a run fails, the previous briefing is kept and the dashboard shows the failed-run notice.
+
+### Service role scope and migration 0012
+
+`createAdminClient()` (the service role) is used only in the cron route. The agent code receives the client by injection
+(`createAgentStore(supabase)`, `runDailySalesWith`), so the manual endpoint keeps using the ADMIN session. The cron passes
+`SYSTEM_PERMISSIONS` (every sales permission on).
+
+`supabase/migrations/0012_ai_cron_system_access.sql` adds `is_service_role()` (`auth.role() = 'service_role'`) and
+recreates `sales_report`, `start_ai_agent_run`, `finish_ai_agent_run` and `save_ai_daily_sales_briefing` so that they also accept the
+service role. In `sales_report` the service role sees every document. Runs and briefings created by the cron have
+`triggered_by` / `generated_by` null. Execute is revoked from `public` and `anon` and granted to `authenticated` and
+`service_role`. The file is idempotent; apply it like 0011 (section 5: backup, dry run between `begin;` and `rollback;`, then the real run).
+It depends on 0011 and does not touch migrations 0001-0011.
+
+### Vercel setup
+
+1. Apply migration 0012.
+2. In the Vercel project settings add `CRON_SECRET` (random, at least 16 characters) and the AI variables of section 2, then redeploy.
+   Vercel sends `CRON_SECRET` automatically as the bearer token.
+3. Manage the job (view, run, disable) from the project's Cron Jobs settings.
+
+### Test locally
+
+With the dev server running and `CRON_SECRET` and the AI variables in `.env.local`:
+
+```
+curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily-sales-agent
+```
+
+Without the header the answer is 401; a second call the same day answers `{ "skipped": true, ... }`.
+Unit tests: `tests/unit/ai-cron.test.ts`.
