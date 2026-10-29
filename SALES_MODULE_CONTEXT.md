@@ -248,8 +248,11 @@ Run in the Supabase SQL Editor, in this order, with role `postgres`:
 
 1. `supabase/migrations/0008_sales_module.sql`
 2. `supabase/migrations/0009_invoice_idempotency.sql`
+3. `supabase/migrations/0010_restore_request_opportunity_triggers.sql` (restores the request -> opportunity triggers of 0004, which
+   were missing in the live database; also aligns the contact and company of existing opportunities with their request, and does
+   not recreate deleted opportunities)
 
-Both are already applied in the current Supabase project (2026-10-28). Procedure for any other environment:
+0008 and 0009 are already applied in the current Supabase project (2026-10-28); 0010 must be run (2026-10-29). Procedure for any other environment:
 
 1. Take a backup first (Supabase backup / `pg_dump`).
 2. Dry run: paste the file between `begin;` and `rollback;` and confirm it completes without errors.
@@ -258,7 +261,7 @@ Both are already applied in the current Supabase project (2026-10-28). Procedure
 4. If 0008 is ever re-run, re-run 0009 afterwards: 0008 recreates the 5-argument `create_invoice_from_order` overload, which
    0009 drops and replaces.
 
-Migrations 0001-0007 are untouched. The migrations are additive. Sequences consumed by tests or experiments are not rolled back
+Migrations 0001-0007 are untouched (0010 restores objects from 0004 without editing it). The migrations are additive. Sequences consumed by tests or experiments are not rolled back
 (numbers are never reused by design).
 
 ## 9. Testing
@@ -332,11 +335,15 @@ Out of scope for this MVP (the structure allows them):
 - Optional: regenerate `database.types.ts` (needs Supabase CLI access); SQL aggregates for the pending page and customer list;
   downscale the 374 KB fallback logo.
 - SQL guard against re-sending an expired quote (a draft reopened from an expired quote and sent with the old `valid_until`): needs a
-  new migration 0010 in `set_quote_status`. Today only the UI blocks it ("Marcar como enviado" is disabled with
+  new migration 0011 in `set_quote_status`. Today only the UI blocks it ("Marcar como enviado" is disabled with
   "Actualiza «Válido hasta» antes de enviarlo.").
 
 ## 12. Known issues
 
+- The live database was missing the request -> opportunity triggers of 0004 (`requests_create_opportunity`,
+  `requests_sync_opportunity`), so new public requests got no opportunity and linking a contact did not update it. Fixed by
+  migration 0010 (pending to run in Supabase). Requests created while the triggers were missing keep no opportunity (not
+  backfilled, so deliberate deletions are not undone); an admin can create them from the pipeline restore flow.
 - `sales_report` mixes `now()` and `sales_today()` for its 12-month windows (minor boundary differences around midnight).
 - `register_payment` idempotency can return the id of a voided payment and ignores who the caller is; the same key racing on two
   different invoices surfaces a raw unique-violation error.
