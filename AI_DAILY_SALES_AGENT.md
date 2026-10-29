@@ -232,7 +232,6 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
 - The model behind `openrouter/free` changes over time, and a free model may be unavailable or return weaker JSON. Set `AI_MODEL`
   (and `AI_FALLBACK_MODEL`) to a specific model if quality or availability matters.
 - Free providers may log prompts (section 11).
-- A timeout while reading the response body is classed `BAD_RESPONSE`, not `TIMEOUT`, so no fallback is tried in that rare case.
 - In the context, `counts.accepted_quotes` and `counts.stale_opportunities` equal the capped list length, not the true totals.
 - `loadSystemPrompt()` runs in the route outside any try: a missing prompt file gives an unhandled 500 before any run starts.
 - The failed-run notice on the dashboard compares `timestamptz` strings lexically (same PostgREST format, so it works).

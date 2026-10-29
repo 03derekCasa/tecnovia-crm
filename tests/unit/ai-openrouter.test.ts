@@ -99,6 +99,15 @@ describe("callModel", () => {
     expect((await kindOf(f)).kind).toBe("TIMEOUT");
   });
 
+  it("a timeout while reading the body is TIMEOUT", async () => {
+    const f = vi.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: () => Promise.reject(new DOMException("", "TimeoutError")),
+    })) as unknown as typeof fetch;
+    expect((await kindOf(f)).kind).toBe("TIMEOUT");
+  });
+
   it("non-JSON body is BAD_RESPONSE", async () => {
     expect((await kindOf(fakeFetch(200, "<html>nope</html>"))).kind).toBe("BAD_RESPONSE");
   });
