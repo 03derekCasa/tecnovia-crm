@@ -2,7 +2,7 @@
 
 # CRM
 
-CRM privado (contactos, empresas, solicitudes) + página pública de contacto, sobre Next.js 14 (App Router) + Supabase.
+CRM privado (contactos, empresas, solicitudes) + página pública de contacto, sobre Next.js 16 (App Router) + Supabase.
 
 ## Arquitectura
 
