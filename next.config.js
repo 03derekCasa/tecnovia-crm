@@ -10,6 +10,8 @@ const nextConfig = {
     outputFileTracingIncludes: {
       "/sales/quotes/*/pdf": ["./public/brand/tecnovia-logo.png"],
       "/sales/invoices/*/pdf": ["./public/brand/tecnovia-logo.png"],
+      // The agent reads its system prompt with fs at runtime.
+      "/api/ai/daily-sales/run": ["./lib/ai/prompts/*.txt"],
     },
   },
 };
