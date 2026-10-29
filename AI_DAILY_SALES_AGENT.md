@@ -73,7 +73,7 @@ Vercel project settings) by hand. Do not commit values.
   - `google`: `POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`, `Authorization: Bearer <key>`,
     `max_tokens: 4000`, `reasoning_effort: "low"`. No `response_format`: Google's compatibility docs do not list `json_object`, so
     the Zod validation and the single repair call cover malformed JSON. Error bodies may be an array (`[{ "error": { ... } }]`).
-- Error classes (`ModelError.kind`): `AUTH` (401 only), `UNAVAILABLE` (402, 403 = model restricted or guardrail, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
+- Error classes (`ModelError.kind`): `AUTH` (401, or 400 whose message mentions the API key, as Google answers for an invalid key), `UNAVAILABLE` (402, 403 = model restricted or guardrail, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
   `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, non-text content). Missing, null or empty content is `UNAVAILABLE` (a reasoning model that spent the whole output cap returns `finish_reason: "length"` with empty content), so the fallback model can run. With `openrouter/free`, set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model. Provider messages are redacted of the key.
 - Max 3 model calls per run: primary, one fallback (only on `UNAVAILABLE` or `TIMEOUT`, only if `AI_FALLBACK_MODEL` is set; never on
   `AUTH`), one repair. No loops. When the fallback runs, the primary error (`<kind>: <message>`, key-redacted) is logged with `console.error` and stored as `metadata.primary_error`. The repair call reuses the model that answered the first call.
@@ -101,7 +101,7 @@ There is no tool calling: the context is built before the call with fixed read q
 
 Dates use `madridToday()`. Every listed record carries a `ref` (`invoice:<uuid>`, `quote:<uuid>`, `order:<uuid>`,
 `opportunity:<uuid>`, `product:<uuid>`, `customer:contact|company:<uuid>`). Attention opportunities use the ref `opportunity-request:<request_id>` (their `entity_id` is the request id, not an opportunity id).
-Lists are capped at 10 and the context also carries
+The context also has `periods`, fixed Spanish labels for the window of each figure (today, current month, last 7 days, last 12 months). Lists are capped at 10 and the context also carries
 `counts` with the full totals (exact counts for accepted quotes and stale opportunities). An empty CRM gives a valid context (zeros and empty lists). The stored `metrics` are the system figures, never asked from
 the model: `sales_today`, `sales_today_count`, `sales_month`, `pending_quotes`, `pending_quotes_value`, `pending_invoice_amount`,
 `orders_to_invoice`, `unpaid_amount`, `overdue_amount`, `overdue_count`, `average_ticket`, `conversion_rate`.

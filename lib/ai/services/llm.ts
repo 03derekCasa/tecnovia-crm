@@ -52,8 +52,9 @@ type ProviderBody = {
 // AbortSignal.timeout also aborts while the body is being read.
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
 
-function kindForStatus(status: number): ModelErrorKind {
-  if (status === 401) return "AUTH";
+// Google answers an invalid key with 400 "API key not valid" instead of 401.
+function kindForStatus(status: number, message: string | undefined): ModelErrorKind {
+  if (status === 401 || (status === 400 && /api key/i.test(message ?? ""))) return "AUTH";
   if (status === 402 || status === 403 || status === 404 || status === 408 || status === 429 || status >= 500) return "UNAVAILABLE";
   return "BAD_RESPONSE";
 }
@@ -95,7 +96,7 @@ export async function callModel(input: {
 
   if (!res.ok) {
     const detail = body?.error?.message ? `: ${redact(body.error.message)}` : "";
-    throw new ModelError(kindForStatus(res.status), `Model request failed with status ${res.status}${detail}`, res.status);
+    throw new ModelError(kindForStatus(res.status, body?.error?.message), `Model request failed with status ${res.status}${detail}`, res.status);
   }
   if (body?.error) {
     throw new ModelError("BAD_RESPONSE", `Model returned an error: ${redact(body.error.message ?? "unknown")}`, res.status);

@@ -38,6 +38,15 @@ describe("buildDailySalesContext", () => {
     expect(metrics.pending_quotes).toBe(0);
     expect(metrics.conversion_rate).toBe(0);
     expect(context.metrics).toEqual(metrics);
+    expect(context.periods).toEqual({
+      sales_today: "hoy",
+      sales_month: "mes en curso",
+      recent_payments: "últimos 7 días",
+      accepted_quotes: "últimos 7 días",
+      stale_opportunities: "sin cambios desde hace 7 días o más",
+      average_ticket: "últimos 12 meses",
+      conversion_rate: "últimos 12 meses",
+    });
     expect(context.attention).toEqual([]);
     expect(context.recent_payments.items).toEqual([]);
     expect(context.accepted_quotes).toEqual([]);

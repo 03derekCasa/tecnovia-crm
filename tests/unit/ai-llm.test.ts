@@ -97,6 +97,12 @@ describe("callModel", () => {
     expect(e.status).toBe(401);
   });
 
+  it("400 about the API key is AUTH, other 400 is BAD_RESPONSE", async () => {
+    const e = await kindOf(fakeFetch(400, [{ error: { code: 400, message: "API key not valid. Please pass a valid API key." } }]));
+    expect(e.kind).toBe("AUTH");
+    expect((await kindOf(fakeFetch(400, { error: { message: "bad request" } }))).kind).toBe("BAD_RESPONSE");
+  });
+
   it("403 is UNAVAILABLE (model restriction, not a bad key)", async () => {
     const e = await kindOf(fakeFetch(403, { error: { message: "only available on agentic harnesses" } }));
     expect(e.kind).toBe("UNAVAILABLE");

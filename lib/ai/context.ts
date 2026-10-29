@@ -27,8 +27,20 @@ export type ContextSources = {
 
 type WithRef<T> = T & { ref: string | null };
 
+/** Fixed windows of each figure, so the model does not call a 7-day figure "today". */
+const PERIODS = {
+  sales_today: "hoy",
+  sales_month: "mes en curso",
+  recent_payments: "últimos 7 días",
+  accepted_quotes: "últimos 7 días",
+  stale_opportunities: "sin cambios desde hace 7 días o más",
+  average_ticket: "últimos 12 meses",
+  conversion_rate: "últimos 12 meses",
+} as const;
+
 export type DailySalesContext = {
   date: string;
+  periods: typeof PERIODS;
   metrics: BriefingMetrics;
   attention: { ref: string | null; kind: AttentionItem["kind"]; label: string; detail: string; amount: string | null }[];
   recent_payments: { count: number; total: string; items: WithRef<ContextSources["recentPayments"]["items"][number]>[] };
@@ -86,6 +98,7 @@ export function buildDailySalesContext(s: ContextSources) {
 
   const context: DailySalesContext = {
     date: s.today,
+    periods: PERIODS,
     metrics,
     attention: s.attention.slice(0, ATTENTION_CAP).map((a) => ({
       ref: refFromHref(a.href),

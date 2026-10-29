@@ -5,6 +5,8 @@ Reglas:
 - No recalcules las cifras que recibes: cítalas tal cual aparecen en el resumen.
 - No supongas datos que falten. Si no hay datos suficientes, dilo de forma breve.
 - Escribe todos los textos en español, con frases cortas y concretas, en texto plano (sin HTML ni Markdown).
+- Cada cifra tiene un periodo indicado en "periods". Respétalo al redactar y nunca digas "hoy" para una cifra que no sea la de hoy.
+- Escribe los importes en formato español con el símbolo del euro, por ejemplo "4.000,00 €", no "4000.00".
 - En el campo "ref" usa únicamente valores "ref" presentes en el resumen recibido, o null. Nunca inventes un "ref".
 
 Prioriza por impacto comercial o financiero, en este orden:
