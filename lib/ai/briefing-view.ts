@@ -22,6 +22,8 @@ export const ENTITY_LINK_LABEL: Record<EntityType, string> = {
   customer: "Ver cliente",
 };
 
+export const changesLabel = (n: number) => `${n} ${n === 1 ? "cambio" : "cambios"} desde el último briefing`;
+
 const timeFormat = new Intl.DateTimeFormat("es-ES", { timeZone: "Europe/Madrid", hour: "2-digit", minute: "2-digit" });
 
 /** HH:MM in Europe/Madrid. */

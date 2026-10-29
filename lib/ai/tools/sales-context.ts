@@ -1,16 +1,17 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
+import { ATTENTION_CAP, buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
+import type { PreviousBriefing } from "@/lib/ai/memory";
 import { toMoneyString } from "@/lib/sales/money";
 import { madridDayStartUtc } from "@/lib/sales/pending";
 import type { SalesPermissions } from "@/lib/sales/permissions";
 import { addDaysToDate, isLowStock, madridToday } from "@/lib/sales/status";
+import { createAgentStore } from "@/lib/services/ai/agent-store";
 import { fetchAttentionItems, fetchSalesReport, rows } from "@/lib/services/sales/reports";
 import type { Db } from "@/lib/supabase/server";
 
 const WINDOW_DAYS = 6;
-const ATTENTION_LIMIT = 25;
 const TOP_QUOTES = 5;
 const TOP_PAYMENTS = 5;
 const STALE_LIMIT = 10;
@@ -123,16 +124,27 @@ async function loadLowStock(supabase: Db): Promise<ContextSources["lowStock"]> {
     }));
 }
 
+/** Previous briefings feed the memory only; without them the briefing is still generated. */
+async function loadHistory(supabase: Db, today: string): Promise<PreviousBriefing[]> {
+  try {
+    return await createAgentStore(supabase).loadHistory(today);
+  } catch (e) {
+    console.error("AI daily sales: could not load the previous briefings", e);
+    return [];
+  }
+}
+
 export async function loadDailySalesContext(supabase: Db, permissions: SalesPermissions): Promise<ReturnType<typeof buildDailySalesContext>> {
   const today = madridToday();
-  const [report, attention, salesToday, recentPayments, acceptedQuotes, staleOpportunities, lowStock] = await Promise.all([
+  const [report, attention, salesToday, recentPayments, acceptedQuotes, staleOpportunities, lowStock, history] = await Promise.all([
     fetchSalesReport(supabase),
-    fetchAttentionItems(supabase, permissions, ATTENTION_LIMIT),
+    fetchAttentionItems(supabase, permissions, ATTENTION_CAP),
     loadSalesToday(supabase, today),
     loadRecentPayments(supabase, today),
     loadAcceptedQuotes(supabase, today),
     loadStaleOpportunities(supabase, today),
     loadLowStock(supabase),
+    loadHistory(supabase, today),
   ]);
   return buildDailySalesContext({
     today,
@@ -144,5 +156,6 @@ export async function loadDailySalesContext(supabase: Db, permissions: SalesPerm
     staleOpportunities: staleOpportunities.items,
     staleOpportunitiesCount: staleOpportunities.count,
     lowStock,
+    history,
   });
 }

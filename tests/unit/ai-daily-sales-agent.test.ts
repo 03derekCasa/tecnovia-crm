@@ -45,6 +45,7 @@ const validJson = JSON.stringify({
       ref: "invoice:abc",
     },
   ],
+  changes: [{ title: "Factura cobrada", description: "Ya no está pendiente.", ref: "invoice:abc" }],
   metrics: { sales_today: "999999.00" },
 });
 
@@ -106,6 +107,9 @@ describe("runDailySalesAgent", () => {
     expect(saved.metrics).toEqual(metrics);
     expect(saved.priorities).toEqual([
       expect.objectContaining({ entity_type: "invoice", entity_id: "abc", url: "/sales/invoices/abc" }),
+    ]);
+    expect(saved.changes).toEqual([
+      { title: "Factura cobrada", description: "Ya no está pendiente.", entity_type: "invoice", entity_id: "abc", url: "/sales/invoices/abc" },
     ]);
     expect(saved).toMatchObject({ input_tokens: 10, output_tokens: 5, metadata: { attempts: 1, fallback_used: false, repaired: false } });
   });
@@ -250,9 +254,10 @@ describe("runDailySalesAgent", () => {
     });
     const result = await runDailySalesAgent(deps);
     expect(result.ok).toBe(true);
-    const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { priorities: unknown[]; wins: unknown[] };
+    const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { priorities: unknown[]; wins: unknown[]; changes: unknown[] };
     expect(saved.priorities).toEqual([]);
     expect(saved.wins).toEqual([]);
+    expect(saved.changes).toEqual([]);
   });
 });
 

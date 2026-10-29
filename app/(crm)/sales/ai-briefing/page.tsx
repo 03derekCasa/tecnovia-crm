@@ -4,6 +4,7 @@ import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button
 import { PriorityLabel, PriorityRow } from "@/components/ai/priority-label";
 import { Card, StatCard } from "@/components/ui/card";
 import { dayLabel, ENTITY_LINK_LABEL, isInternalPath, madridTime } from "@/lib/ai/briefing-view";
+import type { BriefingContent } from "@/lib/ai/schemas";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/sales/money";
 import { formatDocumentDate, madridToday } from "@/lib/sales/status";
@@ -22,6 +23,25 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 const NoData = ({ children = "No hay nada que mostrar en este briefing." }: { children?: string }) => <p className="py-4 text-center text-xs text-[#8A8996]">{children}</p>;
+
+function LinkedItems({ items, empty }: { items: BriefingContent["opportunities"]; empty?: string }) {
+  if (items.length === 0) return <NoData>{empty}</NoData>;
+  return (
+    <ul className="divide-y divide-[#E3E2EC]">
+      {items.map((o, i) => (
+        <li key={i} className="py-3">
+          <p className="text-xs font-bold text-[#111116]">{o.title}</p>
+          <p className="text-xs text-[#55545F]">{o.description}</p>
+          {isInternalPath(o.url) && o.entity_type && (
+            <Link href={o.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
+              {ENTITY_LINK_LABEL[o.entity_type]}
+            </Link>
+          )}
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 export default async function AiBriefingPage({ searchParams }: { searchParams: { date?: string } }) {
   await requireAdmin();
@@ -89,6 +109,10 @@ export default async function AiBriefingPage({ searchParams }: { searchParams: {
             )}
           </Section>
 
+          <Section title="Cambios desde el último briefing">
+            <LinkedItems items={briefing.changes} empty="Sin cambios destacados." />
+          </Section>
+
           <Section title="Riesgos">
             {briefing.risks.length === 0 ? (
               <NoData />
@@ -106,23 +130,7 @@ export default async function AiBriefingPage({ searchParams }: { searchParams: {
           </Section>
 
           <Section title="Oportunidades">
-            {briefing.opportunities.length === 0 ? (
-              <NoData />
-            ) : (
-              <ul className="divide-y divide-[#E3E2EC]">
-                {briefing.opportunities.map((o, i) => (
-                  <li key={i} className="py-3">
-                    <p className="text-xs font-bold text-[#111116]">{o.title}</p>
-                    <p className="text-xs text-[#55545F]">{o.description}</p>
-                    {isInternalPath(o.url) && o.entity_type && (
-                      <Link href={o.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
-                        {ENTITY_LINK_LABEL[o.entity_type]}
-                      </Link>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )}
+            <LinkedItems items={briefing.opportunities} />
           </Section>
 
           <Section title="Resultados positivos">
