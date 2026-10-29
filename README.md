@@ -114,9 +114,10 @@ Este scaffold cubre el flujo completo end-to-end (auth, CRUD de lectura, ficha d
 
 Quotes, sales orders, invoices, payments, product catalog, customers, pending work and PDFs live under `/sales`. Architecture, tables, routes, statuses, permissions, decisions, known issues and the AI-agent analysis are in [`SALES_MODULE_CONTEXT.md`](./SALES_MODULE_CONTEXT.md).
 
-It needs two migrations, run in this order in the Supabase SQL Editor after a backup:
+It needs three migrations, run in this order in the Supabase SQL Editor after a backup:
 
 1. `supabase/migrations/0008_sales_module.sql`
 2. `supabase/migrations/0009_invoice_idempotency.sql` (re-run it if 0008 is ever re-run)
+3. `supabase/migrations/0010_restore_request_opportunity_triggers.sql` (restores the request to opportunity triggers of 0004 that were missing in the live database)
 
 Admins enable the module per user in `/team/[id]` under "Permisos de ventas". Tests: `npm test`.
