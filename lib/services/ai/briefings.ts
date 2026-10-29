@@ -24,7 +24,8 @@ export type BriefingSummary = { briefing_date: string; headline: string; generat
 const COLUMNS = "id, briefing_date, headline, summary, metrics, priorities, opportunities, wins, risks, changes, model, generated_at";
 const AGENT = "daily_sales";
 
-// Global briefing only (user_id is null). The list columns are nullable jsonb (changes can be missing on old rows), so they default to [].
+// Global briefing only (user_id is null). The older list columns are nullable jsonb, so they default to [];
+// `changes` is `not null default '[]'` and is only guarded against a non-array value.
 export function normalize(row: Record<string, unknown>): StoredBriefing {
   return {
     ...row,

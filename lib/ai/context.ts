@@ -4,7 +4,8 @@ import type { AttentionItem } from "@/lib/sales/attention";
 import type { SalesReport } from "@/lib/sales/report";
 
 const LIST_CAP = 10;
-const ATTENTION_CAP = 25;
+/** Also the size the loader asks for, so a full list means it was probably cut. */
+export const ATTENTION_CAP = 25;
 const TOP_CUSTOMERS = 5;
 
 export type ContextSources = {
@@ -49,6 +50,8 @@ export type DailySalesContext = {
   periods: typeof PERIODS;
   metrics: BriefingMetrics;
   attention: { ref: string | null; kind: AttentionItem["kind"]; label: string; detail: string; amount: string | null }[];
+  /** True when the source filled the cap, so more items may be pending than listed. */
+  attention_truncated: boolean;
   recent_payments: { count: number; total: string; items: WithRef<ContextSources["recentPayments"]["items"][number]>[] };
   accepted_quotes: { count: number; total: string; items: WithRef<ContextSources["acceptedQuotes"]["items"][number]>[] };
   stale_opportunities: WithRef<ContextSources["staleOpportunities"][number]>[];
@@ -149,6 +152,7 @@ export function buildDailySalesContext(s: ContextSources) {
       detail: a.detail,
       amount: a.amount ?? null,
     })),
+    attention_truncated: s.attention.length >= ATTENTION_CAP,
     recent_payments: {
       count: s.recentPayments.count,
       total: s.recentPayments.total,

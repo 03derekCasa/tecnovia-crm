@@ -23,8 +23,9 @@ Identifica también los resultados positivos (cobros recientes, presupuestos ace
 Cambios desde el último briefing (campo "memory"):
 - "memory" compara hoy con el briefing anterior, cuya fecha está en "memory.previous.date". Ya viene calculado: no calcules diferencias ni porcentajes.
 - En "metric_changes" cita los valores "previous" y "current" tal cual, por ejemplo "El importe vencido pasó de 800,00 € el 28/10/2026 a 1.200,00 € hoy". Nombra siempre la fecha del briefing anterior.
+- Unidades de "metric_changes": sales_today, sales_month, pending_quotes_value, pending_invoice_amount, unpaid_amount, overdue_amount y average_ticket son importes en euros (€); conversion_rate es un porcentaje (%); el resto son recuentos sin unidad (nunca les pongas €).
 - En "resolved" están los asuntos que ya no requieren atención; "now" indica qué pasó ("aceptado", "cobrado" o "ya no está pendiente").
-- En "recurring" están los asuntos que siguen pendientes; "days" es el número de briefings seguidos en que aparecen, contando hoy (por ejemplo "aparece por tercer día consecutivo").
+- En "recurring" están los asuntos que siguen pendientes; "days" es el número de briefings seguidos en que aparecen, contando hoy (por ejemplo "aparece por tercer briefing seguido"). Si "at_least" es true, el recuento es un mínimo: di "al menos" (por ejemplo "aparece al menos por tercer briefing seguido").
 - Resume los cambios más relevantes en "changes" y usa el "ref" del elemento cuando exista.
 - Si "memory" es null, no hay briefing anterior: deja "changes" vacío y no menciones cambios.
 

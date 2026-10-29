@@ -54,8 +54,8 @@ export const modelBriefingSchema = z.object({
 
 export type ModelBriefing = z.infer<typeof modelBriefingSchema>;
 export type DailyPriority = z.infer<typeof priority>;
-export type DailyOpportunity = z.infer<typeof linkedItem>;
-export type DailyChange = z.infer<typeof linkedItem>;
+/** An opportunity or a change. */
+export type DailyLinkedItem = z.infer<typeof linkedItem>;
 export type DailyWin = z.infer<typeof win>;
 export type DailyRisk = z.infer<typeof risk>;
 
@@ -68,8 +68,8 @@ type Resolved<T extends { ref: string | null }> = Omit<T, "ref"> & {
   url: string | null;
 };
 export type ResolvedPriority = Resolved<DailyPriority>;
-export type ResolvedOpportunity = Resolved<DailyOpportunity>;
-export type ResolvedChange = Resolved<DailyChange>;
+export type ResolvedOpportunity = Resolved<DailyLinkedItem>;
+export type ResolvedChange = Resolved<DailyLinkedItem>;
 
 export type BriefingContent = {
   headline: string;

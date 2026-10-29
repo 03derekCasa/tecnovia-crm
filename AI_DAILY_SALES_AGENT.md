@@ -344,19 +344,23 @@ computed in code (`lib/ai/memory.ts`, pure function `buildBriefingMemory`) and s
 - `resolved`: attention items of the previous briefing that are no longer in today's attention list, with a status computed
   in code: `aceptado` (accepted quote), `cobrado` (paid invoice) or `ya no está pendiente`.
 - `recurring`: today's attention items that also appeared in consecutive previous briefings (`days` >= 2).
+- The attention list is capped at 25 and the context stores `attention_truncated`. When today's list is cut, `resolved`
+  keeps only `aceptado`/`cobrado`. A previous cut list without the ref stops the count and marks it `at_least`. A malformed
+  history row ends streaks, and the comparison uses the newest valid row.
 
 ### Caps
 
 - History read: the last 7 previous briefings (`loadHistory`). A history read error is logged and the run continues without memory.
 - `resolved` and `recurring`: 10 entries each.
 - Output `changes`: 5 entries, each with an optional `ref` resolved to an in-app link like opportunities.
-- History rows with an unexpected `raw_context` shape are ignored.
+- History rows with an unexpected `raw_context` shape never throw: they are not used for the comparison and end streaks.
 
 ### Storage and UI
 
 Migration `supabase/migrations/0013_ai_briefing_changes.sql` adds `ai_daily_sales_briefings.changes jsonb not null default '[]'`
 and recreates `save_ai_daily_sales_briefing` (keeping admin and service role access) to store it. Apply it like 0011 and
 0012 (backup, dry run between `begin;` and `rollback;`, then the real run). Old rows default to `[]`.
+Apply 0013 before deploying this code: the briefing reads select `changes` and fail without the column.
 
 `/sales/ai-briefing` shows the section "Cambios desde el último briefing" between Prioridades and Riesgos (empty:
 "Sin cambios destacados."). The dashboard card shows "N cambios desde el último briefing" when there are changes.

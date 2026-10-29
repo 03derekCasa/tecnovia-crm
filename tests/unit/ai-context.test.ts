@@ -54,6 +54,7 @@ describe("buildDailySalesContext", () => {
     expect(context.low_stock).toEqual([]);
     expect(context.top_customers).toEqual([]);
     expect(context.memory).toBeNull();
+    expect(context.attention_truncated).toBe(false);
     expect(refs.size).toBe(0);
   });
 
@@ -159,6 +160,7 @@ describe("buildDailySalesContext", () => {
     };
     const { context } = buildDailySalesContext(s);
     expect(context.attention).toHaveLength(25);
+    expect(context.attention_truncated).toBe(true);
     expect(context.accepted_quotes).toMatchObject({ count: 37, total: "37.00" });
     expect(context.accepted_quotes.items).toHaveLength(10);
     expect(context.low_stock).toHaveLength(10);

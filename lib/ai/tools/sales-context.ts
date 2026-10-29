@@ -1,7 +1,7 @@
 import "server-only";
 import Decimal from "decimal.js";
 import { differenceInCalendarDays, parseISO } from "date-fns";
-import { buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
+import { ATTENTION_CAP, buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
 import type { PreviousBriefing } from "@/lib/ai/memory";
 import { toMoneyString } from "@/lib/sales/money";
 import { madridDayStartUtc } from "@/lib/sales/pending";
@@ -12,7 +12,6 @@ import { fetchAttentionItems, fetchSalesReport, rows } from "@/lib/services/sale
 import type { Db } from "@/lib/supabase/server";
 
 const WINDOW_DAYS = 6;
-const ATTENTION_LIMIT = 25;
 const TOP_QUOTES = 5;
 const TOP_PAYMENTS = 5;
 const STALE_LIMIT = 10;
@@ -139,7 +138,7 @@ export async function loadDailySalesContext(supabase: Db, permissions: SalesPerm
   const today = madridToday();
   const [report, attention, salesToday, recentPayments, acceptedQuotes, staleOpportunities, lowStock, history] = await Promise.all([
     fetchSalesReport(supabase),
-    fetchAttentionItems(supabase, permissions, ATTENTION_LIMIT),
+    fetchAttentionItems(supabase, permissions, ATTENTION_CAP),
     loadSalesToday(supabase, today),
     loadRecentPayments(supabase, today),
     loadAcceptedQuotes(supabase, today),

@@ -24,13 +24,21 @@ const today = (s: ContextSources) => {
   return { context, metrics };
 };
 
-const previous = (date: string, refs: string[], metrics: Record<string, unknown> = {}): PreviousBriefing => ({
+const previous = (date: string, refs: string[], metrics: Record<string, unknown> = {}, truncated = false): PreviousBriefing => ({
   briefing_date: date,
   headline: `Briefing ${date}`,
   priorities: [{ title: "Cobrar F-1" }, { title: "Revisar P-2" }],
   metrics,
-  raw_context: { attention: refs.map((ref) => ({ ref, label: `Prev ${ref}`, kind: "OVERDUE_INVOICE" })) },
+  raw_context: {
+    attention: refs.map((ref) => ({ ref, label: `Prev ${ref}`, kind: "OVERDUE_INVOICE" })),
+    attention_truncated: truncated,
+  },
 });
+
+const truncatedToday = (s: ContextSources) => {
+  const t = today(s);
+  return { ...t, context: { ...t.context, attention_truncated: true } };
+};
 
 describe("buildBriefingMemory", () => {
   it("no history gives null", () => {
@@ -88,9 +96,43 @@ describe("buildBriefingMemory", () => {
       previous("2026-10-26", ["invoice:a", "invoice:b"]),
     ]);
     expect(memory?.recurring).toEqual([
-      { ref: "invoice:b", label: "L /sales/invoices/b", days: 4 },
-      { ref: "invoice:a", label: "L /sales/invoices/a", days: 2 },
+      { ref: "invoice:b", label: "L /sales/invoices/b", days: 4, at_least: false },
+      { ref: "invoice:a", label: "L /sales/invoices/a", days: 2, at_least: false },
     ]);
+  });
+
+  it("a cut list today only reports accepted or paid items as resolved", () => {
+    const s = sources();
+    s.acceptedQuotes = {
+      count: 1,
+      total: "5.00",
+      items: [{ id: "q1", number: "P-1", customer_name: null, total: "5.00", accepted_at: "2026-10-29T08:00:00Z" }],
+    };
+    const memory = buildBriefingMemory(truncatedToday(s), [previous("2026-10-28", ["quote:q1", "order:o1"])]);
+    expect(memory?.resolved).toEqual([{ ref: "quote:q1", label: "Prev quote:q1", now: "aceptado" }]);
+  });
+
+  it("a cut previous list without the ref stops the count as a minimum", () => {
+    const memory = buildBriefingMemory(today(sources(["/sales/invoices/a", "/sales/invoices/b"])), [
+      previous("2026-10-28", ["invoice:a", "invoice:b"]),
+      previous("2026-10-27", ["invoice:b"], {}, true),
+      previous("2026-10-26", ["invoice:a"]),
+    ]);
+    expect(memory?.recurring).toEqual([
+      { ref: "invoice:b", label: "L /sales/invoices/b", days: 3, at_least: false },
+      { ref: "invoice:a", label: "L /sales/invoices/a", days: 2, at_least: true },
+    ]);
+  });
+
+  it("a malformed newest row is skipped for the comparison but ends the streaks", () => {
+    const broken = { briefing_date: "2026-10-28", headline: "Roto", priorities: null, metrics: null, raw_context: null };
+    const memory = buildBriefingMemory(today(sources(["/sales/invoices/a"])), [
+      broken as PreviousBriefing,
+      previous("2026-10-27", ["invoice:a"], { overdue_count: 5 }),
+    ]);
+    expect(memory?.previous.date).toBe("2026-10-27");
+    expect(memory?.metric_changes).toEqual([{ metric: "overdue_count", previous: 5, current: 2 }]);
+    expect(memory?.recurring).toEqual([]);
   });
 
   it("malformed history items are ignored", () => {
