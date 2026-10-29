@@ -9,8 +9,7 @@ const empty = (): ContextSources => ({
   attention: [],
   salesToday: { count: 0, total: "0.00" },
   recentPayments: { count: 0, total: "0.00", items: [] },
-  acceptedQuotesCount: 0,
-  acceptedQuotes: [],
+  acceptedQuotes: { count: 0, total: "0.00", items: [] },
   staleOpportunitiesCount: 0,
   staleOpportunities: [],
   lowStock: [],
@@ -49,7 +48,7 @@ describe("buildDailySalesContext", () => {
     });
     expect(context.attention).toEqual([]);
     expect(context.recent_payments.items).toEqual([]);
-    expect(context.accepted_quotes).toEqual([]);
+    expect(context.accepted_quotes).toEqual({ count: 0, total: "0.00", items: [] });
     expect(context.stale_opportunities).toEqual([]);
     expect(context.low_stock).toEqual([]);
     expect(context.top_customers).toEqual([]);
@@ -126,14 +125,17 @@ describe("buildDailySalesContext", () => {
   it("lists are capped and counts keep the full size", () => {
     const s = empty();
     s.attention = Array.from({ length: 30 }, (_, i) => item(`/sales/invoices/i${i}`));
-    s.acceptedQuotes = Array.from({ length: 12 }, (_, i) => ({
-      id: `q${i}`,
-      number: `P-${i}`,
-      customer_name: null,
-      total: "1.00",
-      accepted_at: "2026-10-28T10:00:00Z",
-    }));
-    s.acceptedQuotesCount = 37;
+    s.acceptedQuotes = {
+      count: 37,
+      total: "37.00",
+      items: Array.from({ length: 12 }, (_, i) => ({
+        id: `q${i}`,
+        number: `P-${i}`,
+        customer_name: null,
+        total: "1.00",
+        accepted_at: "2026-10-28T10:00:00Z",
+      })),
+    };
     s.staleOpportunitiesCount = 23;
     s.lowStock = Array.from({ length: 12 }, (_, i) => ({
       id: `p${i}`,
@@ -155,7 +157,8 @@ describe("buildDailySalesContext", () => {
     };
     const { context } = buildDailySalesContext(s);
     expect(context.attention).toHaveLength(25);
-    expect(context.accepted_quotes).toHaveLength(10);
+    expect(context.accepted_quotes).toMatchObject({ count: 37, total: "37.00" });
+    expect(context.accepted_quotes.items).toHaveLength(10);
     expect(context.low_stock).toHaveLength(10);
     expect(context.recent_payments.items).toHaveLength(10);
     expect(context.counts).toEqual({

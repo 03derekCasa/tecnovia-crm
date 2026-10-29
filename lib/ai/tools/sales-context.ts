@@ -62,15 +62,19 @@ async function loadRecentPayments(today: string): Promise<ContextSources["recent
   };
 }
 
-async function loadAcceptedQuotes(today: string): Promise<{ items: ContextSources["acceptedQuotes"]; count: number }> {
+async function loadAcceptedQuotes(today: string): Promise<ContextSources["acceptedQuotes"]> {
   const r = await createServerSupabaseClient()
     .from("sales_quotes")
-    .select("id, number, customer_name, total, accepted_at", { count: "exact" })
+    .select("id, number, customer_name, total, accepted_at")
     .gte("accepted_at", madridDayStartUtc(today, -WINDOW_DAYS))
     .order("total", { ascending: false })
-    .limit(TOP_QUOTES);
+    .limit(ROW_LIMIT);
   const quotes = rows(r as Result<{ id: string; number: string; customer_name: string | null; total: number | string; accepted_at: string }>);
-  return { items: quotes.map((q) => ({ ...q, total: toMoneyString(q.total) })), count: r.count ?? quotes.length };
+  return {
+    count: quotes.length,
+    total: sum(quotes.map((q) => q.total)).toFixed(2),
+    items: quotes.slice(0, TOP_QUOTES).map((q) => ({ ...q, total: toMoneyString(q.total) })),
+  };
 }
 
 async function loadStaleOpportunities(today: string): Promise<{ items: ContextSources["staleOpportunities"]; count: number }> {
@@ -135,8 +139,7 @@ export async function loadDailySalesContext(): Promise<ReturnType<typeof buildDa
     attention,
     salesToday,
     recentPayments,
-    acceptedQuotes: acceptedQuotes.items,
-    acceptedQuotesCount: acceptedQuotes.count,
+    acceptedQuotes,
     staleOpportunities: staleOpportunities.items,
     staleOpportunitiesCount: staleOpportunities.count,
     lowStock,

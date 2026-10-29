@@ -16,9 +16,12 @@ export type ContextSources = {
     total: string;
     items: { invoice_id: string; invoice_number: string; customer_name: string | null; amount: string; payment_date: string }[];
   };
-  /** Full number of accepted quotes in the window; `acceptedQuotes` is capped. */
-  acceptedQuotesCount: number;
-  acceptedQuotes: { id: string; number: string; customer_name: string | null; total: string; accepted_at: string }[];
+  /** `count` and `total` cover every accepted quote in the window; `items` is the capped top list. */
+  acceptedQuotes: {
+    count: number;
+    total: string;
+    items: { id: string; number: string; customer_name: string | null; total: string; accepted_at: string }[];
+  };
   /** Full number of stale opportunities; `staleOpportunities` is capped. */
   staleOpportunitiesCount: number;
   staleOpportunities: { id: string; title: string; stage: string; value: string; request_id: string | null; days_idle: number }[];
@@ -44,7 +47,7 @@ export type DailySalesContext = {
   metrics: BriefingMetrics;
   attention: { ref: string | null; kind: AttentionItem["kind"]; label: string; detail: string; amount: string | null }[];
   recent_payments: { count: number; total: string; items: WithRef<ContextSources["recentPayments"]["items"][number]>[] };
-  accepted_quotes: WithRef<ContextSources["acceptedQuotes"][number]>[];
+  accepted_quotes: { count: number; total: string; items: WithRef<ContextSources["acceptedQuotes"]["items"][number]>[] };
   stale_opportunities: WithRef<ContextSources["staleOpportunities"][number]>[];
   low_stock: WithRef<ContextSources["lowStock"][number]>[];
   top_customers: { name: string; invoiced: string }[];
@@ -119,10 +122,14 @@ export function buildDailySalesContext(s: ContextSources) {
         }),
       })),
     },
-    accepted_quotes: s.acceptedQuotes.slice(0, LIST_CAP).map((q) => ({
-      ...q,
-      ref: register(`quote:${q.id}`, { entity_type: "quote", entity_id: q.id, url: `/sales/quotes/${q.id}` }),
-    })),
+    accepted_quotes: {
+      count: s.acceptedQuotes.count,
+      total: s.acceptedQuotes.total,
+      items: s.acceptedQuotes.items.slice(0, LIST_CAP).map((q) => ({
+        ...q,
+        ref: register(`quote:${q.id}`, { entity_type: "quote", entity_id: q.id, url: `/sales/quotes/${q.id}` }),
+      })),
+    },
     stale_opportunities: s.staleOpportunities.slice(0, LIST_CAP).map((o) => ({
       ...o,
       ref: register(`opportunity:${o.id}`, {
@@ -139,7 +146,7 @@ export function buildDailySalesContext(s: ContextSources) {
     counts: {
       attention: s.attention.length,
       recent_payments: s.recentPayments.count,
-      accepted_quotes: s.acceptedQuotesCount,
+      accepted_quotes: s.acceptedQuotes.count,
       stale_opportunities: s.staleOpportunitiesCount,
       low_stock: s.lowStock.length,
     },

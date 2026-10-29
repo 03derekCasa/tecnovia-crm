@@ -95,14 +95,14 @@ There is no tool calling: the context is built before the call with fixed read q
 | `getAttentionItems(25)` (reused) | overdue/partial invoices, quotes expiring or expired, orders to invoice, opportunities without a quote, customers with pending documents |
 | `loadSalesToday` | non-cancelled `invoices` with `issue_date` = today: count and total |
 | `loadRecentPayments` | `payments` with `voided_at is null` in the last 7 days (today and the 6 before): count, total, top 5 by amount |
-| `loadAcceptedQuotes` | `sales_quotes` accepted in the last 7 days, top 5 by total |
+| `loadAcceptedQuotes` | `sales_quotes` accepted in the last 7 days: `count` and `total` over every row (like recent payments), plus the top 5 by total as `items` |
 | `loadStaleOpportunities` | `opportunities` not WON/LOST with `updated_at` before the 7-day window, oldest 10, with `days_idle` |
 | `loadLowStock` | active `products` with `track_stock` at or below `minimum_stock` (`isLowStock`), first 10 |
 
 Dates use `madridToday()`. Every listed record carries a `ref` (`invoice:<uuid>`, `quote:<uuid>`, `order:<uuid>`,
 `opportunity:<uuid>`, `product:<uuid>`, `customer:contact|company:<uuid>`). Attention opportunities use the ref `opportunity-request:<request_id>` (their `entity_id` is the request id, not an opportunity id).
 The context also has `periods`, fixed Spanish labels for the window of each figure (today, current month, last 7 days, last 12 months). Lists are capped at 10 and the context also carries
-`counts` with the full totals (exact counts for accepted quotes and stale opportunities). An empty CRM gives a valid context (zeros and empty lists). The stored `metrics` are the system figures, never asked from
+`counts` with the full totals (accepted quotes: `count`, `total` and top `items`; stale opportunities: exact count). Totals are always computed in code, never by the model. An empty CRM gives a valid context (zeros and empty lists). The stored `metrics` are the system figures, never asked from
 the model: `sales_today`, `sales_today_count`, `sales_month`, `pending_quotes`, `pending_quotes_value`, `pending_invoice_amount`,
 `orders_to_invoice`, `unpaid_amount`, `overdue_amount`, `overdue_count`, `average_ticket`, `conversion_rate`.
 
