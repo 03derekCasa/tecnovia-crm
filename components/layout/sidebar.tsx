@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { clsx } from "clsx";
@@ -107,9 +108,7 @@ function buildGroups(role: AppRole, sales: SalesPermissions): NavGroup[] {
 function Brand({ expanded = true }: { expanded?: boolean }) {
   return (
     <Link href="/dashboard" className="flex h-12 items-center gap-3 px-3">
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-[12px] bg-[#111116] text-sm font-black text-white shadow-sm">
-        T
-      </span>
+      <Image src="/brand/tecnovia-mark.png" alt="Tecnovia" width={36} height={36} className="h-9 w-9 shrink-0 rounded-[12px] shadow-sm" />
       <span className={clsx("sidebar-copy min-w-0", expanded && "sidebar-copy-force")}> 
         <span className="block truncate text-sm font-bold tracking-[-0.02em] text-[#111116]">Tecnovia</span>
         <span className="block truncate text-[9px] font-bold uppercase tracking-[.18em] text-[#8A8996]">Workspace</span>

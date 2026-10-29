@@ -24,14 +24,16 @@ export function HeaderWrapper({
   role,
   userEmail,
   userName,
+  avatarUrl,
   onMenuClick,
 }: {
   role: AppRole;
   userEmail?: string;
   userName?: string;
+  avatarUrl?: string | null;
   onMenuClick?: () => void;
 }) {
   const pathname = usePathname();
   const base = "/" + pathname.split("/")[1];
-  return <Header title={TITLES[base] ?? "Workspace"} role={role} userEmail={userEmail} userName={userName} onMenuClick={onMenuClick} />;
+  return <Header title={TITLES[base] ?? "Workspace"} role={role} userEmail={userEmail} userName={userName} avatarUrl={avatarUrl} onMenuClick={onMenuClick} />;
 }
