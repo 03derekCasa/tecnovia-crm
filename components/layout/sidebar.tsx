@@ -96,10 +96,14 @@ const SALES_ITEMS: NavItem[] = [
   { href: "/sales/pending", label: "Pendientes", icon: ListTodo },
 ];
 
+const AI_BRIEFING_ITEM: NavItem = { href: "/sales/ai-briefing", label: "Briefing IA", icon: Sparkles };
+
 function buildGroups(role: AppRole, sales: SalesPermissions): NavGroup[] {
   const groups = role === "ADMIN" ? [...ADMIN_NAV] : [...EMPLOYEE_NAV];
   if (!sales.canSell) return groups;
-  const salesGroup: NavGroup = { label: "Ventas", items: SALES_ITEMS.filter((item) => !item.requires || sales[item.requires]) };
+  const items = SALES_ITEMS.filter((item) => !item.requires || sales[item.requires]);
+  if (role === "ADMIN") items.push(AI_BRIEFING_ITEM);
+  const salesGroup: NavGroup = { label: "Ventas", items };
   // Admins see Ventas right after "CRM"; sellers right after "Mi espacio".
   groups.splice(role === "ADMIN" ? 2 : groups.length, 0, salesGroup);
   return groups;

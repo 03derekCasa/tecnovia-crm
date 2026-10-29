@@ -373,7 +373,8 @@ Out of scope for this MVP (the structure allows them):
 
 ## 13. AI agents analysis (section 41)
 
-No AI agent is implemented. Every agent below only proposes actions: anything that sends a message, changes an amount or changes a
+The only AI agent implemented is the read-only daily sales briefing for admins (see `AI_DAILY_SALES_AGENT.md`); none of the agents
+below is implemented. Every agent below only proposes actions: anything that sends a message, changes an amount or changes a
 status needs human approval. An `audit_log` table (who or which agent proposed what, on which record, with which data, who approved,
 when, result) is a prerequisite and does not exist yet. Agents should read through the same RLS-protected session client, with the
 permissions of the person they work for, never with the service role.

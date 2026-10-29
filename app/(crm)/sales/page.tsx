@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Decimal from "decimal.js";
 import { AlertTriangle, BadgePercent, CheckCircle2, CircleAlert, Clock3, FileText, KanbanSquare, Plus, ReceiptText, ShoppingCart, Wallet } from "lucide-react";
+import { BriefingCard } from "@/components/ai/briefing-card";
 import { BarChart, RankList } from "@/components/sales/charts";
 import { Card, StatCard } from "@/components/ui/card";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -54,6 +55,7 @@ export default async function SalesHomePage() {
     return (
       <div className="space-y-5">
         {header}
+        {isAdmin && <BriefingCard />}
         <EmptyState
           icon={<FileText size={20} />}
           title="Todavía no hay datos de ventas"
@@ -84,6 +86,8 @@ export default async function SalesHomePage() {
         <StatCard label="Conversión" value={percent(kpis.conversion_rate)} hint="Presupuestos aceptados, últimos 12 meses" icon={<BadgePercent size={17} />} accent="green" />
         {isAdmin && <StatCard label="Pipeline abierto" value={formatMoney(kpis.pipeline_value)} hint="Oportunidades en curso" icon={<KanbanSquare size={17} />} accent="blue" />}
       </section>
+
+      {isAdmin && <BriefingCard />}
 
       <Card className="p-5">
         <h3 className="text-sm font-bold text-[#111116]">Requiere tu atención</h3>
