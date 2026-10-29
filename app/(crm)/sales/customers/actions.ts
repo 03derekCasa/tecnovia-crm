@@ -17,7 +17,7 @@ const quickCreateSchema = z
     taxId: z.string().trim().max(50).optional().default(""),
     kind: z.enum(["contact", "company"]),
   })
-  .refine((v) => v.kind !== "contact" || v.email !== "", { path: ["email"], message: "El email es obligatorio" });
+  .refine((v) => v.kind !== "contact" || v.email !== "", { path: ["email"], error: "El email es obligatorio" });
 
 type QuickCreateInput = z.input<typeof quickCreateSchema>;
 
