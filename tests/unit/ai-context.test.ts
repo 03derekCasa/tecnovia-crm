@@ -9,7 +9,9 @@ const empty = (): ContextSources => ({
   attention: [],
   salesToday: { count: 0, total: "0.00" },
   recentPayments: { count: 0, total: "0.00", items: [] },
+  acceptedQuotesCount: 0,
   acceptedQuotes: [],
+  staleOpportunitiesCount: 0,
   staleOpportunities: [],
   lowStock: [],
 });
@@ -122,6 +124,8 @@ describe("buildDailySalesContext", () => {
       total: "1.00",
       accepted_at: "2026-10-28T10:00:00Z",
     }));
+    s.acceptedQuotesCount = 37;
+    s.staleOpportunitiesCount = 23;
     s.lowStock = Array.from({ length: 12 }, (_, i) => ({
       id: `p${i}`,
       name: `Product ${i}`,
@@ -148,8 +152,8 @@ describe("buildDailySalesContext", () => {
     expect(context.counts).toEqual({
       attention: 30,
       recent_payments: 12,
-      accepted_quotes: 12,
-      stale_opportunities: 0,
+      accepted_quotes: 37,
+      stale_opportunities: 23,
       low_stock: 12,
     });
     expect(context.low_stock[0]?.ref).toBe("product:p0");

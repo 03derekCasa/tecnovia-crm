@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { maskKey, readAiConfig } from "@/lib/ai/config";
+import { readAiConfig } from "@/lib/ai/config";
 
 const base = { NODE_ENV: "test" as const, AI_ENABLED: "true", OPENROUTER_API_KEY: "sk-or-secret-1234" };
 
@@ -46,13 +46,5 @@ describe("readAiConfig", () => {
     expect(f({ AI_FALLBACK_MODEL: "" })).toBeNull();
     expect(f({ AI_MODEL: "a/b", AI_FALLBACK_MODEL: "a/b" })).toBeNull();
     expect(f({ AI_FALLBACK_MODEL: "openrouter/free" })).toBeNull();
-  });
-});
-
-describe("maskKey", () => {
-  it("never shows the full key", () => {
-    const masked = maskKey("sk-or-secret-1234");
-    expect(masked).toBe("sk-…1234");
-    expect(masked).not.toContain("secret");
   });
 });

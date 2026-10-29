@@ -106,6 +106,12 @@ describe("callModel", () => {
     expect((await kindOf(fakeFetch(200, { choices: [] }))).kind).toBe("BAD_RESPONSE");
   });
 
+  it("empty answer text is UNAVAILABLE so the fallback can run", async () => {
+    for (const content of ["", "  \n"]) {
+      expect((await kindOf(fakeFetch(200, { choices: [{ message: { content } }] }))).kind).toBe("UNAVAILABLE");
+    }
+  });
+
   it("200 with error object is BAD_RESPONSE", async () => {
     const e = await kindOf(fakeFetch(200, { error: { code: 500, message: "provider failed" } }));
     expect(e.kind).toBe("BAD_RESPONSE");

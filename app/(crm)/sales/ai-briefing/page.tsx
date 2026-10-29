@@ -3,7 +3,7 @@ import { AlertTriangle, BadgePercent, CheckCircle2, FileText, Receipt, ReceiptTe
 import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button";
 import { PriorityLabel, PriorityRow } from "@/components/ai/priority-label";
 import { Card, StatCard } from "@/components/ui/card";
-import { dayLabel, ENTITY_LINK_LABEL, madridTime } from "@/lib/ai/briefing-view";
+import { dayLabel, ENTITY_LINK_LABEL, isInternalPath, madridTime } from "@/lib/ai/briefing-view";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/sales/money";
 import { formatDocumentDate, madridToday } from "@/lib/sales/status";
@@ -114,7 +114,7 @@ export default async function AiBriefingPage({ searchParams }: { searchParams: {
                   <li key={i} className="py-3">
                     <p className="text-xs font-bold text-[#111116]">{o.title}</p>
                     <p className="text-xs text-[#55545F]">{o.description}</p>
-                    {o.url && o.entity_type && (
+                    {isInternalPath(o.url) && o.entity_type && (
                       <Link href={o.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
                         {ENTITY_LINK_LABEL[o.entity_type]}
                       </Link>

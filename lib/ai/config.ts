@@ -23,7 +23,3 @@ export function readAiConfig(
     config: { apiKey, model, fallbackModel: fallback === model ? null : fallback, timeoutMs },
   };
 }
-
-export function maskKey(key: string): string {
-  return `sk-…${key.slice(-4)}`;
-}

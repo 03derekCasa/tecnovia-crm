@@ -57,6 +57,8 @@ function setup(opts: {
   loadContext?: AgentDeps["loadContext"];
   /** Fake clock: milliseconds each model call takes, in call order. */
   durations?: number[];
+  /** Fake clock: milliseconds the context load takes. */
+  loadMs?: number;
   timeoutMs?: number;
 }) {
   const clock = { t: 0 };
@@ -78,7 +80,12 @@ function setup(opts: {
   const deps: AgentDeps = {
     config: { apiKey: "k", model: "primary", fallbackModel: opts.fallbackModel ?? null, timeoutMs: opts.timeoutMs ?? 1000 },
     store,
-    loadContext: opts.loadContext ?? (async () => ({ context: { date: "2026-10-29", metrics } as never, refs, metrics })),
+    loadContext:
+      opts.loadContext ??
+      (async () => {
+        clock.t += opts.loadMs ?? 0;
+        return { context: { date: "2026-10-29", metrics } as never, refs, metrics };
+      }),
     callModel: callModel as unknown as AgentDeps["callModel"],
     systemPrompt: "SYSTEM",
     now: () => clock.t,
@@ -255,6 +262,18 @@ describe("run time budget", () => {
     expect((await runDailySalesAgent(deps)).ok).toBe(true);
     expect(timeoutOf(callModel, 0)).toBe(45000);
     expect(timeoutOf(callModel, 1)).toBeLessThanOrEqual(20000);
+  });
+
+  it("counts the context load against the budget", async () => {
+    const { deps, callModel } = setup({ loadMs: 20000, timeoutMs: 45000 });
+    expect((await runDailySalesAgent(deps)).ok).toBe(true);
+    expect(timeoutOf(callModel, 0)).toBe(30000);
+  });
+
+  it("fails without a model call when loading used the whole budget", async () => {
+    const { deps, callModel } = setup({ loadMs: 48000 });
+    expect(await runDailySalesAgent(deps)).toMatchObject({ ok: false, code: "MODEL_FAILED" });
+    expect(callModel).not.toHaveBeenCalled();
   });
 
   it("skips the repair when the budget is exhausted", async () => {

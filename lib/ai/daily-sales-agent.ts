@@ -64,7 +64,7 @@ const AUTH_MESSAGE = "La clave de OpenRouter no es válida.";
 const INVALID_JSON_MESSAGE = "La IA devolvió una respuesta no válida. Se mantiene el último briefing.";
 const DB_ERROR_MESSAGE = "No se pudo guardar el briefing.";
 const CONTEXT_MESSAGE = "No se pudieron cargar los datos del CRM.";
-/** The route allows 60 s; leave headroom for loading the context and saving. */
+/** The route allows 60 s; leave headroom for the final save and the response. */
 const RUN_BUDGET_MS = 50_000;
 /** A model call with less time than this left is not worth starting. */
 const MIN_CALL_MS = 5000;
@@ -116,6 +116,10 @@ const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.mess
 
 export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> {
   const { config, store } = deps;
+  const now = deps.now ?? Date.now;
+  // The budget covers the whole request: run start, context load, model calls and save.
+  const deadline = now() + RUN_BUDGET_MS;
+  const remainingMs = () => deadline - now();
 
   let runId: string;
   try {
@@ -133,13 +137,7 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
   let outputTokens = 0;
   let answeredModel: string | null = null;
 
-  const now = deps.now ?? Date.now;
-  // Starts counting just before the first model call.
-  let deadline: number | null = null;
-  const remainingMs = () => (deadline === null ? RUN_BUDGET_MS : deadline - now());
-
   const call = async (model: string, messages: ChatMessage[]): Promise<ModelResponse> => {
-    deadline ??= now() + RUN_BUDGET_MS;
     const remaining = remainingMs();
     if (remaining < MIN_CALL_MS) throw new ModelError("TIMEOUT", "Run time budget exhausted");
     attempts += 1;

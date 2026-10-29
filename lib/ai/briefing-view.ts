@@ -1,6 +1,9 @@
 import type { EntityType, PRIORITY_LEVELS } from "@/lib/ai/schemas";
 import { addDaysToDate, formatDocumentDate, madridToday } from "@/lib/sales/status";
 
+/** Stored urls are only linked when they are in-app paths ("/x", not "//host" or "javascript:"). */
+export const isInternalPath = (url: string | null): url is string => !!url && url.startsWith("/") && !url.startsWith("//");
+
 type PriorityLevel = (typeof PRIORITY_LEVELS)[number];
 
 export const PRIORITY_DISPLAY: Record<PriorityLevel, { label: "Crítica" | "Alta" | "Media" | "Baja"; tone: "clay" | "attention" | "neutral" }> = {

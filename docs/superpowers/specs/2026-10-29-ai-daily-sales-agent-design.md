@@ -88,11 +88,11 @@ Model returns only JSON:
 - Parsing: strip a ```json fence if present, `JSON.parse`, Zod `safeParse`. On failure: log, send one repair request (previous
   answer + the Zod issues), validate again. Second failure: run marked FAILED with error `INVALID_JSON`. At most 3 model calls per
   run (primary, fallback on availability error, one repair).
-- Request uses `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_tokens` capped. No reasoning is stored.
+- Request uses `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens` capped. No reasoning is stored.
 
 ## Model call and fallback
 
-- `POST https://openrouter.ai/api/v1/chat/completions`, headers `Authorization: Bearer <key>`, `HTTP-Referer`, `X-Title`.
+- `POST https://openrouter.ai/api/v1/chat/completions`, headers `Authorization: Bearer <key>`, `X-Title`.
 - Timeout `AI_TIMEOUT_MS` (default 45000) with `AbortSignal.timeout`. The route sets `maxDuration = 60`.
 - Error classes: `AUTH` (401/403: no fallback), `UNAVAILABLE` (404 model, 408, 429, 5xx, network), `TIMEOUT`, `BAD_RESPONSE`.
 - `UNAVAILABLE` or `TIMEOUT` on the primary and `AI_FALLBACK_MODEL` set: exactly one call to the fallback. No loops.

@@ -66,10 +66,10 @@ Vercel project settings) by hand. Do not commit values.
 - One OpenAI-compatible call: `POST https://openrouter.ai/api/v1/chat/completions` with `Authorization: Bearer <key>`,
   `X-Title: Tecnovia CRM`, `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 2000`.
 - Error classes (`ModelError.kind`): `AUTH` (401, 403), `UNAVAILABLE` (402, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
-  `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, empty content). Provider messages are redacted of the key.
+  `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, missing content). An empty answer text is `UNAVAILABLE`, so the fallback model can run when a reasoning model spends the whole output cap. Provider messages are redacted of the key.
 - Max 3 model calls per run: primary, one fallback (only on `UNAVAILABLE` or `TIMEOUT`, only if `AI_FALLBACK_MODEL` is set; never on
   `AUTH`), one repair. No loops. The repair call reuses the model that answered the first call.
-- Time budget: the run has `RUN_BUDGET_MS` = 50 s, counted from just before the first model call (the route allows
+- Time budget: the run has `RUN_BUDGET_MS` = 50 s, counted from the start of the run, before the run row is created (the route allows
   `maxDuration = 60`). Each call's timeout is `min(AI_TIMEOUT_MS, remaining time)`. A call with less than 5 s left (`MIN_CALL_MS`)
   is skipped: as the primary or fallback it ends the run as `MODEL_FAILED`; as the repair it is skipped and the run ends
   `INVALID_JSON`.
@@ -92,8 +92,9 @@ There is no tool calling: the context is built before the call with fixed read q
 | `loadLowStock` | active `products` with `track_stock` at or below `minimum_stock` (`isLowStock`), first 10 |
 
 Dates use `madridToday()`. Every listed record carries a `ref` (`invoice:<uuid>`, `quote:<uuid>`, `order:<uuid>`,
-`opportunity:<uuid>`, `product:<uuid>`, `customer:contact|company:<uuid>`). Lists are capped at 10 and the context also carries
-`counts`. An empty CRM gives a valid context (zeros and empty lists). The stored `metrics` are the system figures, never asked from
+`opportunity:<uuid>`, `product:<uuid>`, `customer:contact|company:<uuid>`). Attention opportunities use the ref `opportunity-request:<request_id>` (their `entity_id` is the request id, not an opportunity id).
+Lists are capped at 10 and the context also carries
+`counts` with the full totals (exact counts for accepted quotes and stale opportunities). An empty CRM gives a valid context (zeros and empty lists). The stored `metrics` are the system figures, never asked from
 the model: `sales_today`, `sales_today_count`, `sales_month`, `pending_quotes`, `pending_quotes_value`, `pending_invoice_amount`,
 `orders_to_invoice`, `unpaid_amount`, `overdue_amount`, `overdue_count`, `average_ticket`, `conversion_rate`.
 

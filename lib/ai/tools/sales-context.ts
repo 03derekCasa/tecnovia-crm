@@ -2,11 +2,10 @@ import "server-only";
 import Decimal from "decimal.js";
 import { differenceInCalendarDays, parseISO } from "date-fns";
 import { buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
-import { dbErrorMessage } from "@/lib/sales/errors";
 import { toMoneyString } from "@/lib/sales/money";
 import { madridDayStartUtc } from "@/lib/sales/pending";
 import { addDaysToDate, isLowStock, madridToday } from "@/lib/sales/status";
-import { getAttentionItems, getSalesReport } from "@/lib/services/sales/reports";
+import { getAttentionItems, getSalesReport, rows } from "@/lib/services/sales/reports";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const WINDOW_DAYS = 6;
@@ -18,12 +17,7 @@ const LOW_STOCK_LIMIT = 10;
 /** Rows read where a sum or a filter runs in code; the window or catalogue is small. */
 const ROW_LIMIT = 1000;
 
-type Result<T> = { data: T[] | null; error: { message: string } | null };
-
-function rows<T>(r: Result<T>): T[] {
-  if (r.error) throw new Error(dbErrorMessage(r.error));
-  return r.data ?? [];
-}
+type Result<T> = { data: T[] | null; error: { message: string } | null; count?: number | null };
 
 const sum = (values: (number | string)[]) =>
   values.reduce<Decimal>((acc, v) => acc.plus(String(v)), new Decimal(0));
@@ -68,33 +62,36 @@ async function loadRecentPayments(today: string): Promise<ContextSources["recent
   };
 }
 
-async function loadAcceptedQuotes(today: string): Promise<ContextSources["acceptedQuotes"]> {
+async function loadAcceptedQuotes(today: string): Promise<{ items: ContextSources["acceptedQuotes"]; count: number }> {
   const r = await createServerSupabaseClient()
     .from("sales_quotes")
-    .select("id, number, customer_name, total, accepted_at")
+    .select("id, number, customer_name, total, accepted_at", { count: "exact" })
     .gte("accepted_at", madridDayStartUtc(today, -WINDOW_DAYS))
     .order("total", { ascending: false })
     .limit(TOP_QUOTES);
-  return rows(r as Result<{ id: string; number: string; customer_name: string | null; total: number | string; accepted_at: string }>).map(
-    (q) => ({ ...q, total: toMoneyString(q.total) }),
-  );
+  const quotes = rows(r as Result<{ id: string; number: string; customer_name: string | null; total: number | string; accepted_at: string }>);
+  return { items: quotes.map((q) => ({ ...q, total: toMoneyString(q.total) })), count: r.count ?? quotes.length };
 }
 
-async function loadStaleOpportunities(today: string): Promise<ContextSources["staleOpportunities"]> {
+async function loadStaleOpportunities(today: string): Promise<{ items: ContextSources["staleOpportunities"]; count: number }> {
   const r = await createServerSupabaseClient()
     .from("opportunities")
-    .select("id, title, stage, value, request_id, updated_at")
+    .select("id, title, stage, value, request_id, updated_at", { count: "exact" })
     .not("stage", "in", "(WON,LOST)")
     .lt("updated_at", madridDayStartUtc(today, -WINDOW_DAYS))
     .order("updated_at")
     .limit(STALE_LIMIT);
-  return rows(
+  const opportunities = rows(
     r as Result<{ id: string; title: string; stage: string; value: number | string; request_id: string | null; updated_at: string }>,
-  ).map(({ updated_at, value, ...o }) => ({
-    ...o,
-    value: toMoneyString(value),
-    days_idle: differenceInCalendarDays(parseISO(today), parseISO(madridToday(new Date(updated_at)))),
-  }));
+  );
+  return {
+    items: opportunities.map(({ updated_at, value, ...o }) => ({
+      ...o,
+      value: toMoneyString(value),
+      days_idle: differenceInCalendarDays(parseISO(today), parseISO(madridToday(new Date(updated_at)))),
+    })),
+    count: r.count ?? opportunities.length,
+  };
 }
 
 async function loadLowStock(): Promise<ContextSources["lowStock"]> {
@@ -132,5 +129,16 @@ export async function loadDailySalesContext(): Promise<ReturnType<typeof buildDa
     loadStaleOpportunities(today),
     loadLowStock(),
   ]);
-  return buildDailySalesContext({ today, report, attention, salesToday, recentPayments, acceptedQuotes, staleOpportunities, lowStock });
+  return buildDailySalesContext({
+    today,
+    report,
+    attention,
+    salesToday,
+    recentPayments,
+    acceptedQuotes: acceptedQuotes.items,
+    acceptedQuotesCount: acceptedQuotes.count,
+    staleOpportunities: staleOpportunities.items,
+    staleOpportunitiesCount: staleOpportunities.count,
+    lowStock,
+  });
 }

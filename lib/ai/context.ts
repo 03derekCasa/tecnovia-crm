@@ -16,7 +16,11 @@ export type ContextSources = {
     total: string;
     items: { invoice_id: string; invoice_number: string; customer_name: string | null; amount: string; payment_date: string }[];
   };
+  /** Full number of accepted quotes in the window; `acceptedQuotes` is capped. */
+  acceptedQuotesCount: number;
   acceptedQuotes: { id: string; number: string; customer_name: string | null; total: string; accepted_at: string }[];
+  /** Full number of stale opportunities; `staleOpportunities` is capped. */
+  staleOpportunitiesCount: number;
   staleOpportunities: { id: string; title: string; stage: string; value: string; request_id: string | null; days_idle: number }[];
   lowStock: { id: string; name: string; sku: string | null; stock_quantity: string; minimum_stock: string }[];
 };
@@ -122,8 +126,8 @@ export function buildDailySalesContext(s: ContextSources) {
     counts: {
       attention: s.attention.length,
       recent_payments: s.recentPayments.count,
-      accepted_quotes: s.acceptedQuotes.length,
-      stale_opportunities: s.staleOpportunities.length,
+      accepted_quotes: s.acceptedQuotesCount,
+      stale_opportunities: s.staleOpportunitiesCount,
       low_stock: s.lowStock.length,
     },
   };

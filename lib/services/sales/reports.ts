@@ -14,7 +14,7 @@ const SOURCE_LIMIT = 100;
 
 type Result<T> = { data: T[] | null; error: { message: string } | null };
 
-function rows<T>(r: Result<T> | null): T[] {
+export function rows<T>(r: Result<T> | null): T[] {
   if (!r) return [];
   if (r.error) throw new Error(dbErrorMessage(r.error));
   return r.data ?? [];

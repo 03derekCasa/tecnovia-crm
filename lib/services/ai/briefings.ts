@@ -53,23 +53,33 @@ export async function getBriefingOverview(): Promise<BriefingOverview> {
 }
 
 export async function getBriefingByDate(date: string): Promise<StoredBriefing | null> {
-  const { data, error } = await createServerSupabaseClient()
-    .from("ai_daily_sales_briefings")
-    .select(COLUMNS)
-    .is("user_id", null)
-    .eq("briefing_date", date)
-    .maybeSingle();
-  if (error) throw new Error(error.message);
-  return data ? normalize(data) : null;
+  try {
+    const { data, error } = await createServerSupabaseClient()
+      .from("ai_daily_sales_briefings")
+      .select(COLUMNS)
+      .is("user_id", null)
+      .eq("briefing_date", date)
+      .maybeSingle();
+    if (error) throw error;
+    return data ? normalize(data) : null;
+  } catch (error) {
+    console.error("Daily sales briefing read failed", error);
+    return null;
+  }
 }
 
 export async function listRecentBriefings(days = 7): Promise<BriefingSummary[]> {
-  const { data, error } = await createServerSupabaseClient()
-    .from("ai_daily_sales_briefings")
-    .select("briefing_date, headline, generated_at")
-    .is("user_id", null)
-    .gte("briefing_date", addDaysToDate(madridToday(), -(days - 1)))
-    .order("briefing_date", { ascending: false });
-  if (error) throw new Error(error.message);
-  return data ?? [];
+  try {
+    const { data, error } = await createServerSupabaseClient()
+      .from("ai_daily_sales_briefings")
+      .select("briefing_date, headline, generated_at")
+      .is("user_id", null)
+      .gte("briefing_date", addDaysToDate(madridToday(), -(days - 1)))
+      .order("briefing_date", { ascending: false });
+    if (error) throw error;
+    return data ?? [];
+  } catch (error) {
+    console.error("Daily sales briefing history failed", error);
+    return [];
+  }
 }

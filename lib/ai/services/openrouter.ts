@@ -82,7 +82,9 @@ export async function callModel(input: {
   }
 
   const text = body?.choices?.[0]?.message?.content;
-  if (typeof text !== "string" || !text) throw new ModelError("BAD_RESPONSE", "Model returned no content", res.status);
+  if (typeof text !== "string") throw new ModelError("BAD_RESPONSE", "Model returned no content", res.status);
+  // Reasoning models can spend the whole output cap thinking; another model may still answer.
+  if (!text.trim()) throw new ModelError("UNAVAILABLE", "Model returned an empty answer", res.status);
 
   return {
     text,

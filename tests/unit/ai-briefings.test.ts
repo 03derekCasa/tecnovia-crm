@@ -10,8 +10,8 @@ vi.mock("@/lib/supabase/server", () => {
 });
 
 import { PRIORITY_LEVELS } from "@/lib/ai/schemas";
-import { dayLabel, lastGeneratedLabel, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
-import { getBriefingOverview } from "@/lib/services/ai/briefings";
+import { dayLabel, isInternalPath, lastGeneratedLabel, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
+import { getBriefingByDate, getBriefingOverview, listRecentBriefings } from "@/lib/services/ai/briefings";
 
 describe("lastGeneratedLabel", () => {
   it("says ayer with Madrid time", () => {
@@ -50,5 +50,26 @@ describe("getBriefingOverview", () => {
     await expect(getBriefingOverview()).resolves.toEqual({ latest: null, isToday: false, lastRun: null, unavailable: true });
     expect(spy).toHaveBeenCalled();
     spy.mockRestore();
+  });
+});
+
+describe("getBriefingByDate and listRecentBriefings", () => {
+  it("return empty values on db error instead of throwing", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    await expect(getBriefingByDate("2026-10-29")).resolves.toBeNull();
+    await expect(listRecentBriefings()).resolves.toEqual([]);
+    expect(spy).toHaveBeenCalledTimes(2);
+    spy.mockRestore();
+  });
+});
+
+describe("isInternalPath", () => {
+  it("accepts in-app paths only", () => {
+    expect(isInternalPath("/sales/invoices/abc")).toBe(true);
+    expect(isInternalPath("//evil.example")).toBe(false);
+    expect(isInternalPath("javascript:alert(1)")).toBe(false);
+    expect(isInternalPath("https://evil.example")).toBe(false);
+    expect(isInternalPath("")).toBe(false);
+    expect(isInternalPath(null)).toBe(false);
   });
 });

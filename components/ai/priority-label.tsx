@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { AlertTriangle, CircleAlert, Clock3, OctagonAlert } from "lucide-react";
-import { ENTITY_LINK_LABEL, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
+import { ENTITY_LINK_LABEL, isInternalPath, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
 import type { PRIORITY_LEVELS, ResolvedPriority } from "@/lib/ai/schemas";
 
 const ICONS: Record<(typeof PRIORITY_LEVELS)[number], typeof CircleAlert> = {
@@ -29,7 +29,7 @@ export function PriorityRow({ priority }: { priority: ResolvedPriority }) {
       <PriorityLabel level={priority.priority} />
       <p className="mt-1 text-xs font-bold text-[#111116]">{priority.title}</p>
       <p className="text-xs text-[#55545F]">{priority.description}</p>
-      {priority.url && priority.entity_type && (
+      {isInternalPath(priority.url) && priority.entity_type && (
         <Link href={priority.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
           {ENTITY_LINK_LABEL[priority.entity_type]}
         </Link>
