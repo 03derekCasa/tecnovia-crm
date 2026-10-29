@@ -1,0 +1,91 @@
+import { describe, expect, it } from "vitest";
+import {
+  formatZodIssues,
+  modelBriefingSchema,
+  parseModelJson,
+  resolveRefs,
+  type RefTarget,
+} from "@/lib/ai/schemas";
+
+const ID = "11111111-1111-1111-1111-111111111111";
+const priority = {
+  priority: "HIGH",
+  type: "OVERDUE_INVOICE",
+  title: "Cobrar factura",
+  description: "Vencida hace 5 dias",
+  suggested_action: "Llamar al cliente",
+  ref: `invoice:${ID}`,
+};
+const valid = { headline: "Hoy", summary: "Resumen", priorities: [priority] };
+
+describe("modelBriefingSchema", () => {
+  it("accepts a valid briefing", () => {
+    expect(modelBriefingSchema.safeParse(valid).success).toBe(true);
+  });
+
+  it("rejects unknown priority", () => {
+    const bad = { ...valid, priorities: [{ ...priority, priority: "URGENT" }] };
+    expect(modelBriefingSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("caps arrays (9 priorities fails)", () => {
+    const bad = { ...valid, priorities: Array.from({ length: 9 }, () => priority) };
+    expect(modelBriefingSchema.safeParse(bad).success).toBe(false);
+  });
+
+  it("defaults missing arrays to []", () => {
+    const parsed = modelBriefingSchema.parse({ headline: "a", summary: "b" });
+    expect(parsed).toMatchObject({ priorities: [], opportunities: [], wins: [], risks: [] });
+  });
+});
+
+describe("parseModelJson", () => {
+  const obj = { a: 1 };
+  it("strips fences and prose", () => {
+    expect(parseModelJson('```json\n{"a":1}\n```')).toEqual(obj);
+    expect(parseModelJson('Aquí tienes: {"a":1} Saludos')).toEqual(obj);
+    expect(parseModelJson('  {"a":1}  ')).toEqual(obj);
+  });
+
+  it("throws INVALID_JSON on garbage", () => {
+    expect(() => parseModelJson("nada que ver")).toThrow("INVALID_JSON");
+    expect(() => parseModelJson("{roto")).toThrow("INVALID_JSON");
+  });
+});
+
+describe("resolveRefs", () => {
+  const refs = new Map<string, RefTarget>([
+    [`invoice:${ID}`, { entity_type: "invoice", entity_id: ID, url: `/sales/invoices/${ID}` }],
+  ]);
+
+  it("links known refs", () => {
+    const out = resolveRefs(modelBriefingSchema.parse(valid), refs);
+    expect(out.priorities[0]).toMatchObject({
+      entity_type: "invoice",
+      entity_id: ID,
+      url: `/sales/invoices/${ID}`,
+    });
+    expect(out.priorities[0]).not.toHaveProperty("ref");
+  });
+
+  it("drops unknown refs and ignores model urls", () => {
+    const b = modelBriefingSchema.parse({
+      ...valid,
+      priorities: [{ ...priority, ref: "invoice:other", url: "https://evil.example" }],
+      opportunities: [{ title: "t", description: "d", ref: "opportunity:x" }],
+    });
+    const out = resolveRefs(b, refs);
+    expect(out.priorities[0]).toMatchObject({ entity_type: null, entity_id: null, url: null });
+    expect(out.opportunities[0]).toMatchObject({ entity_type: null, entity_id: null, url: null });
+  });
+});
+
+describe("formatZodIssues", () => {
+  it("lists paths", () => {
+    const r = modelBriefingSchema.safeParse({ headline: "", summary: "b", priorities: [{ ...priority, title: "" }] });
+    if (r.success) throw new Error("expected failure");
+    const text = formatZodIssues(r.error);
+    expect(text).toContain("headline:");
+    expect(text).toContain("priorities.0.title:");
+  });
+});
