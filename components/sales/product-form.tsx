@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -23,7 +22,7 @@ type Props = {
 export function ProductForm({ product, categories: initialCategories, defaultTaxRate }: Props) {
   const router = useRouter();
   const action = product ? updateProductAction.bind(null, product.id) : createProductAction;
-  const [state, formAction] = useFormState<ActionResult<{ id: string }> | null, FormData>(action, null);
+  const [state, formAction] = useActionState<ActionResult<{ id: string }> | null, FormData>(action, null);
   const [categories, setCategories] = useState(initialCategories);
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
   const [newCategory, setNewCategory] = useState<string | null>(null);

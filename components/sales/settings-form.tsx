@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveCompanySettingsAction, uploadLogoAction } from "@/app/(crm)/settings/actions";
@@ -47,7 +46,7 @@ function Field({ name, label, defaultValue, error, disabled, required, help, inp
 
 export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: CompanySettings; logoUrl: string | null; isAdmin: boolean }) {
   const router = useRouter();
-  const [state, formAction] = useFormState(saveCompanySettingsAction, null);
+  const [state, formAction] = useActionState(saveCompanySettingsAction, null);
   const [uploading, setUploading] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
   const readOnly = !isAdmin;
