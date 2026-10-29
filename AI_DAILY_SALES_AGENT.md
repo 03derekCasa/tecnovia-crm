@@ -1,6 +1,6 @@
 # AI daily sales agent - context
 
-Handover document for the daily sales briefing (Tramo 1, branch `feature/ai-daily-sales`; Tramo 2, the daily cron, branch `feature/ai-daily-sales-cron`).
+Handover document for the daily sales briefing (Tramo 1, branch `feature/ai-daily-sales`; Tramo 2, the daily cron, branch `feature/ai-daily-sales-cron`; Tramo 3, memory of the previous briefing, branch `feature/ai-briefing-memory`).
 It describes what exists in the code. When this file, the design spec
 (`docs/superpowers/specs/2026-10-29-ai-daily-sales-agent-design.md`) and the code disagree, the code and migration 0011 win.
 UI copy is Spanish (Spain); code, comments and docs are English.
@@ -247,9 +247,9 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
 - The failed-run notice on the dashboard compares `timestamptz` strings lexically (same PostgREST format, so it works).
 - A run left RUNNING by a crashed function blocks new runs for up to 5 minutes, then `start_ai_agent_run` closes it as `STALE`.
 
-## 15. Pending (Tramos 3-4)
+## 15. Pending (Tramo 4)
 
-Configuración -> IA screen, memory of previous briefings, tool calling, per-seller briefings (`user_id` is already in the table),
+Tramo 3 (memory of the previous briefing) is done, see section 17. Still pending: Configuración -> IA screen, tool calling, per-seller briefings (`user_id` is already in the table),
 cost estimation in money, and any agent that proposes or performs write actions (needs the `audit_log` described in
 `SALES_MODULE_CONTEXT.md` section 13).
 
@@ -329,3 +329,39 @@ curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/dail
 
 Without the header the answer is 401; a second call the same day answers `{ "skipped": true, ... }`.
 Unit tests: `tests/unit/ai-cron.test.ts`.
+
+## 17. Memory of the previous briefing (Tramo 3)
+
+The briefing can explain what changed since the previous one. The model never computes anything: every comparison is
+computed in code (`lib/ai/memory.ts`, pure function `buildBriefingMemory`) and sent to the model as `memory` in the context.
+
+### What is compared
+
+- Previous briefing: the most recent valid global briefing whose `briefing_date` is before today (Monday compares with
+  Friday; a failed or missing day is skipped). The text names that date. With no history, `memory` is `null` and the model
+  says nothing about changes.
+- `metric_changes`: every `BriefingMetrics` value that differs from the previous briefing (decimal comparison for money).
+- `resolved`: attention items of the previous briefing that are no longer in today's attention list, with a status computed
+  in code: `aceptado` (accepted quote), `cobrado` (paid invoice) or `ya no está pendiente`.
+- `recurring`: today's attention items that also appeared in consecutive previous briefings (`days` >= 2).
+- The attention list is capped at 25 and the context stores `attention_truncated`. When today's list is cut, `resolved`
+  keeps only `aceptado`/`cobrado`. A previous cut list without the ref stops the count and marks it `at_least`. A malformed
+  history row ends streaks, and the comparison uses the newest valid row.
+
+### Caps
+
+- History read: the last 7 previous briefings (`loadHistory`). A history read error is logged and the run continues without memory.
+- `resolved` and `recurring`: 10 entries each.
+- Output `changes`: 5 entries, each with an optional `ref` resolved to an in-app link like opportunities.
+- History rows with an unexpected `raw_context` shape never throw: they are not used for the comparison and end streaks.
+
+### Storage and UI
+
+Migration `supabase/migrations/0013_ai_briefing_changes.sql` adds `ai_daily_sales_briefings.changes jsonb not null default '[]'`
+and recreates `save_ai_daily_sales_briefing` (keeping admin and service role access) to store it. Apply it like 0011 and
+0012 (backup, dry run between `begin;` and `rollback;`, then the real run). Old rows default to `[]`.
+Apply 0013 before deploying this code: the briefing reads select `changes` and fail without the column.
+
+`/sales/ai-briefing` shows the section "Cambios desde el último briefing" between Prioridades and Riesgos (empty:
+"Sin cambios destacados."). The dashboard card shows "N cambios desde el último briefing" when there are changes.
+Unit tests: `tests/unit/ai-memory.test.ts` and `tests/unit/ai-briefings.test.ts`.

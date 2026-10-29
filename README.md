@@ -139,4 +139,7 @@ A Vercel Cron Job (`vercel.json`) calls `GET /api/cron/daily-sales-agent` on wee
 
 Local test: `curl -H "Authorization: Bearer $CRON_SECRET" http://localhost:3000/api/cron/daily-sales-agent`.
 
+The briefing also compares itself with the previous one ("Cambios desde el último briefing"). That needs migration `supabase/migrations/0013_ai_briefing_changes.sql`, applied after 0011 and 0012.
+Apply 0013 before deploying this code; without the `changes` column the briefing page and card show no briefing.
+
 Architecture, endpoint, errors, security and known limits are in [`AI_DAILY_SALES_AGENT.md`](./AI_DAILY_SALES_AGENT.md).

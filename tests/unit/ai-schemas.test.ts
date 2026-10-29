@@ -35,7 +35,14 @@ describe("modelBriefingSchema", () => {
 
   it("defaults missing arrays to []", () => {
     const parsed = modelBriefingSchema.parse({ headline: "a", summary: "b" });
-    expect(parsed).toMatchObject({ priorities: [], opportunities: [], wins: [], risks: [] });
+    expect(parsed).toMatchObject({ priorities: [], opportunities: [], wins: [], risks: [], changes: [] });
+  });
+
+  it("validates changes and caps them at 5", () => {
+    const change = { title: "Vencido sube", description: "De 800,00 € a 1.200,00 €" };
+    expect(modelBriefingSchema.parse({ ...valid, changes: [change] }).changes).toEqual([{ ...change, ref: null }]);
+    expect(modelBriefingSchema.safeParse({ ...valid, changes: Array.from({ length: 6 }, () => change) }).success).toBe(false);
+    expect(modelBriefingSchema.safeParse({ ...valid, changes: [{ ...change, title: "" }] }).success).toBe(false);
   });
 });
 
@@ -77,6 +84,21 @@ describe("resolveRefs", () => {
     const out = resolveRefs(b, refs);
     expect(out.priorities[0]).toMatchObject({ entity_type: null, entity_id: null, url: null });
     expect(out.opportunities[0]).toMatchObject({ entity_type: null, entity_id: null, url: null });
+  });
+
+  it("resolves changes like opportunities", () => {
+    const b = modelBriefingSchema.parse({
+      ...valid,
+      changes: [
+        { title: "Cobrada", description: "Ya cobrada", ref: `invoice:${ID}` },
+        { title: "Otra", description: "Sin enlace", ref: "invoice:other" },
+      ],
+    });
+    const out = resolveRefs(b, refs);
+    expect(out.changes).toEqual([
+      { title: "Cobrada", description: "Ya cobrada", entity_type: "invoice", entity_id: ID, url: `/sales/invoices/${ID}` },
+      { title: "Otra", description: "Sin enlace", entity_type: null, entity_id: null, url: null },
+    ]);
   });
 });
 
