@@ -9,7 +9,7 @@ function decimal({ min, max, minExclusive = false, maxDecimals }: DecimalOptions
   return z.string().transform((value, ctx) => {
     const parsed = parseDecimal(value);
     const fail = (message: string) => {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, message });
+      ctx.addIssue({ code: "custom", message });
       return z.NEVER;
     };
     if (parsed === null) return fail("Número no válido");
@@ -31,7 +31,7 @@ const quantity = decimal({ min: 0, max: 999999999.999, minExclusive: true, maxDe
 const stock = decimal({ min: 0, max: 999999999.999, maxDecimals: 3 });
 
 const optionalText = (max: number) => z.string().trim().max(max).optional().default("");
-const optionalUuid = z.string().uuid("Valor no válido").or(z.literal("")).optional().default("");
+const optionalUuid = z.uuid("Valor no válido").or(z.literal("")).optional().default("");
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha no válida");
 const optionalDate = isoDate.or(z.literal("")).optional().default("");
 
@@ -69,14 +69,14 @@ export const quoteSchema = z
   .object({
     id: optionalUuid,
     // Client idempotency key: a retried or double-clicked submit must not create two quotes.
-    requestId: z.string().uuid().optional(),
+    requestId: z.uuid().optional(),
     contactId: optionalUuid,
     companyId: optionalUuid,
     opportunityId: optionalUuid,
     salespersonId: optionalUuid,
     customerName: optionalText(200),
     customerTaxId: optionalText(50),
-    customerEmail: z.string().trim().email("Email no válido").max(200).or(z.literal("")).optional().default(""),
+    customerEmail: z.string().trim().pipe(z.email("Email no válido").max(200)).or(z.literal("")).optional().default(""),
     customerPhone: optionalText(40),
     customerAddress: optionalText(300),
     quoteDate: optionalDate,
@@ -87,18 +87,18 @@ export const quoteSchema = z
     lines: z.array(quoteLineSchema),
   })
   .refine((q) => q.contactId !== "" || q.companyId !== "", {
-    message: "Selecciona un contacto o una empresa",
+    error: "Selecciona un contacto o una empresa",
     path: ["contactId"],
   });
 
 export const invoiceFromOrderSchema = z
   .object({
-    orderId: z.string().uuid(),
+    orderId: z.uuid(),
     // Client idempotency key: a retried or double-clicked submit must not issue two invoices.
-    requestId: z.string().uuid().optional(),
+    requestId: z.uuid().optional(),
     // Every order line is sent so errors keep the form index; zero quantities leave the line out of the invoice.
     lines: z
-      .array(z.object({ orderLineId: z.string().uuid(), quantity: stock }))
+      .array(z.object({ orderLineId: z.uuid(), quantity: stock }))
       .transform((lines) => lines.filter((l) => !new Decimal(l.quantity).isZero()))
       .refine((lines) => lines.length > 0, "Indica la cantidad a facturar de al menos una línea"),
     issueDate: isoDate,
@@ -106,13 +106,13 @@ export const invoiceFromOrderSchema = z
     notes: optionalText(3000),
   })
   .refine((i) => i.dueDate >= i.issueDate, {
-    message: "El vencimiento no puede ser anterior a la emisión",
+    error: "El vencimiento no puede ser anterior a la emisión",
     path: ["dueDate"],
   });
 
 export const paymentSchema = z.object({
-  invoiceId: z.string().uuid(),
-  requestId: z.string().uuid().optional(),
+  invoiceId: z.uuid(),
+  requestId: z.uuid().optional(),
   amount: decimal({ min: 0, minExclusive: true, max: 9999999999.99, maxDecimals: 2 }),
   paymentDate: optionalDate,
   method: z.enum(["CASH", "CARD", "TRANSFER", "OTHER"]),
@@ -133,7 +133,7 @@ export const companySettingsSchema = z.object({
   city: optionalText(120),
   postalCode: optionalText(20),
   country: optionalText(100),
-  email: z.string().trim().email("Email no válido").max(200).or(z.literal("")).optional().default(""),
+  email: z.string().trim().pipe(z.email("Email no válido").max(200)).or(z.literal("")).optional().default(""),
   phone: optionalText(40),
   // The table requires at least one day of validity.
   quoteValidityDays: z.coerce.number().int("Debe ser un número entero").min(1).max(365),

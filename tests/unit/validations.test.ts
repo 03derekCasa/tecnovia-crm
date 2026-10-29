@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
 import { LOGO_SIZE_MESSAGE, LOGO_TYPE_MESSAGE, MAX_LOGO_BYTES, validateLogoFile } from "@/lib/sales/logo";
+import { companySchema } from "@/lib/validations/company";
+import { contactSchema } from "@/lib/validations/contact";
+import { publicRequestSchema } from "@/lib/validations/publicRequest";
 import {
   companySettingsSchema,
   invoiceFromOrderSchema,
@@ -58,16 +62,19 @@ describe("productSchema", () => {
   });
 });
 
+const settingsBase = {
+  tradeName: "Tecnovia",
+  quoteValidityDays: "30",
+  invoiceDueDays: "30",
+  defaultTaxRate: "21",
+  quotePrefix: "Q",
+  orderPrefix: "SO",
+  invoicePrefix: "INV",
+};
+const publicBase = { firstName: "Ana", email: "a@b.com", subject: "Hola", message: "Texto" };
+
 describe("companySettingsSchema", () => {
-  const base = {
-    tradeName: "Tecnovia",
-    quoteValidityDays: "30",
-    invoiceDueDays: "30",
-    defaultTaxRate: "21",
-    quotePrefix: "Q",
-    orderPrefix: "SO",
-    invoicePrefix: "INV",
-  };
+  const base = settingsBase;
 
   it("validates prefixes and ranges", () => {
     expect(companySettingsSchema.safeParse(base).success).toBe(true);
@@ -146,5 +153,84 @@ describe("validateLogoFile", () => {
     expect(validateLogoFile({ type: "image/webp", size: 1000 })).toBe(LOGO_TYPE_MESSAGE);
     expect(LOGO_TYPE_MESSAGE).toBe("El logo debe ser una imagen PNG o JPG.");
     expect(validateLogoFile({ type: "image/png", size: MAX_LOGO_BYTES + 1 })).toBe(LOGO_SIZE_MESSAGE);
+  });
+});
+
+describe("email fields", () => {
+  it('company email accepts "" and rejects "bad"', () => {
+    expect(companySchema.safeParse({ name: "Acme", email: "" }).success).toBe(true);
+    const bad = companySchema.safeParse({ name: "Acme", email: "bad" });
+    expect(bad.success).toBe(false);
+    expect(!bad.success && bad.error.issues[0]!.message).toBe("Email no válido");
+  });
+
+  it("trims surrounding spaces before validating the email", () => {
+    const spaced = " a@b.com ";
+    const company = companySchema.safeParse({ name: "Acme", email: spaced });
+    expect(company.success && company.data.email).toBe("a@b.com");
+    const contact = contactSchema.safeParse({ firstName: "Ana", email: spaced });
+    expect(contact.success && contact.data.email).toBe("a@b.com");
+    const quote = quoteSchema.safeParse({ contactId: uuid, customerEmail: spaced, lines: [] });
+    expect(quote.success && quote.data.customerEmail).toBe("a@b.com");
+    const settings = companySettingsSchema.safeParse({ ...settingsBase, email: spaced });
+    expect(settings.success && settings.data.email).toBe("a@b.com");
+    const publicRequest = publicRequestSchema.safeParse({ ...publicBase, email: spaced });
+    expect(publicRequest.success && publicRequest.data.email).toBe("a@b.com");
+  });
+
+  it("contact companyId accepts null, a uuid and omission but rejects other text", () => {
+    const base = { firstName: "Ana", email: "a@b.com" };
+    expect(contactSchema.safeParse({ ...base, companyId: null }).success).toBe(true);
+    expect(contactSchema.safeParse({ ...base, companyId: uuid }).success).toBe(true);
+    expect(contactSchema.safeParse(base).success).toBe(true);
+    expect(contactSchema.safeParse({ ...base, companyId: "nope" }).success).toBe(false);
+  });
+});
+
+describe("schema defaults and coercion", () => {
+  it('quote fills customerEmail with "" when missing', () => {
+    const parsed = quoteSchema.safeParse({ contactId: uuid, lines: [] });
+    expect(parsed.success && parsed.data.customerEmail).toBe("");
+  });
+
+  it("quote rejects a malformed customerEmail", () => {
+    const parsed = quoteSchema.safeParse({ contactId: uuid, customerEmail: "bad", lines: [] });
+    expect(!parsed.success && parsed.error.issues[0]!.message).toBe("Email no válido");
+  });
+
+  it("quote reports an invalid optional uuid with its message", () => {
+    const parsed = quoteSchema.safeParse({ contactId: "nope", lines: [] });
+    expect(!parsed.success && parsed.error.issues.map((i) => i.message)).toContain("Valor no válido");
+  });
+
+  it("settings coerces day counts", () => {
+    const parsed = companySettingsSchema.safeParse({ ...settingsBase, quoteValidityDays: "30", invoiceDueDays: "0" });
+    expect(parsed.success && [parsed.data.quoteValidityDays, parsed.data.invoiceDueDays]).toEqual([30, 0]);
+    const fractional = companySettingsSchema.safeParse({ ...settingsBase, quoteValidityDays: "1.5" });
+    expect(!fractional.success && fractional.error.issues[0]!.message).toBe("Debe ser un número entero");
+  });
+
+  it("settings fills missing optional text and email with empty strings", () => {
+    const parsed = companySettingsSchema.safeParse(settingsBase);
+    expect(parsed.success && [parsed.data.email, parsed.data.legalName]).toEqual(["", ""]);
+  });
+});
+
+describe("publicRequestSchema", () => {
+  it("flattened errors keep the field shape", () => {
+    const error = publicRequestSchema.safeParse({}).error!;
+    expect(z.flattenError(error).fieldErrors.email).toContain("El email es obligatorio");
+  });
+
+  it("uses the required message for an empty email and the format message for a bad one", () => {
+    const empty = publicRequestSchema.safeParse({ ...publicBase, email: "" });
+    expect(!empty.success && z.flattenError(empty.error).fieldErrors.email).toContain("El email es obligatorio");
+    const bad = publicRequestSchema.safeParse({ ...publicBase, email: "bad" });
+    expect(!bad.success && z.flattenError(bad.error).fieldErrors.email).toEqual(["Email no válido"]);
+  });
+
+  it("fills omitted optional fields with empty strings", () => {
+    const parsed = publicRequestSchema.safeParse(publicBase);
+    expect(parsed.success && [parsed.data.lastName, parsed.data.phone, parsed.data.website]).toEqual(["", "", ""]);
   });
 });

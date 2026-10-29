@@ -13,7 +13,7 @@ import { normalizeCompanyName } from "@/lib/utils/normalize";
 const quickCreateSchema = z
   .object({
     name: z.string().trim().min(1, "Obligatorio").max(200),
-    email: z.string().trim().email("Email no válido").max(200).or(z.literal("")).optional().default(""),
+    email: z.string().trim().pipe(z.email("Email no válido").max(200)).or(z.literal("")).optional().default(""),
     taxId: z.string().trim().max(50).optional().default(""),
     kind: z.enum(["contact", "company"]),
   })
