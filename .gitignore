@@ -4,3 +4,6 @@ node_modules
 .env
 *.log
 .vercel
+.claude/worktrees/
+.superpowers/
+tsconfig.tsbuildinfo

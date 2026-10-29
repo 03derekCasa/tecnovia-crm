@@ -3,23 +3,26 @@ import { useState } from "react";
 import { Sidebar } from "@/components/layout/sidebar";
 import { HeaderWrapper } from "@/components/layout/header-wrapper";
 import type { AppRole } from "@/lib/auth";
+import type { SalesPermissions } from "@/lib/sales/permissions";
 
 export function CrmShell({
   userEmail,
   userName,
   role,
+  salesPermissions,
   children,
 }: {
   userEmail?: string;
   userName?: string;
   role: AppRole;
+  salesPermissions: SalesPermissions;
   children: React.ReactNode;
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
-      <Sidebar role={role} open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
+      <Sidebar role={role} salesPermissions={salesPermissions} open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <HeaderWrapper
           role={role}

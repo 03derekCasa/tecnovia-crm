@@ -31,6 +31,20 @@ export async function updateEmployeeAction(id: string, formData: FormData) {
   revalidatePath("/team");
 }
 
+export async function updateSalesPermissionsAction(id: string, formData: FormData) {
+  await requireAdmin();
+  const salesEnabled = formData.get("salesEnabled") === "on";
+  // Dependent flags only make sense while selling is enabled.
+  const flag = (name: string) => salesEnabled && formData.get(name) === "on";
+  await updateEmployeeProfile(id, {
+    sales_enabled: salesEnabled,
+    can_view_costs: flag("canViewCosts"),
+    can_manage_invoices: flag("canManageInvoices"),
+    can_manage_products: flag("canManageProducts"),
+  });
+  revalidatePath(`/team/${id}`);
+}
+
 export async function addDocumentAction(id: string, formData: FormData) {
   await requireAdmin();
   const title = String(formData.get("title") || "").trim();

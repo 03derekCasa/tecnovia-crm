@@ -109,3 +109,14 @@ Este scaffold cubre el flujo completo end-to-end (auth, CRUD de lectura, ficha d
 - Eliminar con `ConfirmDialog` (el componente ya existe en `components/ui/confirm-dialog.tsx`) conectado a una Server Action de delete.
 - Tests automatizados de los 8 escenarios de la sección 18 (recomendado: Vitest + un proyecto Supabase de test).
 - Rate limiting persistente (Upstash Redis) si se despliega en múltiples instancias serverless.
+
+## Sales module
+
+Quotes, sales orders, invoices, payments, product catalog, customers, pending work and PDFs live under `/sales`. Architecture, tables, routes, statuses, permissions, decisions, known issues and the AI-agent analysis are in [`SALES_MODULE_CONTEXT.md`](./SALES_MODULE_CONTEXT.md).
+
+It needs two migrations, run in this order in the Supabase SQL Editor after a backup:
+
+1. `supabase/migrations/0008_sales_module.sql`
+2. `supabase/migrations/0009_invoice_idempotency.sql` (re-run it if 0008 is ever re-run)
+
+Admins enable the module per user in `/team/[id]` under "Permisos de ventas". Tests: `npm test`.

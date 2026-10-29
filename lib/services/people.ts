@@ -141,7 +141,7 @@ export async function updateOwnProfile(input: Record<string, string | null>) {
   if (error) throw error;
 }
 
-export async function updateEmployeeProfile(id: string, input: Record<string, string | null>) {
+export async function updateEmployeeProfile(id: string, input: Record<string, string | boolean | null>) {
   await requireAdmin();
   const admin = createAdminClient();
   const { error } = await admin.from("profiles").update(input).eq("id", id);

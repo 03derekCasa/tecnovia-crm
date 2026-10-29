@@ -3,6 +3,9 @@ import { notFound } from "next/navigation";
 import { getRequestById } from "@/lib/services/requests";
 import { listContacts } from "@/lib/services/contacts";
 import { getOpportunityByRequestId } from "@/lib/services/opportunities";
+import { listQuotesForOpportunity } from "@/lib/services/sales/quotes";
+import { formatMoney } from "@/lib/sales/money";
+import { QUOTE_STATUS_LABELS, effectiveQuoteStatus } from "@/lib/sales/status";
 import { StatusBadge } from "@/components/ui/badge";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { SectionTabs } from "@/components/navigation/section-tabs";
@@ -33,6 +36,8 @@ import {
   Percent,
   ArrowUpRight,
   RotateCcw,
+  FileText,
+  Plus,
 } from "lucide-react";
 
 const STATUSES = [
@@ -73,6 +78,8 @@ export default async function RequestDetailPage({
   ]);
 
   if (!request) notFound();
+
+  const quotes = opportunity ? await listQuotesForOpportunity(opportunity.id) : [];
 
   const contact = request.contacts as any;
   const company = request.companies as any;
@@ -323,6 +330,42 @@ export default async function RequestDetailPage({
                   <SubmitButton variant="danger" pendingText="Restaurando…"><RotateCcw size={12} /> Restaurar oportunidad</SubmitButton>
                 </form>
               </div>
+            </section>
+          )}
+
+          {opportunity && (
+            <section id="presupuestos" className="crm-card scroll-mt-24 space-y-4 rounded-2xl p-5">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+                <div className="flex items-center gap-2">
+                  <FileText size={15} className="text-brand-700" />
+                  <h3 className="text-xs font-bold text-[#111116]">Presupuestos</h3>
+                </div>
+                <Link
+                  href={`/sales/quotes/new?opportunityId=${opportunity.id}`}
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] bg-[#111116] px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"
+                >
+                  <Plus size={13} aria-hidden="true" /> Crear presupuesto
+                </Link>
+              </div>
+              {quotes.length === 0 ? (
+                <p className="text-[11px] text-[#55545F]">Esta oportunidad todavía no tiene presupuesto.</p>
+              ) : (
+                <ul className="divide-y divide-[#E3E2EC]">
+                  {quotes.map((quote) => {
+                    const status = effectiveQuoteStatus(quote);
+                    return (
+                      <li key={quote.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 text-xs text-[#55545F]">
+                        <span>Presupuesto:</span>
+                        <Link href={`/sales/quotes/${quote.id}`} className="font-bold text-[#111116] hover:text-brand-600">{quote.number}</Link>
+                        <span aria-hidden="true">·</span>
+                        <StatusBadge status={status} label={QUOTE_STATUS_LABELS[status]} />
+                        <span aria-hidden="true">·</span>
+                        <span>Total: <strong className="text-[#111116]">{formatMoney(quote.total)}</strong></span>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
           )}
         </div>
