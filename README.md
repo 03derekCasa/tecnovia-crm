@@ -121,3 +121,15 @@ It needs three migrations, run in this order in the Supabase SQL Editor after a 
 3. `supabase/migrations/0010_restore_request_opportunity_triggers.sql` (restores the request to opportunity triggers of 0004 that were missing in the live database)
 
 Admins enable the module per user in `/team/[id]` under "Permisos de ventas". Tests: `npm test`.
+
+## AI daily sales agent
+
+An ADMIN can generate a daily sales briefing with an LLM (OpenRouter) from `/sales`; it is read-only and stored once per day. It needs migration `supabase/migrations/0011_ai_daily_sales_agent.sql` (run in the Supabase SQL Editor after a backup, same procedure as the sales migrations) and these server-only variables in `.env.local` (never `NEXT_PUBLIC_*`):
+
+- `AI_ENABLED` (`true` to enable; anything else disables it)
+- `OPENROUTER_API_KEY` (required)
+- `AI_MODEL` (default `openrouter/free`)
+- `AI_FALLBACK_MODEL` (optional)
+- `AI_TIMEOUT_MS` (default `45000`)
+
+Architecture, endpoint, errors, security and known limits are in [`AI_DAILY_SALES_AGENT.md`](./AI_DAILY_SALES_AGENT.md).
