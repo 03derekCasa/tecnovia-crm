@@ -224,7 +224,7 @@ describe("publicRequestSchema", () => {
 
   it("uses the required message for an empty email and the format message for a bad one", () => {
     const empty = publicRequestSchema.safeParse({ ...publicBase, email: "" });
-    expect(!empty.success && z.flattenError(empty.error).fieldErrors.email).toContain("El email es obligatorio");
+    expect(!empty.success && z.flattenError(empty.error).fieldErrors.email).toEqual(["El email es obligatorio"]);
     const bad = publicRequestSchema.safeParse({ ...publicBase, email: "bad" });
     expect(!bad.success && z.flattenError(bad.error).fieldErrors.email).toEqual(["Email no válido"]);
   });

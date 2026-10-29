@@ -46,7 +46,7 @@ function Field({ name, label, defaultValue, error, disabled, required, help, inp
 
 export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: CompanySettings; logoUrl: string | null; isAdmin: boolean }) {
   const router = useRouter();
-  const [state, formAction, isPending] =useActionState(saveCompanySettingsAction, null);
+  const [state, formAction, isPending] = useActionState(saveCompanySettingsAction, null);
   const [uploading, setUploading] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
   const readOnly = !isAdmin;
@@ -97,8 +97,8 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
     <Field name={formName} label={label} defaultValue={settings[name] as string | number | null} error={errors[formName]} disabled={readOnly} {...extra} />
   );
 
+  // onSubmit instead of action=: React 19 resets uncontrolled fields after a form action, which would wipe the input on validation errors.
   return (
-    // onSubmit instead of action=: React 19 resets uncontrolled fields after a form action, which would wipe the input on validation errors.
     <form
       onSubmit={(e) => {
         e.preventDefault();

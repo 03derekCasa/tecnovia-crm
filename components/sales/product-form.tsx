@@ -91,9 +91,9 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
     </div>
   );
 
+  // onSubmit instead of action=: React 19 resets uncontrolled fields after a form action, which would wipe the input on validation errors.
   return (
     <div className="space-y-5">
-      {/* onSubmit instead of action=: React 19 resets uncontrolled fields after a form action, which would wipe the input on validation errors. */}
       <form
         onSubmit={(e) => {
           e.preventDefault();
