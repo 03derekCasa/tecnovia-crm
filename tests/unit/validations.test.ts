@@ -74,26 +74,24 @@ const settingsBase = {
 const publicBase = { firstName: "Ana", email: "a@b.com", subject: "Hola", message: "Texto" };
 
 describe("companySettingsSchema", () => {
-  const base = settingsBase;
-
   it("validates prefixes and ranges", () => {
-    expect(companySettingsSchema.safeParse(base).success).toBe(true);
-    expect(companySettingsSchema.safeParse({ ...base, quotePrefix: "q-1" }).success).toBe(false);
-    expect(companySettingsSchema.safeParse({ ...base, invoiceDueDays: "366" }).success).toBe(false);
-    expect(companySettingsSchema.safeParse({ ...base, defaultTaxRate: "101" }).success).toBe(false);
+    expect(companySettingsSchema.safeParse(settingsBase).success).toBe(true);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, quotePrefix: "q-1" }).success).toBe(false);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, invoiceDueDays: "366" }).success).toBe(false);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, defaultTaxRate: "101" }).success).toBe(false);
   });
 
   it("rejects lowercase prefixes and accepts a single letter", () => {
-    expect(companySettingsSchema.safeParse({ ...base, quotePrefix: "q-" }).success).toBe(false);
-    expect(companySettingsSchema.safeParse({ ...base, quotePrefix: "Q" }).success).toBe(true);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, quotePrefix: "q-" }).success).toBe(false);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, quotePrefix: "Q" }).success).toBe(true);
   });
 
   it.each(["-1", "0"])("rejects quote validity %s days", (days) => {
-    expect(companySettingsSchema.safeParse({ ...base, quoteValidityDays: days }).success).toBe(false);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, quoteValidityDays: days }).success).toBe(false);
   });
 
   it("requires a trade name", () => {
-    expect(companySettingsSchema.safeParse({ ...base, tradeName: " " }).success).toBe(false);
+    expect(companySettingsSchema.safeParse({ ...settingsBase, tradeName: " " }).success).toBe(false);
   });
 });
 
@@ -219,7 +217,9 @@ describe("schema defaults and coercion", () => {
 describe("publicRequestSchema", () => {
   it("flattened errors keep the field shape", () => {
     const error = publicRequestSchema.safeParse({}).error!;
-    expect(z.flattenError(error).fieldErrors.email).toContain("El email es obligatorio");
+    const { fieldErrors } = z.flattenError(error);
+    expect(Object.keys(fieldErrors).sort()).toEqual(["email", "firstName", "message", "subject"]);
+    expect(fieldErrors.email).toEqual(["El email es obligatorio"]);
   });
 
   it("uses the required message for an empty email and the format message for a bad one", () => {
