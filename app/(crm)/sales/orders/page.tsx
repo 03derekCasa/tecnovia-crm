@@ -19,7 +19,8 @@ const STATUS_FILTERS: StatusFilter[] = [
 ];
 const filterLabel = (s: StatusFilter) => (s === "TO_INVOICE" ? "Por facturar" : s === "TO_DELIVER" ? "Por entregar" : ORDER_STATUS_LABELS[s]);
 
-export default async function OrdersPage({ searchParams }: { searchParams: { q?: Param; status?: Param } }) {
+export default async function OrdersPage(props: { searchParams: Promise<{ q?: Param; status?: Param }> }) {
+  const searchParams = await props.searchParams;
   const q = singleParam(searchParams.q)?.trim() || undefined;
   const status = STATUS_FILTERS.find((s) => s === singleParam(searchParams.status));
   const orders = await listOrders({ q, status });

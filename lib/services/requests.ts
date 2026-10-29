@@ -4,7 +4,7 @@ import { requireAdmin } from "@/lib/auth";
 
 export async function listRequests(filters?: { status?: RequestStatus; companyId?: string; search?: string }) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   let query = supabase
     .from("requests")
     .select("*, contacts(first_name, last_name, email), companies(name)")
@@ -21,7 +21,7 @@ export async function listRequests(filters?: { status?: RequestStatus; companyId
 
 export async function getRequestById(id: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("requests")
     .select("*, contacts(*), companies(*)")
@@ -33,7 +33,7 @@ export async function getRequestById(id: string) {
 
 export async function countRequestsByStatus() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("requests").select("status");
   if (error) throw error;
   const counts: Record<"NEW" | "IN_PROGRESS" | "CONTACTED" | "COMPLETED" | "CANCELLED", number> = { NEW: 0, IN_PROGRESS: 0, CONTACTED: 0, COMPLETED: 0, CANCELLED: 0 };
@@ -43,7 +43,7 @@ export async function countRequestsByStatus() {
 
 export async function listRecentRequests(limit = 5) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("requests")
     .select("*, contacts(first_name, last_name), companies(name)")
@@ -55,7 +55,7 @@ export async function listRecentRequests(limit = 5) {
 
 export async function updateRequestStatus(id: string, status: RequestStatus, notes?: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const payload: Record<string, unknown> = { status };
   if (notes !== undefined) payload.notes = notes;
   const { data, error } = await supabase.from("requests").update(payload).eq("id", id).select().single();

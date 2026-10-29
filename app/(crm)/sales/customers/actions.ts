@@ -21,8 +21,8 @@ const quickCreateSchema = z
 
 type QuickCreateInput = z.input<typeof quickCreateSchema>;
 
-function contactPort(): ContactPort {
-  const supabase = createServerSupabaseClient();
+async function contactPort(): Promise<ContactPort> {
+  const supabase = await createServerSupabaseClient();
   const select = "id, first_name, last_name";
   return {
     async findByNormalizedEmail(email) {
@@ -42,7 +42,7 @@ function contactPort(): ContactPort {
 async function findOrCreateCompany(name: string, taxId: string): Promise<{ result: SearchResult; existed: boolean }> {
   const normalized = normalizeCompanyName(name);
   if (!normalized) throw new Error("Nombre de empresa no válido.");
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const select = "id, name, tax_id";
   const toResult = (c: { id: string; name: string; tax_id: string | null }): SearchResult => ({
     value: `company:${c.id}`,
@@ -89,7 +89,7 @@ export async function quickCreateCustomerAction(input: QuickCreateInput): Promis
         data: result,
       };
     }
-    const { contact, existed } = await findOrCreateContact(contactPort(), { name, email });
+    const { contact, existed } = await findOrCreateContact(await contactPort(), { name, email });
     return {
       ok: true,
       message: existed ? "Ya existía un cliente con ese email; se ha seleccionado." : "Cliente creado",

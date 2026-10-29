@@ -18,7 +18,10 @@ const STATUS_FILTERS: StatusFilter[] = [
 ];
 const filterLabel = (s: StatusFilter) => (s === "RECEIVABLE" ? "Pendientes de cobro" : INVOICE_STATUS_LABELS[s]);
 
-export default async function InvoicesPage({ searchParams }: { searchParams: { q?: Param; status?: Param; from?: Param; to?: Param } }) {
+export default async function InvoicesPage(
+  props: { searchParams: Promise<{ q?: Param; status?: Param; from?: Param; to?: Param }> }
+) {
+  const searchParams = await props.searchParams;
   const q = singleParam(searchParams.q)?.trim() || undefined;
   const status = STATUS_FILTERS.find((s) => s === singleParam(searchParams.status));
   const from = dateParam(searchParams.from);

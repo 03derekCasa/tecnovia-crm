@@ -13,7 +13,8 @@ import { computeTotals, formatMoney, formatQuantity } from "@/lib/sales/money";
 import { INVOICE_STATUS_LABELS, PAYMENT_METHOD_LABELS, effectiveInvoiceStatus, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { getInvoice } from "@/lib/services/sales/invoices";
 
-export default async function InvoicePage({ params }: { params: { id: string } }) {
+export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { permissions } = await requireSalesPermission("canManageInvoices");
   const invoice = await getInvoice(params.id);
   if (!invoice) notFound();

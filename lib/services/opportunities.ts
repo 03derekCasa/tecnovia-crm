@@ -8,7 +8,7 @@ export type OpportunityStage = typeof OPPORTUNITY_STAGES[number];
 
 export async function listOpportunities() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("opportunities")
     .select("*, contacts(first_name,last_name,email), companies(name), owner:profiles!opportunities_owner_id_fkey(first_name,last_name,email)")
@@ -23,7 +23,7 @@ export async function listOpportunities() {
 
 export async function getOpportunityByRequestId(requestId: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("opportunities")
     .select("*")
@@ -43,7 +43,7 @@ export async function createOpportunity(input: {
   notes?: string;
 }) {
   const { user } = await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("opportunities").insert({
     title: input.title,
     // 500 € es el valor base de una oportunidad vinculada a una solicitud.
@@ -98,7 +98,7 @@ export async function updateOpportunityDetails(
 
 export async function listOpportunityRequestIds() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("opportunities")
     .select("request_id")

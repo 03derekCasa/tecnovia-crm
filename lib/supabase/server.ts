@@ -1,32 +1,26 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import type { Database } from "@/lib/database.types";
 
-// Cliente para Server Components / Route Handlers / Server Actions.
-// Respeta la sesión del usuario y RLS (anon key + cookies de sesión).
-export function createServerSupabaseClient() {
-  const cookieStore = cookies();
+// Client for Server Components / Route Handlers / Server Actions.
+// Respects the user session and RLS (anon key + session cookies).
+export async function createServerSupabaseClient() {
+  const cookieStore = await cookies();
 
   return createServerClient<any>(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
+        getAll() {
+          return cookieStore.getAll();
         },
-        set(name: string, value: string, options: CookieOptions) {
+        setAll(cookiesToSet) {
           try {
-            cookieStore.set({ name, value, ...options });
+            cookiesToSet.forEach(({ name, value, options }) =>
+              cookieStore.set(name, value, options)
+            );
           } catch {
-            // Se puede ignorar en Server Components (solo aplica en Server Actions/Route Handlers)
-          }
-        },
-        remove(name: string, options: CookieOptions) {
-          try {
-            cookieStore.set({ name, value: "", ...options });
-          } catch {
-            // idem
+            // Can be ignored in Server Components (cookies are only writable in Server Actions/Route Handlers)
           }
         },
       },
@@ -35,4 +29,4 @@ export function createServerSupabaseClient() {
 }
 
 /** Client type taken by services that run with either the user session or the admin client (cron). */
-export type Db = ReturnType<typeof createServerSupabaseClient>;
+export type Db = Awaited<ReturnType<typeof createServerSupabaseClient>>;

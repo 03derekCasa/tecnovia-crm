@@ -13,7 +13,8 @@ const STATUSES: { value: RequestStatus; label: string }[] = [
   { value:"NEW", label:"Nuevas" }, { value:"IN_PROGRESS", label:"En progreso" }, { value:"CONTACTED", label:"Contactadas" }, { value:"COMPLETED", label:"Completadas" }, { value:"CANCELLED", label:"Canceladas" },
 ];
 
-export default async function RequestsPage({ searchParams }: { searchParams: { status?: string; q?: string } }) {
+export default async function RequestsPage(props: { searchParams: Promise<{ status?: string; q?: string }> }) {
+  const searchParams = await props.searchParams;
   const status = searchParams.status as RequestStatus | undefined;
   const [requests, opportunityRequestIds] = await Promise.all([
     listRequests({ status, search: searchParams.q }),

@@ -14,7 +14,8 @@ export type PaymentListRow = Pick<Payment, "id" | "amount" | "payment_date" | "p
 
 export async function listPayments({ from, to, method }: PaymentListFilters = {}): Promise<PaymentListRow[]> {
   await requireSalesPermission("canManageInvoices");
-  let query = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  let query = supabase
     .from("payments")
     .select("id, amount, payment_date, payment_method, voided_at, invoice:invoices(id, number, customer_name, currency)")
     .order("payment_date", { ascending: false })
@@ -37,7 +38,7 @@ export async function registerPayment(
   input: PaymentInput,
 ): Promise<{ id: string; amount: number; amountDue: number; currency: string }> {
   await requireSalesPermission("canManageInvoices");
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: id, error } = await supabase.rpc("register_payment", {
     p_invoice_id: input.invoiceId,
     // Kept as a decimal string so no float reaches SQL.
@@ -64,6 +65,7 @@ export async function registerPayment(
 export async function voidPayment(id: string, reason: string): Promise<void> {
   await requireSalesPermission("isAdmin");
   if (!isUuid(id)) throw new Error("Pago no encontrado.");
-  const { error } = await createServerSupabaseClient().rpc("void_payment", { p_payment_id: id, p_reason: reason });
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("void_payment", { p_payment_id: id, p_reason: reason });
   if (error) throw new Error(dbErrorMessage(error));
 }

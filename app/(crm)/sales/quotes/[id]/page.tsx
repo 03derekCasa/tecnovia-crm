@@ -36,7 +36,11 @@ function formInitial(quote: QuoteDetail): QuoteFormInitial {
   };
 }
 
-export default async function QuotePage({ params, searchParams }: { params: { id: string }; searchParams: { edit?: string | string[] } }) {
+export default async function QuotePage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ edit?: string | string[] }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const { permissions } = await requireSalesPermission();
   const [quote, settings] = await Promise.all([getQuote(params.id), getCompanySettings()]);
   if (!quote) notFound();

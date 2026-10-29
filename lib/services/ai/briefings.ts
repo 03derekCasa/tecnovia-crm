@@ -37,7 +37,7 @@ function normalize(row: Record<string, unknown>): StoredBriefing {
 
 export async function getBriefingOverview(): Promise<BriefingOverview> {
   try {
-    const supabase = createServerSupabaseClient();
+    const supabase = await createServerSupabaseClient();
     const [latest, run] = await Promise.all([
       supabase.from("ai_daily_sales_briefings").select(COLUMNS).is("user_id", null).order("briefing_date", { ascending: false }).limit(1).maybeSingle(),
       supabase.from("ai_agent_runs").select("status, error, started_at").eq("agent_name", AGENT).order("started_at", { ascending: false }).limit(1).maybeSingle(),
@@ -54,7 +54,8 @@ export async function getBriefingOverview(): Promise<BriefingOverview> {
 
 export async function getBriefingByDate(date: string): Promise<StoredBriefing | null> {
   try {
-    const { data, error } = await createServerSupabaseClient()
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
       .from("ai_daily_sales_briefings")
       .select(COLUMNS)
       .is("user_id", null)
@@ -70,7 +71,8 @@ export async function getBriefingByDate(date: string): Promise<StoredBriefing | 
 
 export async function listRecentBriefings(days = 7): Promise<BriefingSummary[]> {
   try {
-    const { data, error } = await createServerSupabaseClient()
+    const supabase = await createServerSupabaseClient();
+    const { data, error } = await supabase
       .from("ai_daily_sales_briefings")
       .select("briefing_date, headline, generated_at")
       .is("user_id", null)

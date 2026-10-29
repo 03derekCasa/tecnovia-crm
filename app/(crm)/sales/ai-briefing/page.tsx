@@ -23,7 +23,8 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 
 const NoData = ({ children = "No hay nada que mostrar en este briefing." }: { children?: string }) => <p className="py-4 text-center text-xs text-[#8A8996]">{children}</p>;
 
-export default async function AiBriefingPage({ searchParams }: { searchParams: { date?: string } }) {
+export default async function AiBriefingPage(props: { searchParams: Promise<{ date?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin();
   const today = madridToday();
   const requested = searchParams.date && DATE_PATTERN.test(searchParams.date) ? searchParams.date : null;

@@ -7,7 +7,8 @@ import { addDaysToDate, madridToday } from "@/lib/sales/status";
 import { getOpportunityQuoteDefaults } from "@/lib/services/sales/quotes";
 import { getCompanySettings } from "@/lib/services/sales/settings";
 
-export default async function NewQuotePage({ searchParams }: { searchParams: { opportunityId?: string | string[] } }) {
+export default async function NewQuotePage(props: { searchParams: Promise<{ opportunityId?: string | string[] }> }) {
+  const searchParams = await props.searchParams;
   const { profile, permissions } = await requireSalesPermission();
   const opportunityId = singleParam(searchParams.opportunityId);
   const [settings, fromOpportunity] = await Promise.all([

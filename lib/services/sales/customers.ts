@@ -77,7 +77,7 @@ type ListInvoice = Owners & Pick<Invoice, "status" | "total" | "amount_due" | "i
 export async function listCustomers(q?: string | string[]): Promise<CustomerListRow[]> {
   const { permissions } = await requireSalesPermission();
   const term = singleParam(q)?.trim();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const today = madridToday();
 
   const [quotes, orders, invoices] = await Promise.all([
@@ -219,7 +219,7 @@ type CompanyRecord = {
 export async function getCustomerSales(kind: CustomerKind, id: string): Promise<CustomerSales | null> {
   const { permissions } = await requireSalesPermission();
   if (!isUuid(id)) return null;
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const today = madridToday();
 
   let customer: CustomerSales["customer"];

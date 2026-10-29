@@ -39,7 +39,8 @@ export type OrderDetail = SalesOrder & {
 
 export async function listOrders({ q, status, salespersonId }: OrderListFilters = {}): Promise<OrderListRow[]> {
   await requireSalesPermission();
-  let query = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  let query = supabase
     .from("sales_orders")
     .select("id, number, status, customer_name, order_date, delivered_at, total, currency, salesperson_id")
     .order("order_date", { ascending: false })
@@ -61,7 +62,8 @@ export async function listOrders({ q, status, salespersonId }: OrderListFilters 
 export async function getOrder(id: string): Promise<OrderDetail | null> {
   const { permissions } = await requireSalesPermission();
   if (!isUuid(id)) return null;
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("sales_orders")
     .select("*, sales_order_lines(*), quote:sales_quotes(id, number)")
     .eq("id", id)
@@ -94,7 +96,8 @@ export async function getOrder(id: string): Promise<OrderDetail | null> {
 export async function setOrderStatus(id: string, status: SalesOrderStatus, reason?: string): Promise<void> {
   await requireSalesPermission();
   if (!isUuid(id)) throw new Error("Pedido no encontrado.");
-  const { error } = await createServerSupabaseClient().rpc("set_order_status", {
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("set_order_status", {
     p_order_id: id,
     p_status: status,
     p_reason: reason?.trim() || null,

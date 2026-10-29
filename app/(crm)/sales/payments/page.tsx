@@ -12,7 +12,10 @@ type Param = string | string[] | undefined;
 
 const METHODS = Object.keys(PAYMENT_METHOD_LABELS) as PaymentMethod[];
 
-export default async function PaymentsPage({ searchParams }: { searchParams: { from?: Param; to?: Param; method?: Param } }) {
+export default async function PaymentsPage(
+  props: { searchParams: Promise<{ from?: Param; to?: Param; method?: Param }> }
+) {
+  const searchParams = await props.searchParams;
   const from = dateParam(searchParams.from);
   const to = dateParam(searchParams.to);
   const method = METHODS.find((m) => m === singleParam(searchParams.method));

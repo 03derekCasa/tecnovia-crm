@@ -36,7 +36,7 @@ export const orIlike = (columns: string[], q: string) => columns.map((c) => `${c
 export async function searchEntities(type: SearchType, rawQuery: string): Promise<SearchResult[]> {
   const q = rawQuery.trim();
   if (q.length < 1) return [];
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
 
   if (type === "customer" || type === "company") {
     const companies = supabase

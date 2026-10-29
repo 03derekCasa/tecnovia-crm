@@ -31,7 +31,8 @@ export type InvoiceDetail = Invoice & {
 export async function listInvoices({ q, status, from, to }: InvoiceListFilters = {}): Promise<InvoiceListRow[]> {
   await requireSalesPermission("canManageInvoices");
   const today = madridToday();
-  let query = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  let query = supabase
     .from("invoices")
     .select("id, number, status, customer_name, issue_date, due_date, total, amount_due, currency")
     .order("issue_date", { ascending: false })
@@ -53,7 +54,8 @@ export async function listInvoices({ q, status, from, to }: InvoiceListFilters =
 export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   await requireSalesPermission("canManageInvoices");
   if (!isUuid(id)) return null;
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("invoices")
     .select("*, invoice_lines(*), payments(*), order:sales_orders(id, number, status, opportunity_id, quote:sales_quotes(id, number))")
     .eq("id", id)
@@ -87,7 +89,7 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
 /** Issues an invoice for part or all of the pending quantities; a repeated requestId returns the same invoice. */
 export async function createInvoiceFromOrder(input: InvoiceFromOrderInput): Promise<{ invoiceId: string; number: string }> {
   await requireSalesPermission("canManageInvoices");
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: invoiceId, error } = await supabase.rpc("create_invoice_from_order", {
     p_order_id: input.orderId,
     // Quantities stay decimal strings so no float reaches SQL.
@@ -107,6 +109,7 @@ export async function createInvoiceFromOrder(input: InvoiceFromOrderInput): Prom
 export async function cancelInvoice(id: string, reason: string): Promise<void> {
   await requireSalesPermission("isAdmin");
   if (!isUuid(id)) throw new Error("Factura no encontrada.");
-  const { error } = await createServerSupabaseClient().rpc("cancel_invoice", { p_invoice_id: id, p_reason: reason });
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("cancel_invoice", { p_invoice_id: id, p_reason: reason });
   if (error) throw new Error(dbErrorMessage(error));
 }

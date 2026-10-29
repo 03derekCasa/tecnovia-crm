@@ -28,7 +28,7 @@ function Initials({ first, last }: { first?: string; last?: string }) {
 }
 
 async function AdminDashboard({ name }: { name: string }) {
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const [totalContacts, totalCompanies, statusCounts, recentRequests, recentContacts, employeesResult, internalRequestsResult, absencesResult, oppsResult] = await Promise.all([
     countContacts(),
     countCompanies(),

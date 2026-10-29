@@ -3,7 +3,8 @@ import { listCompanies } from "@/lib/services/companies";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Search, Plus, Building2, Mail, MapPin, ArrowUpRight } from "lucide-react";
 
-export default async function CompaniesPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function CompaniesPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   const companies = await listCompanies(searchParams.q);
   const searching = Boolean(searchParams.q?.trim());
   return (

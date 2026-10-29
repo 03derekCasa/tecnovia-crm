@@ -7,7 +7,8 @@ import { getCompanySettings } from "@/lib/services/sales/settings";
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET(request: NextRequest, { params }: { params: { id: string } }) {
+export async function GET(request: NextRequest, props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const denied = await pdfAccessError("canManageInvoices");
   if (denied) return denied;
   const invoice = await getInvoice(params.id);

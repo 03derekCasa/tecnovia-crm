@@ -13,7 +13,10 @@ const STATUS_OPTIONS: Record<(typeof STATUSES)[number], string> = { active: "Act
 
 type Param = string | string[] | undefined;
 
-export default async function ProductsPage({ searchParams }: { searchParams: { q?: Param; category?: Param; status?: Param } }) {
+export default async function ProductsPage(
+  props: { searchParams: Promise<{ q?: Param; category?: Param; status?: Param }> }
+) {
+  const searchParams = await props.searchParams;
   const { permissions } = await requireSalesPermission();
   const q = singleParam(searchParams.q)?.trim() || undefined;
   const category = singleParam(searchParams.category);

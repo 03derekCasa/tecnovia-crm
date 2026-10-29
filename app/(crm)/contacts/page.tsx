@@ -3,7 +3,8 @@ import { listContacts } from "@/lib/services/contacts";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Search, Plus, Mail, Phone, Building2, ArrowUpRight, Users } from "lucide-react";
 
-export default async function ContactsPage({ searchParams }: { searchParams: { q?: string } }) {
+export default async function ContactsPage(props: { searchParams: Promise<{ q?: string }> }) {
+  const searchParams = await props.searchParams;
   const contacts = await listContacts(searchParams.q);
   const searching = Boolean(searchParams.q?.trim());
   return (

@@ -7,7 +7,8 @@ import { addDaysToDate, madridToday } from "@/lib/sales/status";
 import { getOrder } from "@/lib/services/sales/orders";
 import { getCompanySettings } from "@/lib/services/sales/settings";
 
-export default async function NewInvoiceFromOrderPage({ params }: { params: { id: string } }) {
+export default async function NewInvoiceFromOrderPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { permissions } = await requireSalesPermission();
   if (!permissions.canManageInvoices) redirect(`/sales/orders/${params.id}`);
   const [order, settings] = await Promise.all([getOrder(params.id), getCompanySettings()]);

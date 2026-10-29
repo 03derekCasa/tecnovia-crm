@@ -44,7 +44,7 @@ const empty = (): PendingGroup => summarizeItems([]);
 
 export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
   const { permissions } = await requireSalesPermission();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const today = madridToday();
   // Sellers are already scoped by RLS; only admins choose a salesperson.
   const salespersonId = permissions.isAdmin ? f.salespersonId : undefined;

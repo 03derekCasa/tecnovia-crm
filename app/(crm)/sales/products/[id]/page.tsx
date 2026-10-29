@@ -5,7 +5,8 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { getProduct, listCategories } from "@/lib/services/sales/products";
 import { getCompanySettings } from "@/lib/services/sales/settings";
 
-export default async function EditProductPage({ params }: { params: { id: string } }) {
+export default async function EditProductPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   await requireSalesPermission("canManageProducts");
   const [product, categories, settings] = await Promise.all([getProduct(params.id), listCategories(), getCompanySettings()]);
   if (!product) notFound();
