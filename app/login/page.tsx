@@ -59,7 +59,6 @@ function LoginContent() {
 
         <section className="flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-sm">
-            <div className="mb-8 lg:hidden"><Image src="/brand/tecnovia-mark.png" alt="Tecnovia" width={40} height={40} className="h-10 w-10 rounded-xl" /></div>
             <Image src="/brand/tecnovia-logo.png" alt="Tecnovia" width={150} height={150} priority className="mb-4 h-auto w-[150px]" />
             <p className="crm-kicker">Bienvenido</p>
             <h2 className="mt-2 text-2xl font-bold tracking-[-.04em] text-[#111116]">Acceder al CRM</h2>
