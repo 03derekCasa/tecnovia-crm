@@ -13,7 +13,7 @@ import {
   type BriefingMetrics,
   type ModelBriefing,
 } from "@/lib/ai/schemas";
-import { ModelError, type callModel, type ChatMessage, type ModelResponse } from "@/lib/ai/services/openrouter";
+import { ModelError, type callModel, type ChatMessage, type ModelResponse } from "@/lib/ai/services/llm";
 
 export type SavedBriefingInput = BriefingContent & {
   metrics: BriefingMetrics;
@@ -60,7 +60,7 @@ export type AgentResult =
 type FailCode = Extract<AgentResult, { ok: false }>["code"];
 
 const MODEL_FAILED_MESSAGE = "No se pudo contactar con el modelo de IA. Inténtalo más tarde.";
-const AUTH_MESSAGE = "La clave de OpenRouter no es válida.";
+const AUTH_MESSAGE = "La clave del proveedor de IA no es válida.";
 const INVALID_JSON_MESSAGE = "La IA devolvió una respuesta no válida. Se mantiene el último briefing.";
 const DB_ERROR_MESSAGE = "No se pudo guardar el briefing.";
 const CONTEXT_MESSAGE = "No se pudieron cargar los datos del CRM.";

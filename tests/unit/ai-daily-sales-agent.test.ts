@@ -11,7 +11,7 @@ import {
   type AgentStore,
 } from "@/lib/ai/daily-sales-agent";
 import type { BriefingMetrics, RefTarget } from "@/lib/ai/schemas";
-import { ModelError, type ModelResponse } from "@/lib/ai/services/openrouter";
+import { ModelError, type ModelResponse } from "@/lib/ai/services/llm";
 
 const metrics: BriefingMetrics = {
   sales_today: "100.00",
@@ -78,7 +78,7 @@ function setup(opts: {
   };
   Object.assign(store, opts.store);
   const deps: AgentDeps = {
-    config: { apiKey: "k", model: "primary", fallbackModel: opts.fallbackModel ?? null, timeoutMs: opts.timeoutMs ?? 1000 },
+    config: { provider: "openrouter", apiKey: "k", model: "primary", fallbackModel: opts.fallbackModel ?? null, timeoutMs: opts.timeoutMs ?? 1000 },
     store,
     loadContext:
       opts.loadContext ??
@@ -146,7 +146,7 @@ describe("runDailySalesAgent", () => {
   it("no fallback on AUTH", async () => {
     const { deps, callModel, store } = setup({ responses: [new ModelError("AUTH", "bad key", 401)], fallbackModel: "fallback" });
     const result = await runDailySalesAgent(deps);
-    expect(result).toEqual({ ok: false, code: "MODEL_FAILED", message: "La clave de OpenRouter no es válida." });
+    expect(result).toEqual({ ok: false, code: "MODEL_FAILED", message: "La clave del proveedor de IA no es válida." });
     expect(callModel).toHaveBeenCalledTimes(1);
     expect(store.finishRun).toHaveBeenCalledTimes(1);
   });

@@ -3,9 +3,9 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import type { AiConfig } from "@/lib/ai/config";
-import { callModel, ModelError } from "@/lib/ai/services/openrouter";
+import { callModel, ModelError } from "@/lib/ai/services/llm";
 
-const config: AiConfig = { apiKey: "sk-or-secret-1234", model: "m/one", fallbackModel: null, timeoutMs: 5000 };
+const config: AiConfig = { provider: "openrouter", apiKey: "sk-or-secret-1234", model: "m/one", fallbackModel: null, timeoutMs: 5000 };
 const messages = [{ role: "user" as const, content: "hola" }];
 
 const okBody = {
@@ -20,9 +20,9 @@ function fakeFetch(status: number, body: unknown) {
   ) as unknown as typeof fetch & ReturnType<typeof vi.fn>;
 }
 
-async function kindOf(fetchImpl: typeof fetch) {
+async function kindOf(fetchImpl: typeof fetch, cfg: AiConfig = config) {
   try {
-    await callModel({ config, model: "m/one", messages, fetchImpl });
+    await callModel({ config: cfg, model: "m/one", messages, fetchImpl });
   } catch (e) {
     expect(e).toBeInstanceOf(ModelError);
     return e as ModelError;
@@ -66,6 +66,29 @@ describe("callModel", () => {
       fetchImpl: fakeFetch(200, { choices: [{ message: { content: "x" } }] }),
     });
     expect(r).toEqual({ text: "x", model: "m/one", inputTokens: 0, outputTokens: 0 });
+  });
+
+  it("google sends its own URL and body without OpenRouter fields", async () => {
+    const f = fakeFetch(200, okBody);
+    await callModel({ config: { ...config, provider: "google", apiKey: "g-key" }, model: "gemini-x", messages, fetchImpl: f });
+    const [url, init] = (f as unknown as ReturnType<typeof vi.fn>).mock.calls[0] as [string, RequestInit];
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/openai/chat/completions");
+    expect(init.headers).toEqual({ Authorization: "Bearer g-key", "Content-Type": "application/json" });
+    expect(JSON.parse(init.body as string)).toEqual({
+      model: "gemini-x",
+      messages,
+      temperature: 0.2,
+      max_tokens: 4000,
+      reasoning_effort: "low",
+    });
+  });
+
+  it("reads and redacts the message of an array-shaped error body", async () => {
+    const f = fakeFetch(429, [{ error: { code: 429, message: `quota exceeded for ${config.apiKey}` } }]);
+    const e = await kindOf(f, { ...config, provider: "google" });
+    expect(e.kind).toBe("UNAVAILABLE");
+    expect(e.message).toContain("quota exceeded for [redacted]");
+    expect(e.message).not.toContain(config.apiKey);
   });
 
   it("401 is AUTH", async () => {

@@ -6,7 +6,7 @@ It describes what exists in the code. When this file, the design spec
 UI copy is Spanish (Spain); code, comments and docs are English.
 
 An ADMIN presses "Generar briefing" in Ventas. The CRM reads its own sales data with fixed queries, computes every figure, sends
-a small JSON context to a model through OpenRouter, validates the JSON answer and stores one global briefing per Madrid business
+a small JSON context to a model through OpenRouter or Google AI Studio (Gemini), validates the JSON answer and stores one global briefing per Madrid business
 day. The agent is read-only: it never changes CRM records.
 
 ## 1. Architecture
@@ -18,7 +18,7 @@ ADMIN button (components/ai/generate-briefing-button.tsx)
   -> runDailySalesAgent(deps)                          lib/ai/daily-sales-agent.ts
        1. store.startRun()          rpc start_ai_agent_run('daily_sales')        (one RUNNING run at a time)
        2. loadContext()             lib/ai/tools/sales-context.ts + lib/ai/context.ts
-       3. callModel(...)            lib/ai/services/openrouter.ts                (primary, optional fallback)
+       3. callModel(...)            lib/ai/services/llm.ts                (primary, optional fallback)
        4. parseModelJson + Zod      lib/ai/schemas.ts                            (optional single repair call)
        5. resolveRefs(...)          refs -> entity_type, entity_id, url
        6. store.saveBriefing(...)   rpc save_ai_daily_sales_briefing             (upsert + run SUCCEEDED, one transaction)
@@ -33,7 +33,7 @@ lib/ai/config.ts            readAiConfig() (env vars), maskKey()
 lib/ai/schemas.ts           Zod model output, types, parseModelJson, resolveRefs, formatZodIssues
 lib/ai/context.ts           buildDailySalesContext(): pure, builds the context, metrics and refs
 lib/ai/tools/sales-context.ts  loadDailySalesContext(): the read queries (server-only)
-lib/ai/services/openrouter.ts  callModel(), ModelError
+lib/ai/services/llm.ts  callModel(), ModelError
 lib/ai/daily-sales-agent.ts    runDailySalesAgent(), statusFor(), loadSystemPrompt()
 lib/ai/prompts/daily-sales-system.txt  system prompt (Spanish) with the output JSON shape
 lib/ai/briefing-view.ts     display helpers (day labels, entity link labels)
@@ -56,15 +56,23 @@ Vercel project settings) by hand. Do not commit values.
 | Variable | Default | Meaning |
 |---|---|---|
 | `AI_ENABLED` | unset (off) | Must be exactly `true`, otherwise the endpoint answers 503 "El agente IA está desactivado." |
-| `OPENROUTER_API_KEY` | none | Required. Missing or blank: 503 "Falta configurar OPENROUTER_API_KEY." |
-| `AI_MODEL` | `openrouter/free` | Primary model. Changing it switches model without code changes. |
+| `AI_PROVIDER` | `openrouter` | `openrouter` or `google`. Anything else: 503 "AI_PROVIDER no es válido." |
+| `OPENROUTER_API_KEY` | none | Required when the provider is `openrouter`. Missing or blank: 503 "Falta configurar OPENROUTER_API_KEY." |
+| `GEMINI_API_KEY` | none | Required when the provider is `google`. Missing or blank: 503 "Falta configurar GEMINI_API_KEY." |
+| `AI_MODEL` | `openrouter/free` (openrouter); none (google) | Primary model. On `google` it is required (503 "Falta configurar AI_MODEL.") and must be a Gemini id as listed in AI Studio. Changing it switches model without code changes. |
 | `AI_FALLBACK_MODEL` | none (optional) | Used once when the primary is unavailable or times out. Ignored when equal to `AI_MODEL`. |
 | `AI_TIMEOUT_MS` | `45000` | Timeout of one model call. Clamped to 5000-55000; an invalid value falls back to the default. |
 
 ## 3. Model and fallback policy
 
-- One OpenAI-compatible call: `POST https://openrouter.ai/api/v1/chat/completions` with `Authorization: Bearer <key>`,
-  `X-Title: Tecnovia CRM`, `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }` (`"none"` is rejected by models with mandatory reasoning).
+- One OpenAI-compatible call, built per provider in `PROVIDER_REQUESTS` (`lib/ai/services/llm.ts`); timeout, error classes and
+  key redaction are shared. The fallback model uses the same provider. Every body has `model`, `messages`, `temperature: 0.2`.
+  - `openrouter`: `POST https://openrouter.ai/api/v1/chat/completions`, `Authorization: Bearer <key>`, `X-Title: Tecnovia CRM`,
+    `response_format: { type: "json_object" }`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }`
+    (`"none"` is rejected by models with mandatory reasoning).
+  - `google`: `POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions`, `Authorization: Bearer <key>`,
+    `max_tokens: 4000`, `reasoning_effort: "low"`. No `response_format`: Google's compatibility docs do not list `json_object`, so
+    the Zod validation and the single repair call cover malformed JSON. Error bodies may be an array (`[{ "error": { ... } }]`).
 - Error classes (`ModelError.kind`): `AUTH` (401 only), `UNAVAILABLE` (402, 403 = model restricted or guardrail, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
   `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, non-text content). Missing, null or empty content is `UNAVAILABLE` (a reasoning model that spent the whole output cap returns `finish_reason: "length"` with empty content), so the fallback model can run. With `openrouter/free`, set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model. Provider messages are redacted of the key.
 - Max 3 model calls per run: primary, one fallback (only on `UNAVAILABLE` or `TIMEOUT`, only if `AI_FALLBACK_MODEL` is set; never on
@@ -141,7 +149,7 @@ It depends on objects from the sales module (`sales_today()`, `is_admin()`) and 
 | 503 | `AI_ENABLED` not `true` or key missing (no run row, no model call) | El agente IA está desactivado. / Falta configurar OPENROUTER_API_KEY. |
 | 409 | A run is already in progress | Ya se está generando un briefing |
 | 502 | `MODEL_FAILED` | No se pudo contactar con el modelo de IA. Inténtalo más tarde. |
-| 502 | `MODEL_FAILED` with `AUTH` | La clave de OpenRouter no es válida. |
+| 502 | `MODEL_FAILED` with `AUTH` | La clave del proveedor de IA no es válida. |
 | 502 | `INVALID_JSON` | La IA devolvió una respuesta no válida. Se mantiene el último briefing. |
 | 500 | `DB_ERROR` (start, context load or save) | No se pudo guardar el briefing. / No se pudieron cargar los datos del CRM. |
 
@@ -219,7 +227,7 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
 ## 13. How to run
 
 1. Apply migration 0011 (section 5).
-2. In `.env.local` set `AI_ENABLED=true` and `OPENROUTER_API_KEY=<your key>` (optionally `AI_MODEL`, `AI_FALLBACK_MODEL`,
+2. In `.env.local` set `AI_ENABLED=true` and `OPENROUTER_API_KEY=<your key>` (or `AI_PROVIDER=google`, `GEMINI_API_KEY` and `AI_MODEL`) (optionally `AI_MODEL`, `AI_FALLBACK_MODEL`,
    `AI_TIMEOUT_MS`). Restart the dev server. On Vercel add the same variables and redeploy.
 3. Sign in as ADMIN, open `/sales` and press "Generar briefing" (or open `/sales/ai-briefing`).
 4. Tests: `npm test` (`tests/unit/ai-*.test.ts`, `tests/db/ai-daily-sales-agent.test.ts`).
@@ -231,12 +239,10 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
   hit the call fails as `UNAVAILABLE` (429) and the run is `MODEL_FAILED`.
 - The model behind `openrouter/free` changes over time, and a free model may be unavailable or return weaker JSON. Set `AI_MODEL`
   (and `AI_FALLBACK_MODEL`) to a specific model if quality or availability matters.
-- Free providers may log prompts (section 11).
-- In the context, `counts.accepted_quotes` and `counts.stale_opportunities` equal the capped list length, not the true totals.
+- Free providers may log prompts (section 11). This includes the Google AI Studio free tier, which may use prompts to improve
+  its models: use it only with fictitious data.
 - `loadSystemPrompt()` runs in the route outside any try: a missing prompt file gives an unhandled 500 before any run starts.
 - The failed-run notice on the dashboard compares `timestamptz` strings lexically (same PostgREST format, so it works).
-- `lib/ai/tools/sales-context.ts` duplicates a small `rows`/`Result` helper from `lib/services/sales/reports.ts`, and sums money
-  with `.toFixed(2)` instead of `toMoneyString`.
 - A run left RUNNING by a crashed function blocks new runs for up to 5 minutes, then `start_ai_agent_run` closes it as `STALE`.
 
 ## 15. Pending (Tramos 2-4)

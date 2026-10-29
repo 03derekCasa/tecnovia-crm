@@ -19,10 +19,32 @@ describe("readAiConfig", () => {
     });
   });
 
+  it("google needs GEMINI_API_KEY, not the OpenRouter key", () => {
+    const google = { ...base, AI_PROVIDER: "google", AI_MODEL: "gemini-x" };
+    expect(readAiConfig(google)).toEqual({ ok: false, message: "Falta configurar GEMINI_API_KEY." });
+    expect(readAiConfig({ ...google, GEMINI_API_KEY: "g-key" })).toEqual({
+      ok: true,
+      config: { provider: "google", apiKey: "g-key", model: "gemini-x", fallbackModel: null, timeoutMs: 45000 },
+    });
+  });
+
+  it("google has no default model", () => {
+    expect(readAiConfig({ ...base, AI_PROVIDER: "google", GEMINI_API_KEY: "g-key" })).toEqual({
+      ok: false,
+      message: "Falta configurar AI_MODEL.",
+    });
+  });
+
+  it("rejects an unknown provider", () => {
+    for (const AI_PROVIDER of ["azure", "toString"]) {
+      expect(readAiConfig({ ...base, AI_PROVIDER })).toEqual({ ok: false, message: "AI_PROVIDER no es válido." });
+    }
+  });
+
   it("defaults model to openrouter/free and timeout 45000", () => {
     expect(readAiConfig(base)).toEqual({
       ok: true,
-      config: { apiKey: "sk-or-secret-1234", model: "openrouter/free", fallbackModel: null, timeoutMs: 45000 },
+      config: { provider: "openrouter", apiKey: "sk-or-secret-1234", model: "openrouter/free", fallbackModel: null, timeoutMs: 45000 },
     });
   });
 

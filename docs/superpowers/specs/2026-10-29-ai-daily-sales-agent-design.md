@@ -5,7 +5,7 @@ Source: `Objetivos Agente IA.md` (sections 1-25, 28-29, 37, 39-40). Only Tramo 1
 ## Goal
 
 An ADMIN presses "Generar briefing" in Ventas -> Resumen. The CRM reads its own sales data with fixed queries, computes every
-figure, sends a small structured context to a model through OpenRouter, validates the JSON answer, stores one global briefing per
+figure, sends a small structured context to a model through OpenRouter or Google AI Studio (`AI_PROVIDER`), validates the JSON answer, stores one global briefing per
 day and shows it on the sales dashboard and on `/sales/ai-briefing`. The agent is read-only: it never changes CRM records.
 
 ## Decisions (agreed with Derek)
@@ -37,11 +37,11 @@ Files (`lib/ai/`, all `server-only` except pure helpers):
 
 | File | Purpose |
 |---|---|
-| `config.ts` | Reads and validates `AI_ENABLED`, `OPENROUTER_API_KEY`, `AI_MODEL`, `AI_FALLBACK_MODEL`, `AI_TIMEOUT_MS` with Zod. Exposes a masked key for logs/UI. |
+| `config.ts` | Reads and validates `AI_ENABLED`, `AI_PROVIDER`, `OPENROUTER_API_KEY` or `GEMINI_API_KEY`, `AI_MODEL`, `AI_FALLBACK_MODEL`, `AI_TIMEOUT_MS` with Zod. Exposes a masked key for logs/UI. |
 | `prompts/daily-sales-system.txt` | System prompt (objective section 9) plus the output JSON shape. Read with `fs`; bundled via `outputFileTracingIncludes` for the API route (same pattern as the PDF fallback logo). |
 | `schemas.ts` | Zod: `DailyPriority`, `DailyWin`, `DailyRisk`, `DailyOpportunity`, `DailySalesBriefing` (model output) and the stored briefing type. Pure, unit-tested. |
 | `tools/sales-context.ts` | Deterministic read functions and `buildDailySalesContext()`. |
-| `services/openrouter.ts` | `callModel()`: one HTTP call, `AbortSignal.timeout`, returns text + usage; classifies errors (auth, unavailable, timeout, bad response). |
+| `services/llm.ts` | `callModel()`: one HTTP call, `AbortSignal.timeout`, returns text + usage; classifies errors (auth, unavailable, timeout, bad response). |
 | `daily-sales-agent.ts` | Orchestrator `runDailySalesAgent(userId)`; returns a typed result, never throws to the route. |
 | `briefings.ts` (in `lib/services/ai/`) | Reads: today's briefing, a briefing by date, last 7 days list, last run. |
 
@@ -88,11 +88,11 @@ Model returns only JSON:
 - Parsing: strip a ```json fence if present, `JSON.parse`, Zod `safeParse`. On failure: log, send one repair request (previous
   answer + the Zod issues), validate again. Second failure: run marked FAILED with error `INVALID_JSON`. At most 3 model calls per
   run (primary, fallback on availability error, one repair).
-- Request uses `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }`. No reasoning is stored. Missing, null or empty content is `UNAVAILABLE` (fallback runs); set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model when using `openrouter/free`.
+- Request uses `temperature: 0.2`. OpenRouter adds `response_format: { type: "json_object" }`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }`. Google adds `max_tokens: 4000`, `reasoning_effort: "low"` and no `response_format` (undocumented in its compat layer; Zod plus one repair cover it). No reasoning is stored. Missing, null or empty content is `UNAVAILABLE` (fallback runs); set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model when using `openrouter/free`.
 
 ## Model call and fallback
 
-- `POST https://openrouter.ai/api/v1/chat/completions`, headers `Authorization: Bearer <key>`, `X-Title`.
+- OpenRouter: `POST https://openrouter.ai/api/v1/chat/completions`; Google: `POST https://generativelanguage.googleapis.com/v1beta/openai/chat/completions` (`AI_MODEL` required, no default). Headers `Authorization: Bearer <key>`, `X-Title`.
 - Timeout `AI_TIMEOUT_MS` (default 45000) with `AbortSignal.timeout`. The route sets `maxDuration = 60`.
 - Error classes: `AUTH` (401/403: no fallback), `UNAVAILABLE` (404 model, 408, 429, 5xx, network), `TIMEOUT`, `BAD_RESPONSE`.
 - `UNAVAILABLE` or `TIMEOUT` on the primary and `AI_FALLBACK_MODEL` set: exactly one call to the fallback. No loops.
@@ -147,7 +147,7 @@ checking `is_admin()` and with `set statement_timeout = '5s'`:
 ## Configuration
 
 Server-only env vars, documented in `.env.example` / README and `AI_DAILY_SALES_AGENT.md`; never `NEXT_PUBLIC_*`:
-`AI_ENABLED=true`, `OPENROUTER_API_KEY=`, `AI_MODEL=openrouter/free`, `AI_FALLBACK_MODEL=` (optional), `AI_TIMEOUT_MS=45000`.
+`AI_ENABLED=true`, `AI_PROVIDER=openrouter`, `OPENROUTER_API_KEY=` (or `GEMINI_API_KEY=` with `google`), `AI_MODEL=openrouter/free`, `AI_FALLBACK_MODEL=` (optional), `AI_TIMEOUT_MS=45000`.
 Derek adds the key to `.env.local` himself.
 
 ## Testing

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { getCurrentUserAndProfile } from "@/lib/auth";
 import { readAiConfig } from "@/lib/ai/config";
 import { loadSystemPrompt, runDailySalesAgent, statusFor } from "@/lib/ai/daily-sales-agent";
-import { callModel } from "@/lib/ai/services/openrouter";
+import { callModel } from "@/lib/ai/services/llm";
 import { loadDailySalesContext } from "@/lib/ai/tools/sales-context";
 import { createAgentStore } from "@/lib/services/ai/agent-store";
 

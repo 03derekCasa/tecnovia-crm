@@ -124,11 +124,12 @@ Admins enable the module per user in `/team/[id]` under "Permisos de ventas". Te
 
 ## AI daily sales agent
 
-An ADMIN can generate a daily sales briefing with an LLM (OpenRouter) from `/sales`; it is read-only and stored once per day. It needs migration `supabase/migrations/0011_ai_daily_sales_agent.sql` (run in the Supabase SQL Editor after a backup, same procedure as the sales migrations) and these server-only variables in `.env.local` (never `NEXT_PUBLIC_*`):
+An ADMIN can generate a daily sales briefing with an LLM (OpenRouter or Google AI Studio) from `/sales`; it is read-only and stored once per day. It needs migration `supabase/migrations/0011_ai_daily_sales_agent.sql` (run in the Supabase SQL Editor after a backup, same procedure as the sales migrations) and these server-only variables in `.env.local` (never `NEXT_PUBLIC_*`):
 
 - `AI_ENABLED` (`true` to enable; anything else disables it)
-- `OPENROUTER_API_KEY` (required)
-- `AI_MODEL` (default `openrouter/free`)
+- `AI_PROVIDER` (`openrouter`, the default, or `google`)
+- `OPENROUTER_API_KEY` (required for `openrouter`) or `GEMINI_API_KEY` (required for `google`)
+- `AI_MODEL` (default `openrouter/free`; required for `google`, a Gemini id from AI Studio)
 - `AI_FALLBACK_MODEL` (optional)
 - `AI_TIMEOUT_MS` (default `45000`)
 
