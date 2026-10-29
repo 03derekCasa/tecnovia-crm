@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Image from "next/image";
 import { useRouter, useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { toast } from "sonner";
@@ -40,7 +41,7 @@ function LoginContent() {
           <div className="absolute -right-32 -top-32 h-80 w-80 rounded-full bg-brand-500/20 blur-3xl" />
           <div className="absolute -bottom-40 -left-24 h-96 w-96 rounded-full bg-attention-500/10 blur-3xl" />
           <div className="relative z-10 flex items-center gap-3">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-500 text-sm font-black text-[#111116]">T</span>
+            <Image src="/brand/tecnovia-mark.png" alt="Tecnovia" width={40} height={40} className="h-10 w-10 rounded-xl" />
             <div>
               <p className="text-sm font-bold">Tecnovia</p>
               <p className="text-[9px] uppercase tracking-[.18em] text-[#8A8996]">CRM Workspace</p>
@@ -58,7 +59,7 @@ function LoginContent() {
 
         <section className="flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-sm">
-            <div className="mb-8 lg:hidden"><span className="grid h-10 w-10 place-items-center rounded-xl bg-[#111116] text-sm font-black text-brand-500">T</span></div>
+            <Image src="/brand/tecnovia-logo.png" alt="Tecnovia" width={150} height={150} priority className="mb-4 h-auto w-[150px]" />
             <p className="crm-kicker">Bienvenido</p>
             <h2 className="mt-2 text-2xl font-bold tracking-[-.04em] text-[#111116]">Acceder al CRM</h2>
             <p className="mt-2 text-xs leading-5 text-[#55545F]">Usa tu cuenta interna de Tecnovia para continuar.</p>

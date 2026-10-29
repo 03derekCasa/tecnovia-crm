@@ -7,7 +7,7 @@ export default async function CrmLayout({ children }: { children: React.ReactNod
   const userName = [profile.first_name, profile.last_name].filter(Boolean).join(" ") || undefined;
 
   return (
-    <CrmShell userEmail={user.email} userName={userName} role={profile.role} salesPermissions={getSalesPermissions(profile)}>
+    <CrmShell userEmail={user.email} userName={userName} avatarUrl={profile.avatar_url} role={profile.role} salesPermissions={getSalesPermissions(profile)}>
       {children}
     </CrmShell>
   );

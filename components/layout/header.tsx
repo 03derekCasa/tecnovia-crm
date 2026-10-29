@@ -17,12 +17,14 @@ export function Header({
   role,
   userEmail,
   userName,
+  avatarUrl,
   onMenuClick,
 }: {
   title: string;
   role: AppRole;
   userEmail?: string;
   userName?: string;
+  avatarUrl?: string | null;
   onMenuClick?: () => void;
 }) {
   const router = useRouter();
@@ -59,7 +61,9 @@ export function Header({
             className="flex items-center gap-2 rounded-xl p-1.5 pr-2 transition-colors hover:bg-[#F4F4F8]"
             aria-expanded={menuOpen}
           >
-            <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#111116] text-[10px] font-bold text-white">{initials(userName, userEmail)}</span>
+            {avatarUrl
+              ? <img src={avatarUrl} alt={`Foto de ${userName || userEmail}`} className="h-8 w-8 rounded-[10px] object-cover" />
+              : <span className="grid h-8 w-8 place-items-center rounded-[10px] bg-[#111116] text-[10px] font-bold text-white">{initials(userName, userEmail)}</span>}
             <span className="hidden max-w-40 truncate text-xs font-semibold text-[#55545F] sm:block">{userName || userEmail || "Usuario"}</span>
             <ChevronDown size={14} className="hidden text-[#8A8996] sm:block" />
           </button>

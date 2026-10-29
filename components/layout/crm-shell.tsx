@@ -8,12 +8,14 @@ import type { SalesPermissions } from "@/lib/sales/permissions";
 export function CrmShell({
   userEmail,
   userName,
+  avatarUrl,
   role,
   salesPermissions,
   children,
 }: {
   userEmail?: string;
   userName?: string;
+  avatarUrl?: string | null;
   role: AppRole;
   salesPermissions: SalesPermissions;
   children: React.ReactNode;
@@ -28,6 +30,7 @@ export function CrmShell({
           role={role}
           userEmail={userEmail}
           userName={userName}
+          avatarUrl={avatarUrl}
           onMenuClick={() => setMobileNavOpen(true)}
         />
         <main className="scrollbar-thin crm-grid-bg flex-1 overflow-y-auto">
