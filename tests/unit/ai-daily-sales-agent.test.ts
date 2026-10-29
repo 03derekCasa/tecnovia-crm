@@ -88,6 +88,7 @@ function setup(opts: {
       }),
     callModel: callModel as unknown as AgentDeps["callModel"],
     systemPrompt: "SYSTEM",
+    trigger: "manual",
     now: () => clock.t,
   };
   return { deps, callModel, store };
@@ -109,6 +110,13 @@ describe("runDailySalesAgent", () => {
     expect(saved).toMatchObject({ input_tokens: 10, output_tokens: 5, metadata: { attempts: 1, fallback_used: false, repaired: false } });
   });
 
+  it("trigger is stored in run metadata", async () => {
+    const { deps, store } = setup({});
+    await runDailySalesAgent({ ...deps, trigger: "cron" });
+    const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { metadata: Record<string, unknown> };
+    expect(saved.metadata.trigger).toBe("cron");
+  });
+
   it("repairs once then succeeds", async () => {
     const { deps, store, callModel } = setup({ responses: [ok("not json"), ok(validJson)] });
     const result = await runDailySalesAgent(deps);
@@ -119,7 +127,7 @@ describe("runDailySalesAgent", () => {
     expect(roles).toEqual(["system", "user", "assistant", "user"]);
     expect(repairCall[0].messages[3]!.content).toContain("La respuesta no cumple el esquema.");
     const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { metadata: unknown; input_tokens: number };
-    expect(saved.metadata).toEqual({ attempts: 2, fallback_used: false, repaired: true });
+    expect(saved.metadata).toEqual({ attempts: 2, fallback_used: false, repaired: true, trigger: "manual" });
     expect(saved.input_tokens).toBe(20);
   });
 
@@ -140,7 +148,7 @@ describe("runDailySalesAgent", () => {
     expect((callModel.mock.calls[1] as unknown as [{ model: string }])[0].model).toBe("fallback");
     const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { model: string; metadata: unknown };
     expect(saved.model).toBe("fallback");
-    expect(saved.metadata).toEqual({ attempts: 2, fallback_used: true, repaired: false, primary_error: "UNAVAILABLE: down" });
+    expect(saved.metadata).toEqual({ attempts: 2, fallback_used: true, repaired: false, trigger: "manual", primary_error: "UNAVAILABLE: down" });
   });
 
   it("no fallback on AUTH", async () => {

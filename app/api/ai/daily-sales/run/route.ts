@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getCurrentUserAndProfile } from "@/lib/auth";
 import { readAiConfig } from "@/lib/ai/config";
-import { loadSystemPrompt, runDailySalesAgent, statusFor } from "@/lib/ai/daily-sales-agent";
-import { callModel } from "@/lib/ai/services/llm";
-import { loadDailySalesContext } from "@/lib/ai/tools/sales-context";
-import { createAgentStore } from "@/lib/services/ai/agent-store";
+import { statusFor } from "@/lib/ai/daily-sales-agent";
+import { getSalesPermissions } from "@/lib/sales/permissions";
+import { runDailySalesWith } from "@/lib/services/ai/run-daily-sales";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export const runtime = "nodejs";
 export const maxDuration = 60;
@@ -19,12 +19,11 @@ export async function POST() {
   const ai = readAiConfig();
   if (!ai.ok) return NextResponse.json({ error: ai.message }, { status: 503 });
 
-  const result = await runDailySalesAgent({
+  const result = await runDailySalesWith({
+    supabase: createServerSupabaseClient(),
+    permissions: getSalesPermissions(profile),
+    trigger: "manual",
     config: ai.config,
-    store: createAgentStore(),
-    loadContext: loadDailySalesContext,
-    callModel,
-    systemPrompt: loadSystemPrompt(),
   });
 
   if (!result.ok) return NextResponse.json({ error: result.message }, { status: statusFor(result) });

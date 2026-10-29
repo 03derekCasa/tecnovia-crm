@@ -33,3 +33,6 @@ export function createServerSupabaseClient() {
     }
   );
 }
+
+/** Client type taken by services that run with either the user session or the admin client (cron). */
+export type Db = ReturnType<typeof createServerSupabaseClient>;

@@ -29,3 +29,12 @@ export async function requireSalesPermission(flag: keyof SalesPermissions = "can
   if (!permissions[flag]) redirect("/dashboard");
   return { user, profile, permissions };
 }
+
+/** Permissions of a trusted system job (cron) that reads the CRM without a signed-in user. */
+export const SYSTEM_PERMISSIONS: SalesPermissions = {
+  isAdmin: true,
+  canSell: true,
+  canViewCosts: true,
+  canManageInvoices: true,
+  canManageProducts: true,
+};

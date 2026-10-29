@@ -1,10 +1,10 @@
 import "server-only";
-import { requireSalesPermission } from "@/lib/sales/permissions";
+import { requireSalesPermission, type SalesPermissions } from "@/lib/sales/permissions";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { INVOICEABLE_ORDER_STATUSES, RECEIVABLE_INVOICE_STATUSES, addDaysToDate, madridToday } from "@/lib/sales/status";
 import { buildAttentionItems, type AttentionItem, type AttentionSources } from "@/lib/sales/attention";
 import { normalizeSalesReport, type SalesReport } from "@/lib/sales/report";
-import { createServerSupabaseClient } from "@/lib/supabase/server";
+import { createServerSupabaseClient, type Db } from "@/lib/supabase/server";
 
 export type { SalesReport, AttentionItem };
 
@@ -20,17 +20,24 @@ export function rows<T>(r: Result<T> | null): T[] {
   return r.data ?? [];
 }
 
-export async function getSalesReport(): Promise<SalesReport> {
-  await requireSalesPermission();
+export async function fetchSalesReport(supabase: Db): Promise<SalesReport> {
   // The RPC scopes data by permission: no invoice figures without invoice permission, own records for sellers.
-  const { data, error } = await createServerSupabaseClient().rpc("sales_report", { p_months: 12 });
+  const { data, error } = await supabase.rpc("sales_report", { p_months: 12 });
   if (error) throw new Error(dbErrorMessage(error));
   return normalizeSalesReport(data);
 }
 
+export async function getSalesReport(): Promise<SalesReport> {
+  await requireSalesPermission();
+  return fetchSalesReport(createServerSupabaseClient());
+}
+
 export async function getAttentionItems(limit = 10): Promise<AttentionItem[]> {
   const { permissions } = await requireSalesPermission();
-  const supabase = createServerSupabaseClient();
+  return fetchAttentionItems(createServerSupabaseClient(), permissions, limit);
+}
+
+export async function fetchAttentionItems(supabase: Db, permissions: SalesPermissions, limit = 10): Promise<AttentionItem[]> {
   const today = madridToday();
   const soon = addDaysToDate(today, EXPIRING_DAYS);
 
