@@ -24,7 +24,8 @@ const priority = z.object({
   ref,
 });
 
-const opportunity = z.object({
+/** An item that may link to a CRM record: opportunities and changes. */
+const linkedItem = z.object({
   title: z.string().min(1).max(140),
   description: z.string().min(1).max(400),
   ref,
@@ -45,14 +46,16 @@ export const modelBriefingSchema = z.object({
   headline: z.string().min(1).max(120),
   summary: z.string().min(1).max(600),
   priorities: z.array(priority).max(8).default([]),
-  opportunities: z.array(opportunity).max(5).default([]),
+  opportunities: z.array(linkedItem).max(5).default([]),
   wins: z.array(win).max(5).default([]),
   risks: z.array(risk).max(5).default([]),
+  changes: z.array(linkedItem).max(5).default([]),
 });
 
 export type ModelBriefing = z.infer<typeof modelBriefingSchema>;
 export type DailyPriority = z.infer<typeof priority>;
-export type DailyOpportunity = z.infer<typeof opportunity>;
+export type DailyOpportunity = z.infer<typeof linkedItem>;
+export type DailyChange = z.infer<typeof linkedItem>;
 export type DailyWin = z.infer<typeof win>;
 export type DailyRisk = z.infer<typeof risk>;
 
@@ -66,6 +69,7 @@ type Resolved<T extends { ref: string | null }> = Omit<T, "ref"> & {
 };
 export type ResolvedPriority = Resolved<DailyPriority>;
 export type ResolvedOpportunity = Resolved<DailyOpportunity>;
+export type ResolvedChange = Resolved<DailyChange>;
 
 export type BriefingContent = {
   headline: string;
@@ -74,6 +78,7 @@ export type BriefingContent = {
   opportunities: ResolvedOpportunity[];
   wins: DailyWin[];
   risks: DailyRisk[];
+  changes: ResolvedChange[];
 };
 
 export type BriefingMetrics = {
@@ -129,6 +134,7 @@ export function resolveRefs(b: ModelBriefing, refs: ReadonlyMap<string, RefTarge
     opportunities: b.opportunities.map((o) => resolveRef(o, refs)),
     wins: b.wins,
     risks: b.risks,
+    changes: b.changes.map((c) => resolveRef(c, refs)),
   };
 }
 

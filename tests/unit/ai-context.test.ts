@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildDailySalesContext, type ContextSources } from "@/lib/ai/context";
+import { buildDailySalesContext, refTargetFromKey, type ContextSources } from "@/lib/ai/context";
 import { normalizeSalesReport } from "@/lib/sales/report";
 import type { AttentionItem } from "@/lib/sales/attention";
 
@@ -13,6 +13,7 @@ const empty = (): ContextSources => ({
   staleOpportunitiesCount: 0,
   staleOpportunities: [],
   lowStock: [],
+  history: [],
 });
 
 const item = (href: string, kind: AttentionItem["kind"] = "OVERDUE_INVOICE"): AttentionItem => ({
@@ -52,6 +53,7 @@ describe("buildDailySalesContext", () => {
     expect(context.stale_opportunities).toEqual([]);
     expect(context.low_stock).toEqual([]);
     expect(context.top_customers).toEqual([]);
+    expect(context.memory).toBeNull();
     expect(refs.size).toBe(0);
   });
 
@@ -197,5 +199,53 @@ describe("buildDailySalesContext", () => {
     expect(context.stale_opportunities.map((o) => o.ref)).toEqual(["opportunity:o1", "opportunity:o2"]);
     expect(refs.get("opportunity:o1")).toEqual({ entity_type: "opportunity", entity_id: "o1", url: "/requests/r1" });
     expect(refs.get("opportunity:o2")).toEqual({ entity_type: "opportunity", entity_id: "o2", url: "/opportunities" });
+  });
+
+  it("memory links resolved items through the ref map", () => {
+    const s = empty();
+    s.history = [
+      {
+        briefing_date: "2026-10-28",
+        headline: "Ayer",
+        priorities: [],
+        metrics: {},
+        raw_context: { attention: [{ ref: "quote:q1", label: "P-1" }, { ref: "unknown:x", label: "X" }] },
+      },
+    ];
+    const { context, refs } = buildDailySalesContext(s);
+    expect(context.memory?.resolved.map((r) => r.ref)).toEqual(["quote:q1", "unknown:x"]);
+    expect(refs.get("quote:q1")).toEqual({ entity_type: "quote", entity_id: "q1", url: "/sales/quotes/q1" });
+    expect(refs.has("unknown:x")).toBe(false);
+  });
+});
+
+describe("refTargetFromKey", () => {
+  it("rebuilds the same targets as the context registrations", () => {
+    expect(refTargetFromKey("invoice:i1")).toEqual({ entity_type: "invoice", entity_id: "i1", url: "/sales/invoices/i1" });
+    expect(refTargetFromKey("quote:q1")).toEqual({ entity_type: "quote", entity_id: "q1", url: "/sales/quotes/q1" });
+    expect(refTargetFromKey("order:o1")).toEqual({ entity_type: "order", entity_id: "o1", url: "/sales/orders/o1" });
+    expect(refTargetFromKey("product:p1")).toEqual({ entity_type: "product", entity_id: "p1", url: "/sales/products/p1" });
+    expect(refTargetFromKey("customer:contact:c1")).toEqual({
+      entity_type: "customer",
+      entity_id: "c1",
+      url: "/sales/customers/contact/c1",
+    });
+    expect(refTargetFromKey("customer:company:c2")).toEqual({
+      entity_type: "customer",
+      entity_id: "c2",
+      url: "/sales/customers/company/c2",
+    });
+    expect(refTargetFromKey("opportunity-request:r1")).toEqual({
+      entity_type: "opportunity",
+      entity_id: "r1",
+      url: "/requests/r1",
+    });
+    expect(refTargetFromKey("opportunity:o1")).toEqual({ entity_type: "opportunity", entity_id: "o1", url: "/opportunities" });
+  });
+
+  it("rejects unknown or malformed keys", () => {
+    for (const key of ["unknown:x", "invoice:", "invoice:a/b", "customer:x:c1", "customer:c1", "invoice"]) {
+      expect(refTargetFromKey(key)).toBeNull();
+    }
   });
 });

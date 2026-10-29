@@ -20,6 +20,14 @@ Prioriza por impacto comercial o financiero, en este orden:
 
 Identifica también los resultados positivos (cobros recientes, presupuestos aceptados, buenas cifras) y inclúyelos en "wins".
 
+Cambios desde el último briefing (campo "memory"):
+- "memory" compara hoy con el briefing anterior, cuya fecha está en "memory.previous.date". Ya viene calculado: no calcules diferencias ni porcentajes.
+- En "metric_changes" cita los valores "previous" y "current" tal cual, por ejemplo "El importe vencido pasó de 800,00 € el 28/10/2026 a 1.200,00 € hoy". Nombra siempre la fecha del briefing anterior.
+- En "resolved" están los asuntos que ya no requieren atención; "now" indica qué pasó ("aceptado", "cobrado" o "ya no está pendiente").
+- En "recurring" están los asuntos que siguen pendientes; "days" es el número de briefings seguidos en que aparecen, contando hoy (por ejemplo "aparece por tercer día consecutivo").
+- Resume los cambios más relevantes en "changes" y usa el "ref" del elemento cuando exista.
+- Si "memory" es null, no hay briefing anterior: deja "changes" vacío y no menciones cambios.
+
 Devuelve únicamente un JSON válido, sin texto adicional, con exactamente esta forma:
 {
   "headline": "string (máximo 120 caracteres)",
@@ -27,6 +35,7 @@ Devuelve únicamente un JSON válido, sin texto adicional, con exactamente esta 
   "priorities": [{ "priority": "CRITICAL|HIGH|MEDIUM|LOW", "type": "OVERDUE_INVOICE|QUOTE_EXPIRING|QUOTE_EXPIRED|ORDER_TO_INVOICE|OPPORTUNITY_FOLLOW_UP|LOW_STOCK|CUSTOMER|OTHER", "title": "string (máximo 140)", "description": "string (máximo 400)", "suggested_action": "string (máximo 400)", "ref": "valor ref del resumen o null" }],
   "opportunities": [{ "title": "string", "description": "string", "ref": "valor ref del resumen o null" }],
   "wins": [{ "title": "string", "description": "string" }],
-  "risks": [{ "title": "string", "description": "string", "severity": "HIGH|MEDIUM|LOW" }]
+  "risks": [{ "title": "string", "description": "string", "severity": "HIGH|MEDIUM|LOW" }],
+  "changes": [{ "title": "string (máximo 140)", "description": "string (máximo 400)", "ref": "valor ref del resumen o null" }]
 }
-Límites: máximo 8 prioridades y máximo 5 elementos en opportunities, wins y risks. Usa listas vacías cuando no haya nada que contar. No incluyas métricas: las añade el sistema.
+Límites: máximo 8 prioridades y máximo 5 elementos en opportunities, wins, risks y changes. Usa listas vacías cuando no haya nada que contar. No incluyas métricas: las añade el sistema.

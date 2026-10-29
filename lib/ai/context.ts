@@ -1,3 +1,4 @@
+import { buildBriefingMemory, type BriefingMemory, type PreviousBriefing } from "@/lib/ai/memory";
 import type { BriefingMetrics, EntityType, RefTarget } from "@/lib/ai/schemas";
 import type { AttentionItem } from "@/lib/sales/attention";
 import type { SalesReport } from "@/lib/sales/report";
@@ -26,6 +27,8 @@ export type ContextSources = {
   staleOpportunitiesCount: number;
   staleOpportunities: { id: string; title: string; stage: string; value: string; request_id: string | null; days_idle: number }[];
   lowStock: { id: string; name: string; sku: string | null; stock_quantity: string; minimum_stock: string }[];
+  /** Previous global briefings, newest first. */
+  history: PreviousBriefing[];
 };
 
 type WithRef<T> = T & { ref: string | null };
@@ -58,15 +61,49 @@ export type DailySalesContext = {
     stale_opportunities: number;
     low_stock: number;
   };
+  memory: BriefingMemory | null;
 };
 
-const HREF_PATTERNS: { pattern: RegExp; entityType: EntityType; key: (m: RegExpExecArray) => string; id: (m: RegExpExecArray) => string }[] = [
-  { pattern: /^\/sales\/invoices\/([^/]+)$/, entityType: "invoice", key: (m) => `invoice:${m[1]}`, id: (m) => m[1]! },
-  { pattern: /^\/sales\/quotes\/([^/]+)$/, entityType: "quote", key: (m) => `quote:${m[1]}`, id: (m) => m[1]! },
-  { pattern: /^\/sales\/orders\/([^/]+)$/, entityType: "order", key: (m) => `order:${m[1]}`, id: (m) => m[1]! },
-  { pattern: /^\/sales\/customers\/(contact|company)\/([^/]+)$/, entityType: "customer", key: (m) => `customer:${m[1]}:${m[2]}`, id: (m) => m[2]! },
-  { pattern: /^\/requests\/([^/]+)$/, entityType: "opportunity", key: (m) => `opportunity-request:${m[1]}`, id: (m) => m[1]! },
-];
+/**
+ * Ref key prefix -> record page. A ref is `<prefix>:<id>` and its url `<base>/<id>`; attention hrefs are
+ * parsed with the same table, so the key and the url of a record never drift apart.
+ */
+const REF_ROUTES = {
+  invoice: { entityType: "invoice", base: "/sales/invoices" },
+  quote: { entityType: "quote", base: "/sales/quotes" },
+  order: { entityType: "order", base: "/sales/orders" },
+  product: { entityType: "product", base: "/sales/products" },
+  "customer:contact": { entityType: "customer", base: "/sales/customers/contact" },
+  "customer:company": { entityType: "customer", base: "/sales/customers/company" },
+  "opportunity-request": { entityType: "opportunity", base: "/requests" },
+} as const satisfies Record<string, { entityType: EntityType; base: string }>;
+type RoutePrefix = keyof typeof REF_ROUTES;
+const ROUTE_PREFIXES = Object.keys(REF_ROUTES) as RoutePrefix[];
+/** Opportunities without a request have no page of their own. */
+const OPPORTUNITY_PREFIX = "opportunity";
+const OPPORTUNITIES_URL = "/opportunities";
+
+const routeTarget = (prefix: RoutePrefix, id: string): RefTarget => ({
+  entity_type: REF_ROUTES[prefix].entityType,
+  entity_id: id,
+  url: `${REF_ROUTES[prefix].base}/${id}`,
+});
+
+/** The single id segment after `head`, or null. */
+const idAfter = (value: string, head: string): string | null => {
+  const id = value.slice(head.length);
+  return value.startsWith(head) && /^[^/:]+$/.test(id) ? id : null;
+};
+
+/** Rebuilds the target of a ref key, e.g. one stored in a previous briefing. */
+export function refTargetFromKey(ref: string): RefTarget | null {
+  for (const prefix of ROUTE_PREFIXES) {
+    const id = idAfter(ref, `${prefix}:`);
+    if (id) return routeTarget(prefix, id);
+  }
+  const id = idAfter(ref, `${OPPORTUNITY_PREFIX}:`);
+  return id ? { entity_type: "opportunity", entity_id: id, url: OPPORTUNITIES_URL } : null;
+}
 
 export function buildDailySalesContext(s: ContextSources) {
   const refs = new Map<string, RefTarget>();
@@ -75,10 +112,12 @@ export function buildDailySalesContext(s: ContextSources) {
     return key;
   };
 
+  const registerRoute = (prefix: RoutePrefix, id: string) => register(`${prefix}:${id}`, routeTarget(prefix, id));
+
   const refFromHref = (href: string): string | null => {
-    for (const { pattern, entityType, key, id } of HREF_PATTERNS) {
-      const m = pattern.exec(href);
-      if (m) return register(key(m), { entity_type: entityType, entity_id: id(m), url: href });
+    for (const prefix of ROUTE_PREFIXES) {
+      const id = idAfter(href, `${REF_ROUTES[prefix].base}/`);
+      if (id) return registerRoute(prefix, id);
     }
     return null;
   };
@@ -99,7 +138,7 @@ export function buildDailySalesContext(s: ContextSources) {
     conversion_rate: k.conversion_rate,
   };
 
-  const context: DailySalesContext = {
+  const context: Omit<DailySalesContext, "memory"> = {
     date: s.today,
     periods: PERIODS,
     metrics,
@@ -115,11 +154,7 @@ export function buildDailySalesContext(s: ContextSources) {
       total: s.recentPayments.total,
       items: s.recentPayments.items.slice(0, LIST_CAP).map((p) => ({
         ...p,
-        ref: register(`invoice:${p.invoice_id}`, {
-          entity_type: "invoice",
-          entity_id: p.invoice_id,
-          url: `/sales/invoices/${p.invoice_id}`,
-        }),
+        ref: registerRoute("invoice", p.invoice_id),
       })),
     },
     accepted_quotes: {
@@ -127,20 +162,20 @@ export function buildDailySalesContext(s: ContextSources) {
       total: s.acceptedQuotes.total,
       items: s.acceptedQuotes.items.slice(0, LIST_CAP).map((q) => ({
         ...q,
-        ref: register(`quote:${q.id}`, { entity_type: "quote", entity_id: q.id, url: `/sales/quotes/${q.id}` }),
+        ref: registerRoute("quote", q.id),
       })),
     },
     stale_opportunities: s.staleOpportunities.slice(0, LIST_CAP).map((o) => ({
       ...o,
-      ref: register(`opportunity:${o.id}`, {
+      ref: register(`${OPPORTUNITY_PREFIX}:${o.id}`, {
         entity_type: "opportunity",
         entity_id: o.id,
-        url: o.request_id ? `/requests/${o.request_id}` : "/opportunities",
+        url: o.request_id ? routeTarget("opportunity-request", o.request_id).url : OPPORTUNITIES_URL,
       }),
     })),
     low_stock: s.lowStock.slice(0, LIST_CAP).map((p) => ({
       ...p,
-      ref: register(`product:${p.id}`, { entity_type: "product", entity_id: p.id, url: `/sales/products/${p.id}` }),
+      ref: registerRoute("product", p.id),
     })),
     top_customers: s.report.by_customer.slice(0, TOP_CUSTOMERS).map((c) => ({ name: c.name, invoiced: c.invoiced })),
     counts: {
@@ -152,5 +187,12 @@ export function buildDailySalesContext(s: ContextSources) {
     },
   };
 
-  return { context, refs, metrics };
+  const memory = buildBriefingMemory({ context, metrics }, s.history);
+  // Resolved items left today's lists, so their links are rebuilt from the stored ref.
+  for (const { ref } of memory?.resolved ?? []) {
+    const target = refTargetFromKey(ref);
+    if (target) register(ref, target);
+  }
+
+  return { context: { ...context, memory }, refs, metrics };
 }
