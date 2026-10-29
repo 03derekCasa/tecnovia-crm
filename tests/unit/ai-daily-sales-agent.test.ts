@@ -55,9 +55,15 @@ function setup(opts: {
   fallbackModel?: string | null;
   store?: Partial<AgentStore>;
   loadContext?: AgentDeps["loadContext"];
+  /** Fake clock: milliseconds each model call takes, in call order. */
+  durations?: number[];
+  timeoutMs?: number;
 }) {
+  const clock = { t: 0 };
+  let callIndex = 0;
   const queue = [...(opts.responses ?? [ok(validJson)])];
   const callModel = vi.fn(async () => {
+    clock.t += opts.durations?.[callIndex++] ?? 0;
     const next = queue.shift();
     if (!next) throw new Error("no more responses");
     if (next instanceof ModelError) throw next;
@@ -70,11 +76,12 @@ function setup(opts: {
   };
   Object.assign(store, opts.store);
   const deps: AgentDeps = {
-    config: { apiKey: "k", model: "primary", fallbackModel: opts.fallbackModel ?? null, timeoutMs: 1000 },
+    config: { apiKey: "k", model: "primary", fallbackModel: opts.fallbackModel ?? null, timeoutMs: opts.timeoutMs ?? 1000 },
     store,
     loadContext: opts.loadContext ?? (async () => ({ context: { date: "2026-10-29", metrics } as never, refs, metrics })),
     callModel: callModel as unknown as AgentDeps["callModel"],
     systemPrompt: "SYSTEM",
+    now: () => clock.t,
   };
   return { deps, callModel, store };
 }
@@ -231,6 +238,43 @@ describe("runDailySalesAgent", () => {
     const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { priorities: unknown[]; wins: unknown[] };
     expect(saved.priorities).toEqual([]);
     expect(saved.wins).toEqual([]);
+  });
+});
+
+describe("run time budget", () => {
+  const timeoutOf = (callModel: { mock: { calls: unknown[][] } }, i: number) =>
+    (callModel.mock.calls[i] as [{ config: { timeoutMs: number } }])[0].config.timeoutMs;
+
+  it("each call gets the remaining budget as timeout", async () => {
+    const { deps, callModel } = setup({
+      responses: [new ModelError("TIMEOUT", "slow"), ok(validJson, "fallback")],
+      fallbackModel: "fallback",
+      timeoutMs: 45000,
+      durations: [30000, 0],
+    });
+    expect((await runDailySalesAgent(deps)).ok).toBe(true);
+    expect(timeoutOf(callModel, 0)).toBe(45000);
+    expect(timeoutOf(callModel, 1)).toBeLessThanOrEqual(20000);
+  });
+
+  it("skips the repair when the budget is exhausted", async () => {
+    const { deps, callModel, store } = setup({ responses: [ok("bad")], durations: [47000] });
+    const result = await runDailySalesAgent(deps);
+    expect(result).toMatchObject({ ok: false, code: "INVALID_JSON" });
+    expect(callModel).toHaveBeenCalledTimes(1);
+    expect(store.finishRun).toHaveBeenCalledWith("run-1", expect.objectContaining({ status: "FAILED", error: "INVALID_JSON" }));
+  });
+
+  it("skips the fallback when the budget is exhausted", async () => {
+    const { deps, callModel, store } = setup({
+      responses: [new ModelError("TIMEOUT", "slow")],
+      fallbackModel: "fallback",
+      durations: [46000],
+    });
+    const result = await runDailySalesAgent(deps);
+    expect(result).toMatchObject({ ok: false, code: "MODEL_FAILED" });
+    expect(callModel).toHaveBeenCalledTimes(1);
+    expect(store.finishRun).toHaveBeenCalledWith("run-1", expect.objectContaining({ status: "FAILED" }));
   });
 });
 

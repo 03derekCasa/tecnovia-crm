@@ -49,6 +49,8 @@ export type AgentDeps = {
   loadContext: () => Promise<ReturnType<typeof buildDailySalesContext>>;
   callModel: typeof callModel;
   systemPrompt: string;
+  /** Clock in ms, injectable for tests. */
+  now?: () => number;
 };
 
 export type AgentResult =
@@ -62,6 +64,10 @@ const AUTH_MESSAGE = "La clave de OpenRouter no es válida.";
 const INVALID_JSON_MESSAGE = "La IA devolvió una respuesta no válida. Se mantiene el último briefing.";
 const DB_ERROR_MESSAGE = "No se pudo guardar el briefing.";
 const CONTEXT_MESSAGE = "No se pudieron cargar los datos del CRM.";
+/** The route allows 60 s; leave headroom for loading the context and saving. */
+const RUN_BUDGET_MS = 50_000;
+/** A model call with less time than this left is not worth starting. */
+const MIN_CALL_MS = 5000;
 const REPAIR_PREFIX = "La respuesta no cumple el esquema. Corrige solo estos errores y devuelve únicamente el JSON:\n";
 
 const HTTP_STATUS: Record<FailCode, number> = {
@@ -127,9 +133,17 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
   let outputTokens = 0;
   let answeredModel: string | null = null;
 
+  const now = deps.now ?? Date.now;
+  // Starts counting just before the first model call.
+  let deadline: number | null = null;
+  const remainingMs = () => (deadline === null ? RUN_BUDGET_MS : deadline - now());
+
   const call = async (model: string, messages: ChatMessage[]): Promise<ModelResponse> => {
+    deadline ??= now() + RUN_BUDGET_MS;
+    const remaining = remainingMs();
+    if (remaining < MIN_CALL_MS) throw new ModelError("TIMEOUT", "Run time budget exhausted");
     attempts += 1;
-    const res = await deps.callModel({ config, model, messages });
+    const res = await deps.callModel({ config: { ...config, timeoutMs: Math.min(config.timeoutMs, remaining) }, model, messages });
     inputTokens += res.inputTokens;
     outputTokens += res.outputTokens;
     answeredModel = res.model;
@@ -165,7 +179,7 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
       }
 
       parsed = parseBriefing(first.text);
-      if (!parsed.ok) {
+      if (!parsed.ok && remainingMs() >= MIN_CALL_MS) {
         console.error("AI daily sales: model output failed validation", parsed.issues);
         repaired = true;
         const second = await call(usedModel, [
