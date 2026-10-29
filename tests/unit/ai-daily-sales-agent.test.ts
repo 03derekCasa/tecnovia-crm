@@ -140,7 +140,7 @@ describe("runDailySalesAgent", () => {
     expect((callModel.mock.calls[1] as unknown as [{ model: string }])[0].model).toBe("fallback");
     const saved = (store.saveBriefing.mock.calls[0] as unknown[])[1] as { model: string; metadata: unknown };
     expect(saved.model).toBe("fallback");
-    expect(saved.metadata).toEqual({ attempts: 2, fallback_used: true, repaired: false });
+    expect(saved.metadata).toEqual({ attempts: 2, fallback_used: true, repaired: false, primary_error: "UNAVAILABLE: down" });
   });
 
   it("no fallback on AUTH", async () => {

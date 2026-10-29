@@ -74,6 +74,12 @@ describe("callModel", () => {
     expect(e.status).toBe(401);
   });
 
+  it("403 is UNAVAILABLE (model restriction, not a bad key)", async () => {
+    const e = await kindOf(fakeFetch(403, { error: { message: "only available on agentic harnesses" } }));
+    expect(e.kind).toBe("UNAVAILABLE");
+    expect(e.status).toBe(403);
+  });
+
   it("429 and 503 are UNAVAILABLE", async () => {
     expect((await kindOf(fakeFetch(429, { error: { message: "rate" } }))).kind).toBe("UNAVAILABLE");
     expect((await kindOf(fakeFetch(503, "down"))).kind).toBe("UNAVAILABLE");

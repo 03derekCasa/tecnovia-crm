@@ -30,8 +30,8 @@ type OpenRouterBody = {
 const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
 
 function kindForStatus(status: number): ModelErrorKind {
-  if (status === 401 || status === 403) return "AUTH";
-  if (status === 402 || status === 404 || status === 408 || status === 429 || status >= 500) return "UNAVAILABLE";
+  if (status === 401) return "AUTH";
+  if (status === 402 || status === 403 || status === 404 || status === 408 || status === 429 || status >= 500) return "UNAVAILABLE";
   return "BAD_RESPONSE";
 }
 

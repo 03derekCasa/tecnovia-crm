@@ -65,10 +65,10 @@ Vercel project settings) by hand. Do not commit values.
 
 - One OpenAI-compatible call: `POST https://openrouter.ai/api/v1/chat/completions` with `Authorization: Bearer <key>`,
   `X-Title: Tecnovia CRM`, `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }` (`"none"` is rejected by models with mandatory reasoning).
-- Error classes (`ModelError.kind`): `AUTH` (401, 403), `UNAVAILABLE` (402, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
+- Error classes (`ModelError.kind`): `AUTH` (401 only), `UNAVAILABLE` (402, 403 = model restricted or guardrail, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
   `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, non-text content). Missing, null or empty content is `UNAVAILABLE` (a reasoning model that spent the whole output cap returns `finish_reason: "length"` with empty content), so the fallback model can run. With `openrouter/free`, set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model. Provider messages are redacted of the key.
 - Max 3 model calls per run: primary, one fallback (only on `UNAVAILABLE` or `TIMEOUT`, only if `AI_FALLBACK_MODEL` is set; never on
-  `AUTH`), one repair. No loops. The repair call reuses the model that answered the first call.
+  `AUTH`), one repair. No loops. When the fallback runs, the primary error (`<kind>: <message>`, key-redacted) is logged with `console.error` and stored as `metadata.primary_error`. The repair call reuses the model that answered the first call.
 - Time budget: the run has `RUN_BUDGET_MS` = 50 s, counted from the start of the run, before the run row is created (the route allows
   `maxDuration = 60`). Each call's timeout is `min(AI_TIMEOUT_MS, remaining time)`. A call with less than 5 s left (`MIN_CALL_MS`)
   is skipped: as the primary or fallback it ends the run as `MODEL_FAILED`; as the repair it is skipped and the run ends
@@ -101,7 +101,7 @@ the model: `sales_today`, `sales_today_count`, `sales_month`, `pending_quotes`, 
 ## 5. Tables and RPCs (migration 0011)
 
 - `ai_agent_runs`: `agent_name`, `triggered_by`, `status` (`RUNNING`, `SUCCEEDED`, `FAILED`), `model`, `input_tokens`,
-  `output_tokens`, `duration_ms`, `error`, `metadata` (`attempts`, `fallback_used`, `repaired`), `started_at`, `finished_at`.
+  `output_tokens`, `duration_ms`, `error`, `metadata` (`attempts`, `fallback_used`, `repaired`, and `primary_error` when the fallback ran), `started_at`, `finished_at`.
   Partial unique index `(agent_name) where status = 'RUNNING'` allows one live run per agent.
 - `ai_daily_sales_briefings`: `briefing_date`, `user_id` (null = global; reserved for per-seller briefings), `headline`, `summary`,
   `metrics`, `priorities`, `opportunities`, `wins`, `risks`, `raw_context`, `model`, `run_id`, `generated_by`, `generated_at`.

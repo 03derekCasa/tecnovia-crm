@@ -136,6 +136,8 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
   let inputTokens = 0;
   let outputTokens = 0;
   let answeredModel: string | null = null;
+  let primaryError: string | null = null;
+  const metadata = () => ({ attempts, fallback_used: fallbackUsed, repaired, ...(primaryError && { primary_error: primaryError }) });
 
   const call = async (model: string, messages: ChatMessage[]): Promise<ModelResponse> => {
     const remaining = remainingMs();
@@ -172,6 +174,8 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
         const retryable = e instanceof ModelError && (e.kind === "UNAVAILABLE" || e.kind === "TIMEOUT");
         if (!retryable || !config.fallbackModel) throw e;
         fallbackUsed = true;
+        primaryError = `${e.kind}: ${e.message}`;
+        console.error("AI daily sales: primary model failed, using the fallback", primaryError);
         usedModel = config.fallbackModel;
         first = await call(usedModel, messages);
       }
@@ -201,7 +205,7 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
         model: answeredModel ?? usedModel,
         input_tokens: inputTokens,
         output_tokens: outputTokens,
-        metadata: { attempts, fallback_used: fallbackUsed, repaired },
+        metadata: metadata(),
       });
       return { ok: true, briefingDate, generatedAt: new Date().toISOString() };
     } catch (e) {
@@ -217,7 +221,7 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
         inputTokens,
         outputTokens,
         error: failure.detail,
-        metadata: { attempts, fallback_used: fallbackUsed, repaired },
+        metadata: metadata(),
       });
     } catch (finishError) {
       console.error("AI daily sales: could not close the failed run", finishError);
