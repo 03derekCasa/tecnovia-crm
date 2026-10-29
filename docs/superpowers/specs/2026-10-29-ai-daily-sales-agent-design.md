@@ -88,7 +88,7 @@ Model returns only JSON:
 - Parsing: strip a ```json fence if present, `JSON.parse`, Zod `safeParse`. On failure: log, send one repair request (previous
   answer + the Zod issues), validate again. Second failure: run marked FAILED with error `INVALID_JSON`. At most 3 model calls per
   run (primary, fallback on availability error, one repair).
-- Request uses `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens` capped. No reasoning is stored.
+- Request uses `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }`. No reasoning is stored. Missing, null or empty content is `UNAVAILABLE` (fallback runs); set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model when using `openrouter/free`.
 
 ## Model call and fallback
 

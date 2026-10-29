@@ -47,7 +47,8 @@ describe("callModel", () => {
       messages,
       response_format: { type: "json_object" },
       temperature: 0.2,
-      max_completion_tokens: 2000,
+      max_completion_tokens: 4000,
+      reasoning: { effort: "low", exclude: true },
     });
     expect(init.signal).toBeInstanceOf(AbortSignal);
   });
@@ -102,8 +103,13 @@ describe("callModel", () => {
     expect((await kindOf(fakeFetch(200, "<html>nope</html>"))).kind).toBe("BAD_RESPONSE");
   });
 
-  it("missing content is BAD_RESPONSE", async () => {
-    expect((await kindOf(fakeFetch(200, { choices: [] }))).kind).toBe("BAD_RESPONSE");
+  it("missing or null content is UNAVAILABLE so the fallback can run", async () => {
+    expect((await kindOf(fakeFetch(200, { choices: [] }))).kind).toBe("UNAVAILABLE");
+    expect((await kindOf(fakeFetch(200, { choices: [{ message: { content: null } }] }))).kind).toBe("UNAVAILABLE");
+  });
+
+  it("non-text content is BAD_RESPONSE", async () => {
+    expect((await kindOf(fakeFetch(200, { choices: [{ message: { content: { a: 1 } } }] }))).kind).toBe("BAD_RESPONSE");
   });
 
   it("empty answer text is UNAVAILABLE so the fallback can run", async () => {

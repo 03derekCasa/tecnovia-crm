@@ -56,7 +56,9 @@ export async function callModel(input: {
         messages,
         response_format: { type: "json_object" },
         temperature: 0.2,
-        max_completion_tokens: 2000,
+        max_completion_tokens: 4000,
+        // Reasoning models can spend the whole cap thinking; keep it short and out of the answer.
+        reasoning: { effort: "low", exclude: true },
       }),
       signal: AbortSignal.timeout(config.timeoutMs),
     });
@@ -82,9 +84,11 @@ export async function callModel(input: {
   }
 
   const text = body?.choices?.[0]?.message?.content;
-  if (typeof text !== "string") throw new ModelError("BAD_RESPONSE", "Model returned no content", res.status);
-  // Reasoning models can spend the whole output cap thinking; another model may still answer.
-  if (!text.trim()) throw new ModelError("UNAVAILABLE", "Model returned an empty answer", res.status);
+  // A reasoning model that runs out of tokens answers with empty content; another model may still answer.
+  if (text == null || (typeof text === "string" && !text.trim())) {
+    throw new ModelError("UNAVAILABLE", "Model returned no content", res.status);
+  }
+  if (typeof text !== "string") throw new ModelError("BAD_RESPONSE", "Model returned non-text content", res.status);
 
   return {
     text,

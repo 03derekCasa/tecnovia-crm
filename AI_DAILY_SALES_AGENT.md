@@ -64,9 +64,9 @@ Vercel project settings) by hand. Do not commit values.
 ## 3. Model and fallback policy
 
 - One OpenAI-compatible call: `POST https://openrouter.ai/api/v1/chat/completions` with `Authorization: Bearer <key>`,
-  `X-Title: Tecnovia CRM`, `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 2000`.
+  `X-Title: Tecnovia CRM`, `response_format: { type: "json_object" }`, `temperature: 0.2`, `max_completion_tokens: 4000`, `reasoning: { effort: "low", exclude: true }` (`"none"` is rejected by models with mandatory reasoning).
 - Error classes (`ModelError.kind`): `AUTH` (401, 403), `UNAVAILABLE` (402, 404, 408, 429, 5xx, network failure), `TIMEOUT`,
-  `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, missing content). An empty answer text is `UNAVAILABLE`, so the fallback model can run when a reasoning model spends the whole output cap. Provider messages are redacted of the key.
+  `BAD_RESPONSE` (other 4xx, non-JSON body, provider error body, non-text content). Missing, null or empty content is `UNAVAILABLE` (a reasoning model that spent the whole output cap returns `finish_reason: "length"` with empty content), so the fallback model can run. With `openrouter/free`, set `AI_FALLBACK_MODEL` to a concrete free non-reasoning model. Provider messages are redacted of the key.
 - Max 3 model calls per run: primary, one fallback (only on `UNAVAILABLE` or `TIMEOUT`, only if `AI_FALLBACK_MODEL` is set; never on
   `AUTH`), one repair. No loops. The repair call reuses the model that answered the first call.
 - Time budget: the run has `RUN_BUDGET_MS` = 50 s, counted from the start of the run, before the run row is created (the route allows
