@@ -6,7 +6,7 @@ CRM privado (contactos, empresas, solicitudes) + página pública de contacto, s
 
 ## Arquitectura
 
-- **`/dashboard`, `/contacts`, `/companies`, `/requests`, `/settings`** → protegidas por `middleware.ts` (requieren sesión Supabase Auth).
+- **`/dashboard`, `/contacts`, `/companies`, `/requests`, `/settings`** → protegidas por `proxy.ts` (requieren sesión Supabase Auth).
 - **`/contact`** → página pública, sin autenticación.
 - **`POST /api/public/requests`** → único punto de escritura para el público. Valida con Zod, aplica rate limiting + honeypot, y ejecuta la lógica de matching (`lib/services/leadIntake.ts`) usando la **service role key**, exclusivamente en servidor.
 - **RLS**: `companies`, `contacts`, `requests` solo son accesibles para el rol `authenticated`. El rol `anon` no tiene ninguna policy, por lo que Supabase deniega el acceso directo desde el navegador público.

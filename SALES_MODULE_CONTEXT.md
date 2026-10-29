@@ -102,7 +102,7 @@ Calculation per line: `gross = quantity * unit_price`; `line_discount = round(gr
 | `/settings` | Company data and sales settings (numbering prefixes, validity, due days, tax rate, logo) |
 | `/team/[id]` | "Permisos de ventas" (admin only) |
 
-`/sales` is registered in `middleware.ts` (session required). The sidebar has a "Ventas" group whose items are
+`/sales` is registered in `proxy.ts` (session required). The sidebar has a "Ventas" group whose items are
 filtered by permission; an EMPLOYEE sees it only with `sales_enabled`. Requests, contacts and companies pages link to
 quotes / customer records.
 
