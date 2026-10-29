@@ -21,17 +21,18 @@ export type BriefingOverview = {
 
 export type BriefingSummary = { briefing_date: string; headline: string; generated_at: string };
 
-const COLUMNS = "id, briefing_date, headline, summary, metrics, priorities, opportunities, wins, risks, model, generated_at";
+const COLUMNS = "id, briefing_date, headline, summary, metrics, priorities, opportunities, wins, risks, changes, model, generated_at";
 const AGENT = "daily_sales";
 
-// Global briefing only (user_id is null). The list columns are nullable jsonb, so they default to [].
-function normalize(row: Record<string, unknown>): StoredBriefing {
+// Global briefing only (user_id is null). The list columns are nullable jsonb (changes can be missing on old rows), so they default to [].
+export function normalize(row: Record<string, unknown>): StoredBriefing {
   return {
     ...row,
     priorities: row.priorities ?? [],
     opportunities: row.opportunities ?? [],
     wins: row.wins ?? [],
     risks: row.risks ?? [],
+    changes: Array.isArray(row.changes) ? row.changes : [],
   } as StoredBriefing;
 }
 

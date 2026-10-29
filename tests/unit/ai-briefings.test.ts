@@ -10,8 +10,8 @@ vi.mock("@/lib/supabase/server", () => {
 });
 
 import { PRIORITY_LEVELS } from "@/lib/ai/schemas";
-import { dayLabel, isInternalPath, lastGeneratedLabel, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
-import { getBriefingByDate, getBriefingOverview, listRecentBriefings } from "@/lib/services/ai/briefings";
+import { changesLabel, dayLabel, isInternalPath, lastGeneratedLabel, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
+import { getBriefingByDate, getBriefingOverview, listRecentBriefings, normalize } from "@/lib/services/ai/briefings";
 
 describe("lastGeneratedLabel", () => {
   it("says ayer with Madrid time", () => {
@@ -71,5 +71,24 @@ describe("isInternalPath", () => {
     expect(isInternalPath("https://evil.example")).toBe(false);
     expect(isInternalPath("")).toBe(false);
     expect(isInternalPath(null)).toBe(false);
+  });
+});
+
+describe("normalize", () => {
+  it("old briefing without changes renders", () => {
+    expect(normalize({ id: "1" }).changes).toEqual([]);
+    expect(normalize({ id: "1", changes: null }).changes).toEqual([]);
+    expect(normalize({ id: "1", changes: "oops" }).changes).toEqual([]);
+  });
+  it("keeps stored changes", () => {
+    const changes = [{ title: "t", description: "d", entity_type: null, entity_id: null, url: null }];
+    expect(normalize({ id: "1", changes }).changes).toEqual(changes);
+  });
+});
+
+describe("changesLabel", () => {
+  it("uses singular and plural", () => {
+    expect(changesLabel(1)).toBe("1 cambio desde el último briefing");
+    expect(changesLabel(3)).toBe("3 cambios desde el último briefing");
   });
 });

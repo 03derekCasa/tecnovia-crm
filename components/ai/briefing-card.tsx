@@ -1,9 +1,9 @@
 import Link from "next/link";
-import { CheckCircle2, Sparkles } from "lucide-react";
+import { CheckCircle2, GitCompareArrows, Sparkles } from "lucide-react";
 import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button";
 import { PriorityRow } from "@/components/ai/priority-label";
 import { Card } from "@/components/ui/card";
-import { lastGeneratedLabel, madridTime } from "@/lib/ai/briefing-view";
+import { changesLabel, lastGeneratedLabel, madridTime } from "@/lib/ai/briefing-view";
 import { madridToday } from "@/lib/sales/status";
 import { getBriefingOverview } from "@/lib/services/ai/briefings";
 
@@ -40,6 +40,12 @@ export async function BriefingCard() {
                 <p className="mt-3 flex items-center gap-2 text-xs text-[#55545F]">
                   <CheckCircle2 size={15} className="text-brand-700" aria-hidden="true" />
                   {latest.wins.length} {latest.wins.length === 1 ? "noticia positiva" : "noticias positivas"}
+                </p>
+              )}
+              {latest.changes.length > 0 && (
+                <p className="mt-2 flex items-center gap-2 text-xs text-[#55545F]">
+                  <GitCompareArrows size={15} className="text-brand-700" aria-hidden="true" />
+                  {changesLabel(latest.changes.length)}
                 </p>
               )}
             </div>
