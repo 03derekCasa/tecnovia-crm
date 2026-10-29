@@ -343,7 +343,7 @@ Out of scope for this MVP (the structure allows them):
 - The live database was missing the request -> opportunity triggers of 0004 (`requests_create_opportunity`,
   `requests_sync_opportunity`), so new public requests got no opportunity and linking a contact did not update it. Fixed by
   migration 0010 (pending to run in Supabase). Requests created while the triggers were missing keep no opportunity (not
-  backfilled, so deliberate deletions are not undone); an admin can create them from the pipeline restore flow.
+  backfilled, so deliberate deletions are not undone); an admin can create one with the "Restaurar oportunidad" button on the request record (`/requests/[id]`, section "Oportunidad fuera del pipeline").
 - `sales_report` mixes `now()` and `sales_today()` for its 12-month windows (minor boundary differences around midnight).
 - `register_payment` idempotency can return the id of a voided payment and ignores who the caller is; the same key racing on two
   different invoices surfaces a raw unique-violation error.
