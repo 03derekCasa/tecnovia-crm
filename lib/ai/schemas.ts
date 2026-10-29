@@ -12,6 +12,7 @@ export const PRIORITY_TYPES = [
   "OTHER",
 ] as const;
 export const RISK_LEVELS = ["HIGH", "MEDIUM", "LOW"] as const;
+export const ACTION_TYPES = ["FOLLOWUP_TASK", "OPPORTUNITY_NOTE", "CUSTOMER_EMAIL"] as const;
 
 const ref = z.string().nullable().default(null);
 
@@ -42,6 +43,16 @@ const risk = z.object({
   severity: z.enum(RISK_LEVELS),
 });
 
+export const proposedActionSchema = z.object({
+  type: z.enum(ACTION_TYPES),
+  title: z.string().min(1).max(140),
+  reason: z.string().min(1).max(400),
+  ref: z.string().min(1),
+  due_in_days: z.number().int().min(0).max(30).default(3),
+  note_text: z.string().min(1).max(1000).optional(),
+  email_goal: z.string().min(1).max(400).optional(),
+});
+
 export const modelBriefingSchema = z.object({
   headline: z.string().min(1).max(120),
   summary: z.string().min(1).max(600),
@@ -50,12 +61,14 @@ export const modelBriefingSchema = z.object({
   wins: z.array(win).max(5).default([]),
   risks: z.array(risk).max(5).default([]),
   changes: z.array(linkedItem).max(5).default([]),
+  proposed_actions: z.array(proposedActionSchema).max(5).default([]),
 });
 
 export type ModelBriefing = z.infer<typeof modelBriefingSchema>;
 export type DailyPriority = z.infer<typeof priority>;
 /** An opportunity or a change. */
 export type DailyLinkedItem = z.infer<typeof linkedItem>;
+export type ProposedAction = z.infer<typeof proposedActionSchema>;
 export type DailyWin = z.infer<typeof win>;
 export type DailyRisk = z.infer<typeof risk>;
 
@@ -79,6 +92,17 @@ export type BriefingContent = {
   wins: DailyWin[];
   risks: DailyRisk[];
   changes: ResolvedChange[];
+};
+
+/** An action the model proposes; it only changes the CRM once an admin approves it. */
+export type ResolvedAction = {
+  type: ProposedAction["type"];
+  title: string;
+  reason: string;
+  payload: { due_in_days: number } | { note_text: string; ref_kind: "opportunity" | "opportunity-request" } | { email_goal: string };
+  entity_type: EntityType;
+  entity_id: string;
+  url: string;
 };
 
 export type BriefingMetrics = {
@@ -136,6 +160,30 @@ export function resolveRefs(b: ModelBriefing, refs: ReadonlyMap<string, RefTarge
     risks: b.risks,
     changes: b.changes.map((c) => resolveRef(c, refs)),
   };
+}
+
+const EMAIL_PREFIXES = ["invoice:", "quote:", "order:", "customer:"];
+
+function actionPayload(a: ProposedAction): ResolvedAction["payload"] | null {
+  switch (a.type) {
+    case "FOLLOWUP_TASK":
+      return { due_in_days: a.due_in_days };
+    case "OPPORTUNITY_NOTE": {
+      const ref_kind = a.ref.startsWith("opportunity-request:") ? "opportunity-request" : a.ref.startsWith("opportunity:") ? "opportunity" : null;
+      return ref_kind && a.note_text ? { note_text: a.note_text, ref_kind } : null;
+    }
+    case "CUSTOMER_EMAIL":
+      return a.email_goal && EMAIL_PREFIXES.some((p) => a.ref.startsWith(p)) ? { email_goal: a.email_goal } : null;
+  }
+}
+
+/** Drops the actions whose ref is unknown or does not fit their type. */
+export function resolveActions(actions: ProposedAction[], refs: ReadonlyMap<string, RefTarget>): ResolvedAction[] {
+  return actions.flatMap((a) => {
+    const target = refs.get(a.ref);
+    const payload = target && actionPayload(a);
+    return target && payload ? [{ type: a.type, title: a.title, reason: a.reason, payload, ...target }] : [];
+  });
 }
 
 export function formatZodIssues(error: ZodError): string {

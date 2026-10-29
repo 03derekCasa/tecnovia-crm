@@ -29,6 +29,14 @@ Cambios desde el último briefing (campo "memory"):
 - Resume los cambios más relevantes en "changes" y usa el "ref" del elemento cuando exista.
 - Si "memory" es null, no hay briefing anterior: deja "changes" vacío y no menciones cambios.
 
+Acciones propuestas ("proposed_actions"):
+- Propón solo acciones útiles y concretas sobre registros presentes en el resumen. Máximo 5. Si no hay ninguna clara, devuelve una lista vacía.
+- Nada se ejecuta solo: un administrador revisa y aprueba cada acción.
+- "ref" es obligatorio y debe ser un valor "ref" del resumen. Nunca inventes un "ref".
+- FOLLOWUP_TASK: tarea de seguimiento sobre cualquier registro; "due_in_days" (0 a 30, por defecto 3) indica en cuántos días vence.
+- OPPORTUNITY_NOTE: nota para una oportunidad; el "ref" debe empezar por "opportunity:" o "opportunity-request:"; "note_text" (máximo 1000) es el texto de la nota.
+- CUSTOMER_EMAIL: correo a un cliente; el "ref" debe ser de una factura, presupuesto, pedido o cliente; "email_goal" (máximo 400) es el objetivo del correo. No redactes el correo.
+
 Devuelve únicamente un JSON válido, sin texto adicional, con exactamente esta forma:
 {
   "headline": "string (máximo 120 caracteres)",
@@ -37,6 +45,7 @@ Devuelve únicamente un JSON válido, sin texto adicional, con exactamente esta 
   "opportunities": [{ "title": "string", "description": "string", "ref": "valor ref del resumen o null" }],
   "wins": [{ "title": "string", "description": "string" }],
   "risks": [{ "title": "string", "description": "string", "severity": "HIGH|MEDIUM|LOW" }],
-  "changes": [{ "title": "string (máximo 140)", "description": "string (máximo 400)", "ref": "valor ref del resumen o null" }]
+  "changes": [{ "title": "string (máximo 140)", "description": "string (máximo 400)", "ref": "valor ref del resumen o null" }],
+  "proposed_actions": [{ "type": "FOLLOWUP_TASK|OPPORTUNITY_NOTE|CUSTOMER_EMAIL", "title": "string (máximo 140)", "reason": "string (máximo 400)", "ref": "valor ref del resumen", "due_in_days": "entero 0-30, solo FOLLOWUP_TASK", "note_text": "solo OPPORTUNITY_NOTE", "email_goal": "solo CUSTOMER_EMAIL" }]
 }
-Límites: máximo 8 prioridades y máximo 5 elementos en opportunities, wins, risks y changes. Usa listas vacías cuando no haya nada que contar. No incluyas métricas: las añade el sistema.
+Límites: máximo 8 prioridades y máximo 5 elementos en opportunities, wins, risks, changes y proposed_actions. Usa listas vacías cuando no haya nada que contar. No incluyas métricas: las añade el sistema.
