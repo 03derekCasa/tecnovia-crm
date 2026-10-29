@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { CompleteTaskButton } from "@/components/sales/complete-task-button";
 import { PendingFiltersBar } from "@/components/sales/pending-filters";
 import { formatMoney } from "@/lib/sales/money";
 import { PENDING_STATUS_OPTIONS, parsePendingFilters, type PendingGroupKey } from "@/lib/sales/pending";
@@ -19,7 +20,11 @@ const SECTIONS: { key: PendingGroupKey; title: string; requires?: "canManageInvo
   { key: "invoicesToCollect", title: "Facturas pendientes de cobrar", requires: "canManageInvoices" },
   { key: "invoicesOverdue", title: "Facturas vencidas", requires: "canManageInvoices" },
   { key: "opportunitiesWithoutQuote", title: "Oportunidades sin presupuesto", requires: "isAdmin" },
+  { key: "followUpTasks", title: "Tareas de seguimiento", requires: "isAdmin" },
 ];
+
+/** Tasks have no amount: their rows offer "Hecha" instead. */
+const TASKS: PendingGroupKey = "followUpTasks";
 
 const STATUS_LABELS: Record<string, string> = {
   ...Object.fromEntries(PENDING_STATUS_OPTIONS.map((o) => [o.value, o.label])),
@@ -62,6 +67,7 @@ export default async function PendingPage(props: { searchParams: Promise<Record<
       {sections.map((s) => {
         const group = work[s.key];
         const hidden = group.count - group.items.length;
+        const tasks = s.key === TASKS;
         return (
           <Card key={s.key} className="overflow-hidden">
             <section id={s.key} aria-labelledby={`${s.key}-title`} className="scroll-mt-20">
@@ -69,7 +75,7 @@ export default async function PendingPage(props: { searchParams: Promise<Record<
                 <h3 id={`${s.key}-title`} className="text-sm font-bold text-[#111116]">
                   {s.title} <span className="ml-1 text-xs tabular-nums text-[#8A8996]">{group.count}</span>
                 </h3>
-                {group.count > 0 && <p className="text-xs font-bold tabular-nums text-[#111116]">{formatMoney(group.total)}</p>}
+                {group.count > 0 && !tasks && <p className="text-xs font-bold tabular-nums text-[#111116]">{formatMoney(group.total)}</p>}
               </div>
               {group.count === 0 ? (
                 <p className="px-5 py-6 text-center text-xs text-[#8A8996]">Nada pendiente aquí</p>
@@ -82,8 +88,8 @@ export default async function PendingPage(props: { searchParams: Promise<Record<
                         <p className="truncate text-[11px] text-[#55545F]">{[item.customer, item.detail].filter(Boolean).join(" · ")}</p>
                       </div>
                       {item.status && <StatusBadge status={item.status} label={STATUS_LABELS[item.status]} />}
-                      <p className="w-24 text-right text-xs tabular-nums text-[#111116]">{formatMoney(item.amount)}</p>
-                      <Link href={item.href} className="w-36 text-right text-[11px] font-bold text-brand-700 hover:underline">{item.hint}</Link>
+                      {tasks ? <CompleteTaskButton taskId={item.id} /> : <p className="w-24 text-right text-xs tabular-nums text-[#111116]">{formatMoney(item.amount)}</p>}
+                      {item.hint && <Link href={item.href} className="w-36 text-right text-[11px] font-bold text-brand-700 hover:underline">{item.hint}</Link>}
                     </li>
                   ))}
                 </ul>

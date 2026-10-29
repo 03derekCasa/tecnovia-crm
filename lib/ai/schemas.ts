@@ -43,12 +43,15 @@ const risk = z.object({
   severity: z.enum(RISK_LEVELS),
 });
 
+/** Days until a proposed follow-up task is due when the model gives none. */
+export const DEFAULT_DUE_IN_DAYS = 3;
+
 export const proposedActionSchema = z.object({
   type: z.enum(ACTION_TYPES),
   title: z.string().min(1).max(140),
   reason: z.string().min(1).max(400),
   ref: z.string().min(1),
-  due_in_days: z.number().int().min(0).max(30).default(3),
+  due_in_days: z.number().int().min(0).max(30).default(DEFAULT_DUE_IN_DAYS),
   note_text: z.string().min(1).max(1000).optional(),
   email_goal: z.string().min(1).max(400).optional(),
 });

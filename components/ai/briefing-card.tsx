@@ -1,16 +1,29 @@
 import Link from "next/link";
-import { CheckCircle2, GitCompareArrows, Sparkles } from "lucide-react";
+import { CheckCircle2, GitCompareArrows, ListChecks, Sparkles } from "lucide-react";
 import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button";
 import { PriorityRow } from "@/components/ai/priority-label";
 import { Card } from "@/components/ui/card";
-import { changesLabel, lastGeneratedLabel, madridTime } from "@/lib/ai/briefing-view";
+import { changesLabel, lastGeneratedLabel, madridTime, proposedActionsLabel } from "@/lib/ai/briefing-view";
 import { madridToday } from "@/lib/sales/status";
+import { countProposedActions } from "@/lib/services/ai/actions";
 import { getBriefingOverview } from "@/lib/services/ai/briefings";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const TOP_PRIORITIES = 3;
 
+/** Pending actions of the briefing; the card still renders (without the line) when they cannot be read. */
+async function proposedCount(briefingId: string): Promise<number> {
+  try {
+    return await countProposedActions(await createServerSupabaseClient(), briefingId);
+  } catch (error) {
+    console.error("AI action proposals count failed", error);
+    return 0;
+  }
+}
+
 export async function BriefingCard() {
   const { latest, isToday, lastRun, unavailable } = await getBriefingOverview();
+  const proposed = latest ? await proposedCount(latest.id) : 0;
   const failedAfterLatest = lastRun?.status === "FAILED" && (!latest || lastRun.started_at > latest.generated_at);
 
   return (
@@ -46,6 +59,12 @@ export async function BriefingCard() {
                 <p className="mt-2 flex items-center gap-2 text-xs text-[#55545F]">
                   <GitCompareArrows size={15} className="text-brand-700" aria-hidden="true" />
                   {changesLabel(latest.changes.length)}
+                </p>
+              )}
+              {proposed > 0 && (
+                <p className="mt-2 flex items-center gap-2 text-xs text-[#55545F]">
+                  <ListChecks size={15} className="text-brand-700" aria-hidden="true" />
+                  {proposedActionsLabel(proposed)}
                 </p>
               )}
             </div>

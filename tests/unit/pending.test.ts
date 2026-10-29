@@ -13,6 +13,7 @@ import {
   quoteItem,
   remainingValue,
   summarizeItems,
+  taskItem,
   type PendingItem,
 } from "@/lib/sales/pending";
 
@@ -75,6 +76,7 @@ describe("status options", () => {
     expect(values).not.toContain("CANCELLED");
     expect(values).toEqual(expect.arrayContaining(["DRAFT", "SENT", "READY", "ISSUED", "PARTIALLY_PAID"]));
     expect(GROUP_STATUSES.opportunitiesWithoutQuote).toEqual([]);
+    expect(GROUP_STATUSES.followUpTasks).toEqual([]);
   });
 });
 
@@ -122,6 +124,33 @@ describe("item mappers", () => {
       href: `/sales/quotes/new?opportunityId=${UUID}`,
       hint: "Crear presupuesto",
     });
+  });
+});
+
+describe("taskItem", () => {
+  const task = { id: "t1", title: "Llamar a Acme", due_date: "2026-10-30", url: "/sales/invoices/i1", entity_type: "invoice" };
+
+  it("shows the due date and links the record of the task", () => {
+    expect(taskItem(task, "2026-10-29")).toEqual({
+      id: "t1",
+      title: "Llamar a Acme",
+      customer: null,
+      detail: "Vence el 30/10/2026",
+      amount: "0.00",
+      href: "/sales/invoices/i1",
+      hint: "Ver factura",
+      status: null,
+    });
+  });
+
+  it("flags an overdue task", () => {
+    expect(taskItem(task, "2026-11-02").detail).toBe("Venció el 30/10/2026");
+  });
+
+  it("has no record link without an in-app url", () => {
+    for (const url of [null, "https://evil.example"]) {
+      expect(taskItem({ ...task, url, entity_type: null }, "2026-10-29")).toMatchObject({ href: "/sales/pending", hint: "" });
+    }
   });
 });
 

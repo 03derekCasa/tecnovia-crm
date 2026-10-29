@@ -10,6 +10,7 @@ export function ConfirmDialog({
   confirmLabel = "Eliminar",
   reasonLabel,
   reasonRequired = false,
+  reasonMaxLength = 500,
   onConfirm,
 }: {
   trigger: ReactNode;
@@ -19,6 +20,7 @@ export function ConfirmDialog({
   /** Shows a reason textarea with this label; its trimmed text is passed to onConfirm. */
   reasonLabel?: string;
   reasonRequired?: boolean;
+  reasonMaxLength?: number;
   /** Returning false (or throwing) keeps the dialog open with the typed reason, so the user can retry. */
   onConfirm: (reason: string) => void | boolean | Promise<void | boolean>;
 }) {
@@ -67,7 +69,7 @@ export function ConfirmDialog({
                 <textarea
                   id={reasonId}
                   rows={3}
-                  maxLength={500}
+                  maxLength={reasonMaxLength}
                   required={reasonRequired}
                   value={reason}
                   disabled={loading}

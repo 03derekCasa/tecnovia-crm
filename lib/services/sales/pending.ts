@@ -11,6 +11,7 @@ import {
   quoteItem,
   remainingValue,
   summarizeItems,
+  taskItem,
   type PendingFilters,
   type PendingGroup,
   type PendingGroupKey,
@@ -19,6 +20,7 @@ import {
 import { INVOICEABLE_ORDER_STATUSES, RECEIVABLE_INVOICE_STATUSES, madridToday, openQuotesFilter } from "@/lib/sales/status";
 import { fetchAllPages } from "@/lib/services/sales/fetch-all";
 import { orIlike } from "@/lib/services/sales/search";
+import { openTasksQuery, type OpenTask } from "@/lib/services/sales/tasks";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 export type { PendingFilters, PendingGroup, PendingItem };
@@ -132,8 +134,16 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
     }).then((rows) => rows.map(opportunityItem));
   const opportunitiesApply = permissions.isAdmin && !f.customer && !f.status;
 
+  // Follow-up tasks are admin-only (RLS) and have no salesperson, customer, status or amount; the date range
+  // applies to their due date.
+  const tasks = () =>
+    fetchAllPages<OpenTask>(() => applyCommon(openTasksQuery(supabase), f, { date: "due_date", customer: false })).then((rows) =>
+      rows.map((t) => taskItem(t, today)),
+    );
+  const tasksApply = permissions.isAdmin && !salespersonId && !f.customer && !f.status && !f.minAmount && !f.maxAmount;
+
   const none = Promise.resolve(empty());
-  const [quotesPending, ordersPending, toDeliverGroup, toInvoiceGroup, invoicesToCollect, invoicesOverdue, opportunitiesWithoutQuote] =
+  const [quotesPending, ordersPending, toDeliverGroup, toInvoiceGroup, invoicesToCollect, invoicesOverdue, opportunitiesWithoutQuote, followUpTasks] =
     await Promise.all([
       group("quotesPending", quotes),
       group("ordersPending", () => orders(GROUP_STATUSES.ordersPending, "Preparar pedido")),
@@ -142,6 +152,7 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
       permissions.canManageInvoices ? group("invoicesToCollect", () => invoices(false)) : none,
       permissions.canManageInvoices ? group("invoicesOverdue", () => invoices(true)) : none,
       opportunitiesApply ? group("opportunitiesWithoutQuote", opportunities) : none,
+      tasksApply ? group("followUpTasks", tasks) : none,
     ]);
 
   return {
@@ -152,5 +163,6 @@ export async function getPendingWork(f: PendingFilters): Promise<PendingWork> {
     invoicesToCollect,
     invoicesOverdue,
     opportunitiesWithoutQuote,
+    followUpTasks,
   };
 }
