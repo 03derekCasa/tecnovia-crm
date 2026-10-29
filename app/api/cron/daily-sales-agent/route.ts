@@ -20,6 +20,10 @@ async function handle(request: Request) {
   const ai = readAiConfig();
   if (!ai.ok) return NextResponse.json({ error: ai.message }, { status: 503 });
 
+  if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
+    return NextResponse.json({ error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY." }, { status: 503 });
+  }
+
   const supabase = createAdminClient();
   const store = createAgentStore(supabase);
   const briefingDate = madridToday();

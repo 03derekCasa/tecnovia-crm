@@ -43,6 +43,7 @@ describe("cron route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("CRON_SECRET", "s3cret");
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "service-key");
     readAiConfig.mockReturnValue({ ok: true, config });
     createAdminClient.mockReturnValue("ADMIN");
     createAgentStore.mockReturnValue({ hasBriefingFor });
@@ -72,6 +73,14 @@ describe("cron route", () => {
     const res = await call();
     expect(res.status).toBe(503);
     expect(await res.json()).toEqual({ error: "IA desactivada" });
+    expect(createAdminClient).not.toHaveBeenCalled();
+  });
+
+  it("503 when the service role key is not configured", async () => {
+    vi.stubEnv("SUPABASE_SERVICE_ROLE_KEY", "");
+    const res = await call();
+    expect(res.status).toBe(503);
+    expect(await res.json()).toEqual({ error: "Falta configurar SUPABASE_SERVICE_ROLE_KEY." });
     expect(createAdminClient).not.toHaveBeenCalled();
   });
 

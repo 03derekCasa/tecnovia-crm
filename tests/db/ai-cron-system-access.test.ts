@@ -49,6 +49,13 @@ describe("migration 0012: service role access to the AI agent", () => {
     expect(rows[0]!.r.kpis).toMatchObject({ receivable_value: 1100, receivable_count: 2 });
   });
 
+  it("service role reads invoices created by a seller directly from the table", async () => {
+    const { rows } = await asService((tx) =>
+      tx.query<{ created_by: string }>("select created_by from public.invoices where created_by = $1", [seller]),
+    );
+    expect(rows).toHaveLength(1);
+  });
+
   it("sales_report output for an admin is unchanged by 0012", async () => {
     const before = await createTestDb({ through: "0011" });
     try {

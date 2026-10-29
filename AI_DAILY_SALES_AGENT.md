@@ -237,6 +237,8 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
 - `openrouter/free` is a router over many free models and all of them share one daily request cap on the account. Sources
   disagree on the figure (50 or 200 requests per day), so plan for the lower one. Each run uses 1 to 3 requests. When the cap is
   hit the call fails as `UNAVAILABLE` (429) and the run is `MODEL_FAILED`.
+- A second cron delivery, or a manual click, that passes the "today's briefing exists" check while the first run is still
+  `RUNNING` can, within a one-round-trip window, regenerate and replace that day's briefing.
 - The model behind `openrouter/free` changes over time, and a free model may be unavailable or return weaker JSON. Set `AI_MODEL`
   (and `AI_FALLBACK_MODEL`) to a specific model if quality or availability matters.
 - Free providers may log prompts (section 11). This includes the Google AI Studio free tier, which may use prompts to improve
