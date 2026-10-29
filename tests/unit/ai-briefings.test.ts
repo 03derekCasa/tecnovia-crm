@@ -10,7 +10,8 @@ vi.mock("@/lib/supabase/server", () => {
 });
 
 import { PRIORITY_LEVELS } from "@/lib/ai/schemas";
-import { changesLabel, dayLabel, isInternalPath, lastGeneratedLabel, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
+import { changesLabel, dayLabel, lastGeneratedLabel, PRIORITY_DISPLAY } from "@/lib/ai/briefing-view";
+import { isInternalPath } from "@/lib/utils/paths";
 import { getBriefingByDate, getBriefingOverview, listRecentBriefings, normalize } from "@/lib/services/ai/briefings";
 
 describe("lastGeneratedLabel", () => {
@@ -67,6 +68,7 @@ describe("isInternalPath", () => {
   it("accepts in-app paths only", () => {
     expect(isInternalPath("/sales/invoices/abc")).toBe(true);
     expect(isInternalPath("//evil.example")).toBe(false);
+    expect(isInternalPath("/\\evil.example")).toBe(false);
     expect(isInternalPath("javascript:alert(1)")).toBe(false);
     expect(isInternalPath("https://evil.example")).toBe(false);
     expect(isInternalPath("")).toBe(false);

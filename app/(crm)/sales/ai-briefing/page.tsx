@@ -1,14 +1,18 @@
 import Link from "next/link";
 import { AlertTriangle, BadgePercent, CheckCircle2, FileText, Receipt, ReceiptText, ShoppingCart, Wallet } from "lucide-react";
 import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button";
+import { ProposedActions } from "@/components/ai/proposed-actions";
 import { PriorityLabel, PriorityRow } from "@/components/ai/priority-label";
 import { Card, StatCard } from "@/components/ui/card";
-import { dayLabel, ENTITY_LINK_LABEL, isInternalPath, madridTime } from "@/lib/ai/briefing-view";
+import { dayLabel, ENTITY_LINK_LABEL, madridTime } from "@/lib/ai/briefing-view";
+import { isInternalPath } from "@/lib/utils/paths";
 import type { BriefingContent } from "@/lib/ai/schemas";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/sales/money";
 import { formatDocumentDate, madridToday } from "@/lib/sales/status";
+import { listBriefingProposals, type ProposalView } from "@/lib/services/ai/actions";
 import { getBriefingByDate, getBriefingOverview, listRecentBriefings } from "@/lib/services/ai/briefings";
+import { createServerSupabaseClient } from "@/lib/supabase/server";
 
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const percent = (n: number) => `${new Intl.NumberFormat("es-ES", { maximumFractionDigits: 1 }).format(n)} %`;
@@ -23,6 +27,15 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 }
 
 const NoData = ({ children = "No hay nada que mostrar en este briefing." }: { children?: string }) => <p className="py-4 text-center text-xs text-[#8A8996]">{children}</p>;
+
+async function loadActions(briefingId: string): Promise<ProposalView[] | null> {
+  try {
+    return await listBriefingProposals(await createServerSupabaseClient(), briefingId);
+  } catch (error) {
+    console.error("AI action proposals read failed", error);
+    return null;
+  }
+}
 
 function LinkedItems({ items, empty }: { items: BriefingContent["opportunities"]; empty?: string }) {
   if (items.length === 0) return <NoData>{empty}</NoData>;
@@ -52,6 +65,7 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
   const [overview, history, byDate] = await Promise.all([getBriefingOverview(), listRecentBriefings(), requested ? getBriefingByDate(requested) : null]);
   const briefing = requested ? byDate : overview.latest;
   const m = briefing?.metrics;
+  const actions = briefing ? await loadActions(briefing.id) : null;
 
   return (
     <div className="space-y-6">
@@ -108,6 +122,10 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
                 ))}
               </ul>
             )}
+          </Section>
+
+          <Section title="Acciones propuestas">
+            {actions ? <ProposedActions actions={actions} today={today} /> : <NoData>No se pudieron cargar las acciones propuestas.</NoData>}
           </Section>
 
           <Section title="Cambios desde el último briefing">

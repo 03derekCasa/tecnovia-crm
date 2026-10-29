@@ -10,6 +10,7 @@ const nextConfig = {
     // The agent reads its system prompt with fs at runtime.
     "/api/ai/daily-sales/run": ["./lib/ai/prompts/*.txt"],
     "/api/cron/daily-sales-agent": ["./lib/ai/prompts/*.txt"],
+    "/api/ai/actions/*/email-draft": ["./lib/ai/prompts/*.txt"],
   },
   experimental: {
     // Default is 1 MB, which would reject a logo of up to 1 MB before the action runs.

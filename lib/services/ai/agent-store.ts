@@ -4,11 +4,11 @@ import { AlreadyRunningError, type AgentStore } from "@/lib/ai/daily-sales-agent
 import type { PreviousBriefing } from "@/lib/ai/memory";
 import type { Db } from "@/lib/supabase/server";
 
-const AGENT = "daily_sales";
+const DAILY_SALES_AGENT = "daily_sales";
 const ALREADY_RUNNING = "Ya se está generando un briefing";
 const HISTORY_LIMIT = 7;
 
-export function createAgentStore(supabase: Db): AgentStore & {
+export function createAgentStore(supabase: Db, agent: string = DAILY_SALES_AGENT): AgentStore & {
   hasBriefingFor(date: string): Promise<boolean>;
   /** Global briefings dated before `before`, newest first. */
   loadHistory(before: string, limit?: number): Promise<PreviousBriefing[]>;
@@ -36,7 +36,7 @@ export function createAgentStore(supabase: Db): AgentStore & {
       return (data ?? []) as PreviousBriefing[];
     },
     async startRun() {
-      const { data, error } = await supabase.rpc("start_ai_agent_run", { p_agent: AGENT });
+      const { data, error } = await supabase.rpc("start_ai_agent_run", { p_agent: agent });
       if (error) {
         if (error.code === "P0001" && error.message === ALREADY_RUNNING) throw new AlreadyRunningError(error.message);
         throw new Error(error.message);

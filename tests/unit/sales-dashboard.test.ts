@@ -5,7 +5,7 @@ import { isReportEmpty, normalizeSalesReport } from "@/lib/sales/report";
 const today = "2026-10-28";
 const soon = "2026-11-04";
 
-const none: AttentionSources = { invoices: [], quotes: [], orders: [], opportunities: [] };
+const none: AttentionSources = { invoices: [], quotes: [], orders: [], opportunities: [], tasks: [] };
 
 describe("normalizeSalesReport", () => {
   it("accepts numbers and strings and keeps money exact", () => {
@@ -44,6 +44,7 @@ describe("buildAttentionItems", () => {
     const items = buildAttentionItems(
       {
         opportunities: [{ id: "o1", title: "Web nueva", request_id: "r1", value: 500 }],
+        tasks: [{ id: "t1", title: "Llamar a Acme", due_date: today, url: "/sales/quotes/q1" }],
         orders: [{ id: "so1", number: "SO-2026-0001", customer_name: "Acme", sales_order_lines: [{ quantity: 2, quantity_invoiced: 1 }] }],
         quotes: [
           { id: "q2", number: "Q-2026-0002", customer_name: "Beta", valid_until: "2026-10-20", total: 10 },
@@ -59,6 +60,7 @@ describe("buildAttentionItems", () => {
     );
     expect(items.map((i) => i.kind)).toEqual([
       "OVERDUE_INVOICE",
+      "TASK_DUE",
       "PARTIAL_INVOICE",
       "QUOTE_EXPIRING",
       "QUOTE_EXPIRED",
@@ -67,6 +69,7 @@ describe("buildAttentionItems", () => {
     ]);
     expect(items.map((i) => i.href)).toEqual([
       "/sales/invoices/i1",
+      "/sales/quotes/q1",
       "/sales/invoices/i2",
       "/sales/quotes/q1",
       "/sales/quotes/q2",
@@ -74,6 +77,26 @@ describe("buildAttentionItems", () => {
       "/requests/r1",
     ]);
     expect(items[0]).toMatchObject({ severity: "clay", amount: "30.00" });
+  });
+
+  it("lists due follow-up tasks, overdue ones first in clay, and links their record or the pending page", () => {
+    const items = buildAttentionItems(
+      {
+        ...none,
+        tasks: [
+          { id: "t1", title: "Llamar a Acme", due_date: "2026-10-20", url: "/sales/invoices/i1" },
+          { id: "t2", title: "Revisar pedido", due_date: today, url: null },
+          { id: "t3", title: "Enlace externo", due_date: today, url: "//evil.example" },
+        ],
+      },
+      today,
+      soon,
+    );
+    expect(items).toEqual([
+      { kind: "TASK_DUE", label: "Tarea: Llamar a Acme", detail: "Venció el 20/10/2026", href: "/sales/invoices/i1", severity: "clay" },
+      { kind: "TASK_DUE", label: "Tarea: Revisar pedido", detail: "Vence hoy", href: "/sales/pending", severity: "attention" },
+      { kind: "TASK_DUE", label: "Tarea: Enlace externo", detail: "Vence hoy", href: "/sales/pending", severity: "attention" },
+    ]);
   });
 
   it("lists an overdue partially paid invoice once, as overdue", () => {

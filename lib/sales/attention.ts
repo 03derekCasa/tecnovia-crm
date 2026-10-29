@@ -1,10 +1,12 @@
 import Decimal from "decimal.js";
+import { isInternalPath } from "@/lib/utils/paths";
 import { toMoneyString } from "@/lib/sales/money";
 import { formatDocumentDate, isReceivableInvoice } from "@/lib/sales/status";
 
 export type AttentionItem = {
   kind:
     | "OVERDUE_INVOICE"
+    | "TASK_DUE"
     | "PARTIAL_INVOICE"
     | "QUOTE_EXPIRING"
     | "QUOTE_EXPIRED"
@@ -30,7 +32,14 @@ export type AttentionSources = {
     sales_order_lines: { quantity: number | string; quantity_invoiced: number | string }[];
   })[];
   opportunities: { id: string; title: string; request_id: string | null; value: number | string }[];
+  /** Open follow-up tasks due today or earlier (admin only). */
+  tasks: { id: string; title: string; due_date: string; url: string | null }[];
 };
+
+export const PENDING_PATH = "/sales/pending";
+
+/** A task links to its record; tasks without an in-app record url link to the pending list. */
+export const taskHref = (url: string | null): string => (isInternalPath(url) ? url : PENDING_PATH);
 
 /** True when some order line still has quantity to invoice. */
 export const hasQuantityToInvoice = (lines: { quantity: number | string; quantity_invoiced: number | string }[]) =>
@@ -41,7 +50,7 @@ const PENDING_DOCUMENTS_THRESHOLD = 2;
 const who = (name: string | null) => name ?? "Sin cliente";
 
 /**
- * Items in priority order: overdue invoices, partially paid, quotes expiring within 7 days, expired quotes,
+ * Items in priority order: overdue invoices, follow-up tasks due today or earlier, partially paid, quotes expiring within 7 days, expired quotes,
  * orders still to invoice, opportunities without a quote, customers with several pending documents. Sources are already filtered by status; this applies
  * the date rules against `today` / `soon` (YYYY-MM-DD) so a record never appears in two groups.
  */
@@ -79,6 +88,13 @@ export function buildAttentionItems(s: AttentionSources, today: string, soon: st
       amount: toMoneyString(i.amount_due),
       href: `/sales/invoices/${i.id}`,
       severity: "clay",
+    })),
+    ...s.tasks.map((t): AttentionItem => ({
+      kind: "TASK_DUE",
+      label: `Tarea: ${t.title}`,
+      detail: t.due_date < today ? `Venció el ${formatDocumentDate(t.due_date)}` : "Vence hoy",
+      href: taskHref(t.url),
+      severity: t.due_date < today ? "clay" : "attention",
     })),
     ...partial.map((i): AttentionItem => ({
       kind: "PARTIAL_INVOICE",

@@ -4,6 +4,7 @@ import { dbErrorMessage } from "@/lib/sales/errors";
 import { INVOICEABLE_ORDER_STATUSES, RECEIVABLE_INVOICE_STATUSES, addDaysToDate, madridToday } from "@/lib/sales/status";
 import { buildAttentionItems, type AttentionItem, type AttentionSources } from "@/lib/sales/attention";
 import { normalizeSalesReport, type SalesReport } from "@/lib/sales/report";
+import { openTasksQuery } from "@/lib/services/sales/tasks";
 import { createServerSupabaseClient, type Db } from "@/lib/supabase/server";
 
 export type { SalesReport, AttentionItem };
@@ -56,7 +57,7 @@ export async function fetchAttentionItems(supabase: Db, permissions: SalesPermis
   const none = Promise.resolve(null);
 
   // Each group is queried on its own so a large group (e.g. long-expired quotes) cannot push out a more urgent one.
-  const [overdue, partial, issued, openQuotes, expiredQuotes, orders, opportunities] = await Promise.all([
+  const [overdue, partial, issued, openQuotes, expiredQuotes, orders, opportunities, tasks] = await Promise.all([
     permissions.canManageInvoices ? unpaidInvoices().in("status", RECEIVABLE_INVOICE_STATUSES).lt("due_date", today) : none,
     permissions.canManageInvoices ? unpaidInvoices().eq("status", "PARTIALLY_PAID").gte("due_date", today) : none,
     permissions.canManageInvoices ? unpaidInvoices().eq("status", "ISSUED").gte("due_date", today) : none,
@@ -77,6 +78,8 @@ export async function fetchAttentionItems(supabase: Db, permissions: SalesPermis
           .order("created_at", { ascending: false })
           .limit(SOURCE_LIMIT)
       : none,
+    // Follow-up tasks are admin-only (RLS) too.
+    permissions.isAdmin ? openTasksQuery(supabase).lte("due_date", today).limit(SOURCE_LIMIT) : none,
   ]);
 
   const openOpportunities = rows(opportunities as Result<AttentionSources["opportunities"][number]> | null);
@@ -96,6 +99,7 @@ export async function fetchAttentionItems(supabase: Db, permissions: SalesPermis
     quotes: [openQuotes, expiredQuotes].flatMap((r) => rows(r as Result<AttentionSources["quotes"][number]>)),
     orders: rows(orders as Result<AttentionSources["orders"][number]>),
     opportunities: withoutQuote,
+    tasks: rows(tasks as Result<AttentionSources["tasks"][number]> | null),
   };
   return buildAttentionItems(sources, today, soon).slice(0, limit);
 }

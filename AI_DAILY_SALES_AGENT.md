@@ -1,13 +1,14 @@
 # AI daily sales agent - context
 
-Handover document for the daily sales briefing (Tramo 1, branch `feature/ai-daily-sales`; Tramo 2, the daily cron, branch `feature/ai-daily-sales-cron`; Tramo 3, memory of the previous briefing, branch `feature/ai-briefing-memory`).
+Handover document for the daily sales briefing (Tramo 1, branch `feature/ai-daily-sales`; Tramo 2, the daily cron, branch `feature/ai-daily-sales-cron`; Tramo 3, memory of the previous briefing, branch `feature/ai-briefing-memory`; Tramo 4, actions with human approval, branch `feature/ai-agent-actions`).
 It describes what exists in the code. When this file, the design spec
 (`docs/superpowers/specs/2026-10-29-ai-daily-sales-agent-design.md`) and the code disagree, the code and migration 0011 win.
 UI copy is Spanish (Spain); code, comments and docs are English.
 
 An ADMIN presses "Generar briefing" in Ventas. The CRM reads its own sales data with fixed queries, computes every figure, sends
 a small JSON context to a model through OpenRouter or Google AI Studio (Gemini), validates the JSON answer and stores one global briefing per Madrid business
-day. The agent is read-only: it never changes CRM records.
+day. The briefing itself is read-only: it never changes CRM records. Since Tramo 4 it can also propose actions, which only change
+the CRM after an ADMIN approves them (section 18).
 
 ## 1. Architecture
 
@@ -247,11 +248,11 @@ estimated. At most 3 calls per run, and an ADMIN triggers each run by hand.
 - The failed-run notice on the dashboard compares `timestamptz` strings lexically (same PostgREST format, so it works).
 - A run left RUNNING by a crashed function blocks new runs for up to 5 minutes, then `start_ai_agent_run` closes it as `STALE`.
 
-## 15. Pending (Tramo 4)
+## 15. Pending
 
-Tramo 3 (memory of the previous briefing) is done, see section 17. Still pending: Configuración -> IA screen, tool calling, per-seller briefings (`user_id` is already in the table),
-cost estimation in money, and any agent that proposes or performs write actions (needs the `audit_log` described in
-`SALES_MODULE_CONTEXT.md` section 13).
+Tramos 3 and 4 are done, see sections 17 and 18. Still pending: Configuración -> IA screen, per-seller briefings (`user_id` is already
+in the table), cost estimation in money, more action types (section 18), and automatic execution of any action (not planned: every
+change keeps a human approval).
 
 ## 16. Daily cron (Tramo 2)
 
@@ -365,3 +366,122 @@ Apply 0013 before deploying this code: the briefing reads select `changes` and f
 `/sales/ai-briefing` shows the section "Cambios desde el último briefing" between Prioridades and Riesgos (empty:
 "Sin cambios destacados."). The dashboard card shows "N cambios desde el último briefing" when there are changes.
 Unit tests: `tests/unit/ai-memory.test.ts` and `tests/unit/ai-briefings.test.ts`.
+
+## 18. Actions with human approval (Tramo 4)
+
+The briefing can propose concrete actions on real records. An ADMIN reviews, edits and approves or dismisses each one. Only an
+approved action changes the CRM, and every proposal and decision is audited. Nothing is executed without a human.
+
+### Tools and the objective's tool names
+
+There is no model tool calling. A "tool" is an action type the model may propose inside the same validated briefing JSON
+(`proposed_actions`, at most 5, default `[]`; Zod `proposedActionSchema` in `lib/ai/schemas.ts`).
+
+| Action type | Objective tool name(s) | Effect once approved |
+|---|---|---|
+| `FOLLOWUP_TASK` | `create_followup_task`, `schedule_sales_reminder` | Inserts a `sales_tasks` row (`source 'AI'`) with title, notes and a due date |
+| `OPPORTUNITY_NOTE` | `add_opportunity_note` | Appends a line to the existing `opportunities.notes` |
+| `CUSTOMER_EMAIL` | `prepare_customer_email` | Nothing is changed or sent; the ADMIN gets an editable draft to open in their mail client or copy |
+
+Model fields: `type`, `title` (1-140), `reason` (1-400), `ref`, and by type `due_in_days` (0-30, default `DEFAULT_DUE_IN_DAYS` = 3),
+`note_text` (1-1000) or `email_goal` (1-400). `resolveActions` drops an action whose `ref` is not in the context, an
+`OPPORTUNITY_NOTE` without an opportunity ref (`opportunity:` or `opportunity-request:`) and a `CUSTOMER_EMAIL` without an
+invoice, quote, order or customer ref. The kept ones carry `entity_type`, `entity_id` and `url` resolved server side, so the model
+cannot inject a link.
+
+### Approval flow
+
+1. `save_ai_daily_sales_briefing` (recreated in 0014) marks every `PROPOSED` row `SUPERSEDED`, of any day, so an older briefing never
+   keeps actionable proposals. Then it inserts one row per proposed action whose `url` is an in-app path (starts with `/`, not
+   `//` or `/\`).
+2. `/sales/ai-briefing` shows "Acciones propuestas" after Prioridades (`components/ai/proposed-actions.tsx`): pending and decided
+   actions, never superseded ones. The briefing card
+   shows "N acciones propuestas" when N > 0. A read failure shows a fallback message, never an error page.
+3. The ADMIN edits the proposal and approves it (server actions in `app/(crm)/sales/ai-briefing/actions.ts`, validated with Zod in
+   `lib/validations/ai-actions.ts`, then the RPC `approve_ai_action`), or presses "Descartar" with an optional reason (max 400)
+   (`dismiss_ai_action`).
+
+What each type changes on approval (limits are checked in Zod and again in SQL, `P0001` Spanish messages):
+
+- `FOLLOWUP_TASK`: input `{ title (1-140), notes? (max 1000), due_date }`, the date not before `sales_today()`. Inserts the task; the
+  result is `{ task_id }`. Open tasks appear in "Tareas de seguimiento" in `/sales/pending` (button "Hecha", `complete_sales_task`) and,
+  when due today or overdue, in the sales attention list as `TASK_DUE` (label "Tarea: <title>"). Both are ADMIN only.
+- `OPPORTUNITY_NOTE`: input `{ note_text (1-1000) }`. Appends `[DD/MM/YYYY · <admin name>] <text>` on a new line of
+  `opportunities.notes` (the name falls back to the email, then to "Administrador"). Both ref shapes resolve to the opportunity (`entity_id` is a request id exactly when `url` is
+  `/requests/<entity_id>`). If the opportunity is gone: "La oportunidad ya no existe".
+- `CUSTOMER_EMAIL`: input `{ subject (1-200), body (1-5000) }`. The result stores them. Nothing is sent from the CRM: the form
+  offers "Abrir en mi correo" (mailto, `buildMailto` in `lib/ai/briefing-view.ts`) and "Copiar" (copies the subject, a blank line and
+  the body). Both use the edited text.
+
+The dismiss reason is capped at 400 characters in Zod and in SQL. An already decided action answers "Esta acción ya se ha decidido" (the row is locked with `for update`). Approving or dismissing
+sets `decided_by` and `decided_at`.
+
+### Audit: `ai_action_proposals` and `sales_tasks`
+
+`ai_action_proposals`: `briefing_id` (cascade), `run_id`, `type`, `title`, `reason`, `payload` (`due_in_days` / `note_text` /
+`email_goal`, plus `draft` `{subject, body}` once prepared), `entity_type`, `entity_id`, `url`, `status`, `decided_by`, `decided_at`,
+`result`, `created_at`. Statuses:
+
+| Status | Meaning |
+|---|---|
+| `PROPOSED` | Waiting for a decision |
+| `EXECUTED` | Approved; `result` holds `{ task_id }`, `{ opportunity_id }` or `{ subject, body }` |
+| `DISMISSED` | Rejected; `result` holds `{ reason }` (null when empty) |
+| `SUPERSEDED` | A newer briefing was saved before a decision; kept for the audit trail, not shown |
+
+`sales_tasks`: `title`, `notes`, `due_date`, `status` (`OPEN`, `DONE`), `entity_type`, `entity_id`, `url`, `source` (`AI`, `MANUAL`),
+`proposal_id` (`on delete set null`, so tasks survive), `created_by`, `completed_at`, `completed_by`. RLS on both tables: `select`
+for `is_admin()`, no write policies; all writes go through security definer RPCs (`approve_ai_action`, `dismiss_ai_action`,
+`save_ai_action_draft`, `complete_sales_task`, `save_ai_daily_sales_briefing`) with `search_path = public`, `statement_timeout = '5s'`
+and an admin check, granted to `authenticated` only. The helpers `lock_proposed_ai_action` and `check_ai_email_text` are revoked from
+every client role.
+
+### Email privacy
+
+- The model never receives a contact email, phone or address. `buildEmailFacts` (`lib/ai/customer-email.ts`) builds the fact sheet by
+  picking fields: company name, customer display name and, for a document, type, number, totals and dates. Amounts and dates are
+  already formatted (`formatMoney`, `formatDocumentDate`), so the model only copies them. Extra columns on a row cannot reach the
+  prompt.
+- The recipient is read server side when the page renders the form (`listBriefingProposals` in `lib/services/ai/actions.ts`), only for
+  `PROPOSED` `CUSTOMER_EMAIL` rows: contact -> `contacts.email`, company -> `companies.email`; a document uses its `contact_id` first,
+  else its `company_id`. It goes only into the `mailto:` link in the browser of the ADMIN.
+
+### The `customer_email` runs
+
+"Preparar borrador" calls `POST /api/ai/actions/[id]/email-draft` (`maxDuration = 60`). Errors are `{ "error": "<Spanish message>" }`:
+401 not signed in, 403 not ADMIN, 503 AI config (`readAiConfig`), 404 unknown action or record, 409 not a `CUSTOMER_EMAIL` or no longer `PROPOSED`
+("Esta acción ya no está disponible; vuelve a cargar la página.", also returned when the proposal is decided or superseded while
+the draft is being written),
+500 loading data, and the briefing mapping (`statusFor`) for model failures. The flow reuses the briefing's `callModel`, time budget
+(`RUN_BUDGET_MS`) and error mapping, with the prompt `lib/ai/prompts/customer-email-system.txt` (traced in `next.config.js` for
+`/api/ai/actions/*/email-draft`). One model call plus one repair, no fallback model. The draft `{ subject (max 200), body (max 5000) }` is
+saved with `save_ai_action_draft` and the editor opens prefilled; if `payload.draft` exists the editor opens directly.
+Each draft is logged in `ai_agent_runs` with `agent_name 'customer_email'`, tokens and model, like the briefing runs (section 9).
+The one-RUNNING-run rule applies per agent, so a draft cannot start while another draft runs ("Ya se está preparando un borrador").
+
+### Why there is no agent loop or `MAX_AGENT_STEPS`
+
+Proposals come in the same single, validated briefing answer, and the email draft is one on-demand call plus one repair. The model
+never chooses a next tool or sees tool results, so there is no loop to bound. The hard caps are the existing ones: at most 3 model
+calls per briefing run, at most 2 per draft, 5 proposals per briefing.
+
+### Migration 0014
+
+`supabase/migrations/0014_ai_agent_actions.sql` creates both tables, recreates `save_ai_daily_sales_briefing` and adds the RPCs above.
+Apply it after 0011-0013 like those (backup, dry run between `begin;` and `rollback;`, then the real run); it is idempotent and
+does not touch earlier migrations. Apply it before deploying this code: the briefing page and card read the proposals and the pending
+page and attention list read `sales_tasks`. Tests: `tests/db/ai-agent-actions.test.ts`, `tests/unit/ai-customer-email.test.ts`,
+`tests/unit/ai-proposed-actions.test.ts`.
+
+### Known limits
+
+- Regenerating the briefing supersedes an email draft that is being edited; saving it then asks to reload the page.
+- Open task titles reach the model through the attention list (`TASK_DUE`, "Tarea: <title>"). Titles are written by the model or the
+  ADMIN, but an ADMIN who types personal data in a title sends it to the model. Do not put personal data in task titles.
+- Very long email bodies can exceed the URL limit of some mail clients in the `mailto:` link; "Copiar" is the fallback.
+- The task list in `/sales/pending` shows only to admins with no salesperson, customer, status or amount filter; the date range applies
+  to `due_date`.
+- Dismiss validation errors show the Zod message itself, because the dialog has no field errors.
+- A malformed `due_date` that reaches SQL raises a Postgres cast error instead of a `P0001` message; Zod catches it first.
+- There are no component tests (vitest runs only node tests): the forms need a live check (generate, approve one of each, open the
+  mailto, mark a task done).

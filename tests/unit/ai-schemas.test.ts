@@ -46,6 +46,33 @@ describe("modelBriefingSchema", () => {
   });
 });
 
+describe("proposed_actions", () => {
+  const action = { type: "FOLLOWUP_TASK", title: "Llamar", reason: "Factura vencida", ref: `invoice:${ID}` };
+  const parse = (actions: unknown[]) => modelBriefingSchema.safeParse({ ...valid, proposed_actions: actions });
+
+  it("defaults to [] and applies due_in_days 3", () => {
+    expect(modelBriefingSchema.parse(valid).proposed_actions).toEqual([]);
+    expect(modelBriefingSchema.parse({ ...valid, proposed_actions: [action] }).proposed_actions[0]?.due_in_days).toBe(3);
+  });
+
+  it("accepts the three types", () => {
+    const actions = [
+      action,
+      { ...action, type: "OPPORTUNITY_NOTE", note_text: "Nota", ref: "opportunity:o1" },
+      { ...action, type: "CUSTOMER_EMAIL", email_goal: "Reclamar el pago" },
+    ];
+    expect(parse(actions).success).toBe(true);
+  });
+
+  it("caps the list at 5 and validates fields", () => {
+    expect(parse(Array.from({ length: 6 }, () => action)).success).toBe(false);
+    expect(parse([{ ...action, type: "DELETE_ALL" }]).success).toBe(false);
+    expect(parse([{ ...action, due_in_days: 31 }]).success).toBe(false);
+    expect(parse([{ ...action, title: "" }]).success).toBe(false);
+    expect(parse([{ ...action, note_text: "x".repeat(1001) }]).success).toBe(false);
+  });
+});
+
 describe("parseModelJson", () => {
   const obj = { a: 1 };
   it("strips fences and prose", () => {

@@ -1,6 +1,8 @@
 import Decimal from "decimal.js";
+import { taskHref } from "@/lib/sales/attention";
 import { dateParam, isUuid, singleParam } from "@/lib/sales/params";
 import { parseDecimal, toMoneyString } from "@/lib/sales/money";
+import { isInternalPath } from "@/lib/utils/paths";
 import {
   INVOICEABLE_ORDER_STATUSES,
   INVOICE_STATUS_LABELS,
@@ -28,7 +30,7 @@ export type PendingItem = {
   detail: string;
   amount: string;
   href: string;
-  /** What to do next ("Registrar cobro"). */
+  /** What to do next ("Registrar cobro"); empty when there is no link to offer. */
   hint: string;
   /** Raw status for `StatusBadge`; null for records without one. */
   status: string | null;
@@ -43,7 +45,8 @@ export type PendingGroupKey =
   | "toInvoice"
   | "invoicesToCollect"
   | "invoicesOverdue"
-  | "opportunitiesWithoutQuote";
+  | "opportunitiesWithoutQuote"
+  | "followUpTasks";
 
 export const MAX_PENDING_ITEMS = 20;
 const MAX_CUSTOMER_LENGTH = 100;
@@ -58,6 +61,7 @@ export const GROUP_STATUSES: Record<PendingGroupKey, readonly string[]> = {
   invoicesToCollect: RECEIVABLE_INVOICE_STATUSES,
   invoicesOverdue: RECEIVABLE_INVOICE_STATUSES,
   opportunitiesWithoutQuote: [],
+  followUpTasks: [],
 };
 
 const STATUS_LABELS: Record<string, string> = { ...QUOTE_STATUS_LABELS, ...ORDER_STATUS_LABELS, ...INVOICE_STATUS_LABELS };
@@ -195,5 +199,20 @@ export const opportunityItem = (o: { id: string; title: string; value: number | 
   amount: toMoneyString(o.value),
   href: `/sales/quotes/new?opportunityId=${o.id}`,
   hint: "Crear presupuesto",
+  status: null,
+});
+
+/** An open follow-up task; it has no amount, so it adds nothing to the group total. */
+export const taskItem = (
+  t: { id: string; title: string; due_date: string; url: string | null },
+  today: string,
+): PendingItem => ({
+  id: t.id,
+  title: t.title,
+  customer: null,
+  detail: `${t.due_date < today ? "Venció" : "Vence"} el ${formatDocumentDate(t.due_date)}`,
+  amount: "0.00",
+  href: taskHref(t.url),
+  hint: isInternalPath(t.url) ? "Ver registro" : "",
   status: null,
 });

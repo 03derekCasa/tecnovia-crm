@@ -95,10 +95,11 @@ export default async function SalesHomePage() {
           <p className="mt-4 flex items-center gap-2 text-xs text-[#55545F]"><CheckCircle2 size={15} className="text-brand-700" /> Todo al día. No hay nada urgente.</p>
         ) : (
           <ul className="mt-3 divide-y divide-[#E3E2EC]">
-            {attention.map((item) => {
+            {attention.map((item, i) => {
               const { icon: Icon, color } = SEVERITY_STYLES[item.severity];
               return (
-                <li key={`${item.kind}-${item.href}`}>
+                // Several tasks can share a link (their record or /sales/pending), so the position keeps keys unique.
+                <li key={`${item.kind}-${item.href}-${i}`}>
                   <Link href={item.href} className="flex items-center gap-3 py-3 hover:opacity-75">
                     <Icon size={16} className={`shrink-0 ${color}`} aria-hidden="true" />
                     <span className="min-w-0 flex-1">

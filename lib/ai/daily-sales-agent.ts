@@ -8,14 +8,17 @@ import {
   formatZodIssues,
   modelBriefingSchema,
   parseModelJson,
+  resolveActions,
   resolveRefs,
   type BriefingContent,
   type BriefingMetrics,
   type ModelBriefing,
+  type ResolvedAction,
 } from "@/lib/ai/schemas";
 import { ModelError, type callModel, type ChatMessage, type ModelResponse } from "@/lib/ai/services/llm";
 
 export type SavedBriefingInput = BriefingContent & {
+  proposed_actions: ResolvedAction[];
   metrics: BriefingMetrics;
   raw_context: unknown;
   model: string;
@@ -29,11 +32,11 @@ export type AgentStore = {
   finishRun(
     runId: string,
     r: {
-      status: "FAILED";
+      status: "SUCCEEDED" | "FAILED";
       model: string | null;
       inputTokens: number;
       outputTokens: number;
-      error: string;
+      error: string | null;
       metadata: Record<string, unknown>;
     },
   ): Promise<void>;
@@ -58,18 +61,18 @@ export type AgentResult =
   | { ok: true; briefingDate: string; generatedAt: string }
   | { ok: false; code: "ALREADY_RUNNING" | "MODEL_FAILED" | "INVALID_JSON" | "DB_ERROR"; message: string };
 
-type FailCode = Extract<AgentResult, { ok: false }>["code"];
+export type FailCode = Extract<AgentResult, { ok: false }>["code"];
 
-const MODEL_FAILED_MESSAGE = "No se pudo contactar con el modelo de IA. Inténtalo más tarde.";
-const AUTH_MESSAGE = "La clave del proveedor de IA no es válida.";
+export const MODEL_FAILED_MESSAGE = "No se pudo contactar con el modelo de IA. Inténtalo más tarde.";
+export const AUTH_MESSAGE = "La clave del proveedor de IA no es válida.";
 const INVALID_JSON_MESSAGE = "La IA devolvió una respuesta no válida. Se mantiene el último briefing.";
 const DB_ERROR_MESSAGE = "No se pudo guardar el briefing.";
 const CONTEXT_MESSAGE = "No se pudieron cargar los datos del CRM.";
 /** The route allows 60 s; leave headroom for the final save and the response. */
-const RUN_BUDGET_MS = 50_000;
+export const RUN_BUDGET_MS = 50_000;
 /** A model call with less time than this left is not worth starting. */
-const MIN_CALL_MS = 5000;
-const REPAIR_PREFIX = "La respuesta no cumple el esquema. Corrige solo estos errores y devuelve únicamente el JSON:\n";
+export const MIN_CALL_MS = 5000;
+export const REPAIR_PREFIX = "La respuesta no cumple el esquema. Corrige solo estos errores y devuelve únicamente el JSON:\n";
 
 const HTTP_STATUS: Record<FailCode, number> = {
   ALREADY_RUNNING: 409,
@@ -113,7 +116,7 @@ function parseBriefing(text: string): Parsed {
   return result.success ? { ok: true, data: result.data } : { ok: false, issues: formatZodIssues(result.error) };
 }
 
-const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
+export const messageOf = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> {
   const { config, store } = deps;
@@ -201,6 +204,7 @@ export async function runDailySalesAgent(deps: AgentDeps): Promise<AgentResult> 
     try {
       const briefingDate = await store.saveBriefing(runId, {
         ...resolveRefs(parsed.data, loaded.refs),
+        proposed_actions: resolveActions(parsed.data.proposed_actions, loaded.refs),
         metrics: loaded.metrics,
         raw_context: loaded.context,
         model: answeredModel ?? usedModel,
