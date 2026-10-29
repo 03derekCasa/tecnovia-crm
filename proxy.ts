@@ -52,7 +52,14 @@ export async function proxy(request: NextRequest) {
   if (!user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirectTo", request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl);
+    // Keep the cookies cleared by the failed refresh and the no-cache headers that go with them.
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    ["cache-control", "expires", "pragma"].forEach((name) => {
+      const value = response.headers.get(name);
+      if (value) redirect.headers.set(name, value);
+    });
+    return redirect;
   }
   return response;
 }

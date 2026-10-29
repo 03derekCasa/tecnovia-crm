@@ -39,6 +39,22 @@ describe("proxy", () => {
     expect(response.headers.get("location")).toBe("http://localhost/login?redirectTo=%2Fsales%2Fquotes");
   });
 
+  it("keeps cleared session cookies on the login redirect", async () => {
+    getUser.mockImplementation(async () => {
+      adapter.setAll([{ name: "sb-token", value: "", options: { maxAge: 0 } }], {
+        "Cache-Control": "private, no-store",
+      });
+      return { data: { user: null } };
+    });
+
+    const response = await proxy(new NextRequest("http://localhost/sales/quotes"));
+
+    expect(response.status).toBe(307);
+    expect(response.cookies.get("sb-token")?.value).toBe("");
+    expect(response.cookies.get("sb-token")?.maxAge).toBe(0);
+    expect(response.headers.get("cache-control")).toBe("private, no-store");
+  });
+
   it("lets signed-in users through and forwards refreshed cookies", async () => {
     getUser.mockImplementation(async () => {
       adapter.setAll([{ name: "sb-token", value: "new", options: {} }], {
