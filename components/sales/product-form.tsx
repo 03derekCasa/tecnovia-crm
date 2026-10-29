@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { startTransition, useActionState, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
@@ -22,7 +22,7 @@ type Props = {
 export function ProductForm({ product, categories: initialCategories, defaultTaxRate }: Props) {
   const router = useRouter();
   const action = product ? updateProductAction.bind(null, product.id) : createProductAction;
-  const [state, formAction] = useActionState<ActionResult<{ id: string }> | null, FormData>(action, null);
+  const [state, formAction, isPending] = useActionState<ActionResult<{ id: string }> | null, FormData>(action, null);
   const [categories, setCategories] = useState(initialCategories);
   const [categoryId, setCategoryId] = useState(product?.category_id ?? "");
   const [newCategory, setNewCategory] = useState<string | null>(null);
@@ -41,7 +41,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
     else router.push("/sales/products");
   }, [state, product, router]);
 
-  // React 18.3 does not track async transitions, so the pending flag is managed by hand.
+  // Not a form action, so the pending flag (also used by the UI) is managed by hand.
   async function addCategory() {
     if (creatingCategory) return;
     setCategoryError(undefined);
@@ -93,7 +93,14 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
 
   return (
     <div className="space-y-5">
-      <form action={formAction} className="crm-card rounded-2xl p-5 sm:p-7">
+      {/* onSubmit instead of action=: React 19 resets uncontrolled fields after a form action, which would wipe the input on validation errors. */}
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          const formData = new FormData(e.currentTarget);
+          startTransition(() => formAction(formData));
+        }}
+        className="crm-card rounded-2xl p-5 sm:p-7">
         <section className="crm-form-section">
           <h3 className="crm-form-title">Producto</h3>
           <p className="crm-form-copy">Cómo aparece en presupuestos, pedidos y facturas.</p>
@@ -177,7 +184,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
 
         <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-[#E3E2EC] pt-5">
           <Link href="/sales/products" className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
-          <SubmitButton pendingText={product ? "Guardando…" : "Creando producto…"}>{product ? "Guardar cambios" : "Crear producto"}</SubmitButton>
+          <SubmitButton pending={isPending} pendingText={product ? "Guardando…" : "Creando producto…"}>{product ? "Guardar cambios" : "Crear producto"}</SubmitButton>
         </div>
       </form>
 

@@ -44,7 +44,7 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
         <span className="text-[10px] font-medium text-[#8A8996] group-open:hidden">Permiso o ausencia</span>
       </summary>
 
-      <form ref={formRef} action={submit} className="space-y-3 border-t border-[#E3E2EC] p-4">
+      <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="space-y-3 border-t border-[#E3E2EC] p-4">
         <div>
           <label className="crm-label" htmlFor="absence-type">Tipo</label>
           <select id="absence-type" name="type" className={field} disabled={pending}>

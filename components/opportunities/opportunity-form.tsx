@@ -41,7 +41,7 @@ export function OpportunityForm({ contacts, companies }: { contacts: Contact[]; 
         <span className="text-[10px] font-medium text-[#8A8996] group-open:hidden">Abrir formulario</span>
       </summary>
 
-      <form ref={formRef} action={submit} className="grid grid-cols-1 gap-3 border-t border-[#E3E2EC] p-4 md:grid-cols-2 xl:grid-cols-5">
+      <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="grid grid-cols-1 gap-3 border-t border-[#E3E2EC] p-4 md:grid-cols-2 xl:grid-cols-5">
         <div className="xl:col-span-2"><label className="mb-1 block text-[9px] font-bold text-[#55545F]">Título *</label><input name="title" required placeholder="Ej. Web corporativa ACME" className={field} disabled={pending}/></div>
         <div><label className="mb-1 block text-[9px] font-bold text-[#55545F]">Valor estimado</label><input name="value" type="number" min="0" step="0.01" placeholder="3500" className={field} disabled={pending}/></div>
         <div><label className="mb-1 block text-[9px] font-bold text-[#55545F]">Contacto</label><select name="contactId" className={field} disabled={pending}><option value="">Sin contacto</option>{contacts.map(c => <option key={c.id} value={c.id}>{`${c.first_name || ""} ${c.last_name || ""}`.trim() || c.email || "Contacto"}</option>)}</select></div>

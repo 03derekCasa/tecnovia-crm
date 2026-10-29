@@ -8,13 +8,17 @@ export function SubmitButton({
   pendingText = "Guardando…",
   className,
   variant = "primary",
+  pending: pendingOverride,
 }: {
   children: React.ReactNode;
   pendingText?: string;
   className?: string;
   variant?: "primary" | "secondary" | "danger" | "accent";
+  /** Explicit pending state for forms that submit through `onSubmit` instead of `action=`. */
+  pending?: boolean;
 }) {
-  const { pending } = useFormStatus();
+  const formStatus = useFormStatus();
+  const pending = pendingOverride ?? formStatus.pending;
   const styles = {
     primary: "bg-[#111116] text-white hover:bg-[#2a2a31]",
     accent: "bg-brand-500 text-[#111116] hover:bg-brand-300",
