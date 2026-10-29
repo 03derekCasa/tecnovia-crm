@@ -1,9 +1,8 @@
 import Decimal from "decimal.js";
-import { ENTITY_LINK_LABEL, isInternalPath } from "@/lib/ai/briefing-view";
-import type { EntityType } from "@/lib/ai/schemas";
 import { taskHref } from "@/lib/sales/attention";
 import { dateParam, isUuid, singleParam } from "@/lib/sales/params";
 import { parseDecimal, toMoneyString } from "@/lib/sales/money";
+import { isInternalPath } from "@/lib/utils/paths";
 import {
   INVOICEABLE_ORDER_STATUSES,
   INVOICE_STATUS_LABELS,
@@ -205,7 +204,7 @@ export const opportunityItem = (o: { id: string; title: string; value: number | 
 
 /** An open follow-up task; it has no amount, so it adds nothing to the group total. */
 export const taskItem = (
-  t: { id: string; title: string; due_date: string; url: string | null; entity_type: string | null },
+  t: { id: string; title: string; due_date: string; url: string | null },
   today: string,
 ): PendingItem => ({
   id: t.id,
@@ -214,6 +213,6 @@ export const taskItem = (
   detail: `${t.due_date < today ? "Venció" : "Vence"} el ${formatDocumentDate(t.due_date)}`,
   amount: "0.00",
   href: taskHref(t.url),
-  hint: isInternalPath(t.url) ? (ENTITY_LINK_LABEL[t.entity_type as EntityType] ?? "Ver registro") : "",
+  hint: isInternalPath(t.url) ? "Ver registro" : "",
   status: null,
 });

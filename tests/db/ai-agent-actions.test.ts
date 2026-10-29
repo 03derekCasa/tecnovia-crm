@@ -188,6 +188,28 @@ describe("migration 0014: AI agent actions", () => {
     ]);
   });
 
+  it("a new briefing supersedes the pending proposals of earlier days and keeps executed ones", async () => {
+    const [executed] = await propose(task("A ejecutada ayer"), task("B pendiente de ayer"));
+    await approve(admin, executed!, { title: "Hecha", due_date: today });
+    await t.db.query("update public.ai_daily_sales_briefings set briefing_date = $1", [yesterday]);
+
+    await t.as(admin, (tx) => generate(tx, [task("C de hoy")]));
+    expect((await t.db.query("select count(*)::int as n from public.ai_daily_sales_briefings")).rows[0]).toEqual({ n: 2 });
+    expect((await proposals()).map((p) => [p.title, p.status])).toEqual([
+      ["A ejecutada ayer", "EXECUTED"],
+      ["B pendiente de ayer", "SUPERSEDED"],
+      ["C de hoy", "PROPOSED"],
+    ]);
+  });
+
+  it("only stores proposals with an in-app url", async () => {
+    const at = (title: string, url: string): Action => ({ ...task(title), url });
+    await t.as(admin, (tx) =>
+      generate(tx, [at("A interna", "/sales/invoices/x"), at("B host", "//evil.example"), at("C barra", "/\\evil.example"), at("D externa", "https://evil.example")]),
+    );
+    expect((await proposals()).map((p) => p.title)).toEqual(["A interna"]);
+  });
+
   it("service role saves proposals", async () => {
     await asRole("service_role", (tx) => generate(tx, [task("Servicio")]));
     expect((await proposals()).map((p) => [p.title, p.status])).toEqual([["Servicio", "PROPOSED"]]);
@@ -261,6 +283,16 @@ describe("migration 0014: AI agent actions", () => {
     expect(await opportunityNotes(byRequest.opportunityId)).toBe(`Previa\n[${todayLabel} · nameless@test.dev] Dos`);
   });
 
+  it("a note by an admin without a name or email is signed as Administrador", async () => {
+    const blank = await t.createUser({ email: "blank@test.dev", role: "ADMIN" });
+    await t.db.query("update public.profiles set first_name = null, last_name = null, email = '' where id = $1", [blank]);
+    const { opportunityId } = await newOpportunity(false);
+    const [id] = await propose(note("Sin autor", opportunityId, "/opportunities"));
+
+    await approve(blank, id!, { note_text: "Texto" });
+    expect(await opportunityNotes(opportunityId)).toBe(`[${todayLabel} · Administrador] Texto`);
+  });
+
   it("missing opportunity", async () => {
     const { opportunityId } = await newOpportunity(false);
     const [id] = await propose(note("Borrada", opportunityId, "/opportunities"));
@@ -307,6 +339,15 @@ describe("migration 0014: AI agent actions", () => {
     expect(await proposal(withReason!)).toMatchObject({ status: "DISMISSED", decided_by: admin, result: { reason: "No aplica" } });
     expect(await proposal(withoutReason!)).toMatchObject({ status: "DISMISSED", result: { reason: null } });
     await expect(approve(admin, withReason!, { title: "Tarea", due_date: today })).rejects.toThrow(DECIDED);
+  });
+
+  it("dismiss reason is capped at 400 characters", async () => {
+    const [id] = await propose(task("Motivo largo"));
+    const dismiss = (reason: string) => t.as(admin, (tx) => tx.query("select public.dismiss_ai_action($1, $2)", [id, reason]));
+    await expect(dismiss("x".repeat(401))).rejects.toThrow("El motivo no puede superar 400 caracteres");
+    expect((await proposal(id!)).status).toBe("PROPOSED");
+    await dismiss(`  ${"x".repeat(400)}  `);
+    expect((await proposal(id!)).status).toBe("DISMISSED");
   });
 
   it("complete task", async () => {

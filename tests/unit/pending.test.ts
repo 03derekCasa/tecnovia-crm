@@ -128,7 +128,7 @@ describe("item mappers", () => {
 });
 
 describe("taskItem", () => {
-  const task = { id: "t1", title: "Llamar a Acme", due_date: "2026-10-30", url: "/sales/invoices/i1", entity_type: "invoice" };
+  const task = { id: "t1", title: "Llamar a Acme", due_date: "2026-10-30", url: "/sales/invoices/i1" };
 
   it("shows the due date and links the record of the task", () => {
     expect(taskItem(task, "2026-10-29")).toEqual({
@@ -138,7 +138,7 @@ describe("taskItem", () => {
       detail: "Vence el 30/10/2026",
       amount: "0.00",
       href: "/sales/invoices/i1",
-      hint: "Ver factura",
+      hint: "Ver registro",
       status: null,
     });
   });
@@ -149,7 +149,7 @@ describe("taskItem", () => {
 
   it("has no record link without an in-app url", () => {
     for (const url of [null, "https://evil.example"]) {
-      expect(taskItem({ ...task, url, entity_type: null }, "2026-10-29")).toMatchObject({ href: "/sales/pending", hint: "" });
+      expect(taskItem({ ...task, url }, "2026-10-29")).toMatchObject({ href: "/sales/pending", hint: "" });
     }
   });
 });

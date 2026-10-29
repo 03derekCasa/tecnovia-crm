@@ -4,7 +4,8 @@ import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button
 import { ProposedActions } from "@/components/ai/proposed-actions";
 import { PriorityLabel, PriorityRow } from "@/components/ai/priority-label";
 import { Card, StatCard } from "@/components/ui/card";
-import { dayLabel, ENTITY_LINK_LABEL, isInternalPath, madridTime } from "@/lib/ai/briefing-view";
+import { dayLabel, ENTITY_LINK_LABEL, madridTime } from "@/lib/ai/briefing-view";
+import { isInternalPath } from "@/lib/utils/paths";
 import type { BriefingContent } from "@/lib/ai/schemas";
 import { requireAdmin } from "@/lib/auth";
 import { formatMoney } from "@/lib/sales/money";

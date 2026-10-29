@@ -391,9 +391,11 @@ cannot inject a link.
 
 ### Approval flow
 
-1. `save_ai_daily_sales_briefing` (recreated in 0014) marks this briefing's `PROPOSED` rows `SUPERSEDED` and inserts one row per
-   proposed action.
-2. `/sales/ai-briefing` shows "Acciones propuestas" after Prioridades (`components/ai/proposed-actions.tsx`). The briefing card
+1. `save_ai_daily_sales_briefing` (recreated in 0014) marks every `PROPOSED` row `SUPERSEDED`, of any day, so an older briefing never
+   keeps actionable proposals. Then it inserts one row per proposed action whose `url` is an in-app path (starts with `/`, not
+   `//` or `/\`).
+2. `/sales/ai-briefing` shows "Acciones propuestas" after Prioridades (`components/ai/proposed-actions.tsx`): pending and decided
+   actions, never superseded ones. The briefing card
    shows "N acciones propuestas" when N > 0. A read failure shows a fallback message, never an error page.
 3. The ADMIN edits the proposal and approves it (server actions in `app/(crm)/sales/ai-briefing/actions.ts`, validated with Zod in
    `lib/validations/ai-actions.ts`, then the RPC `approve_ai_action`), or presses "Descartar" with an optional reason (max 400)
@@ -405,13 +407,13 @@ What each type changes on approval (limits are checked in Zod and again in SQL, 
   result is `{ task_id }`. Open tasks appear in "Tareas de seguimiento" in `/sales/pending` (button "Hecha", `complete_sales_task`) and,
   when due today or overdue, in the sales attention list as `TASK_DUE` (label "Tarea: <title>"). Both are ADMIN only.
 - `OPPORTUNITY_NOTE`: input `{ note_text (1-1000) }`. Appends `[DD/MM/YYYY · <admin name>] <text>` on a new line of
-  `opportunities.notes`. Both ref shapes resolve to the opportunity (`entity_id` is a request id exactly when `url` is
+  `opportunities.notes` (the name falls back to the email, then to "Administrador"). Both ref shapes resolve to the opportunity (`entity_id` is a request id exactly when `url` is
   `/requests/<entity_id>`). If the opportunity is gone: "La oportunidad ya no existe".
 - `CUSTOMER_EMAIL`: input `{ subject (1-200), body (1-5000) }`. The result stores them. Nothing is sent from the CRM: the form
   offers "Abrir en mi correo" (mailto, `buildMailto` in `lib/ai/briefing-view.ts`) and "Copiar" (copies the subject, a blank line and
   the body). Both use the edited text.
 
-An already decided action answers "Esta acción ya se ha decidido" (the row is locked with `for update`). Approving or dismissing
+The dismiss reason is capped at 400 characters in Zod and in SQL. An already decided action answers "Esta acción ya se ha decidido" (the row is locked with `for update`). Approving or dismissing
 sets `decided_by` and `decided_at`.
 
 ### Audit: `ai_action_proposals` and `sales_tasks`
@@ -425,7 +427,7 @@ sets `decided_by` and `decided_at`.
 | `PROPOSED` | Waiting for a decision |
 | `EXECUTED` | Approved; `result` holds `{ task_id }`, `{ opportunity_id }` or `{ subject, body }` |
 | `DISMISSED` | Rejected; `result` holds `{ reason }` (null when empty) |
-| `SUPERSEDED` | The briefing was regenerated before a decision; shown as "Sustituida" with no who/when |
+| `SUPERSEDED` | A newer briefing was saved before a decision; kept for the audit trail, not shown |
 
 `sales_tasks`: `title`, `notes`, `due_date`, `status` (`OPEN`, `DONE`), `entity_type`, `entity_id`, `url`, `source` (`AI`, `MANUAL`),
 `proposal_id` (`on delete set null`, so tasks survive), `created_by`, `completed_at`, `completed_by`. RLS on both tables: `select`
@@ -437,8 +439,9 @@ every client role.
 ### Email privacy
 
 - The model never receives a contact email, phone or address. `buildEmailFacts` (`lib/ai/customer-email.ts`) builds the fact sheet by
-  picking fields: company name, customer display name and, for a document, type, number, totals and dates. Extra columns on a row
-  cannot reach the prompt.
+  picking fields: company name, customer display name and, for a document, type, number, totals and dates. Amounts and dates are
+  already formatted (`formatMoney`, `formatDocumentDate`), so the model only copies them. Extra columns on a row cannot reach the
+  prompt.
 - The recipient is read server side when the page renders the form (`listBriefingProposals` in `lib/services/ai/actions.ts`), only for
   `PROPOSED` `CUSTOMER_EMAIL` rows: contact -> `contacts.email`, company -> `companies.email`; a document uses its `contact_id` first,
   else its `company_id`. It goes only into the `mailto:` link in the browser of the ADMIN.
@@ -446,7 +449,9 @@ every client role.
 ### The `customer_email` runs
 
 "Preparar borrador" calls `POST /api/ai/actions/[id]/email-draft` (`maxDuration = 60`). Errors are `{ "error": "<Spanish message>" }`:
-401 not signed in, 403 not ADMIN, 503 AI config (`readAiConfig`), 404 unknown action or record, 409 not a `PROPOSED` `CUSTOMER_EMAIL`,
+401 not signed in, 403 not ADMIN, 503 AI config (`readAiConfig`), 404 unknown action or record, 409 not a `CUSTOMER_EMAIL` or no longer `PROPOSED`
+("Esta acción ya no está disponible; vuelve a cargar la página.", also returned when the proposal is decided or superseded while
+the draft is being written),
 500 loading data, and the briefing mapping (`statusFor`) for model failures. The flow reuses the briefing's `callModel`, time budget
 (`RUN_BUDGET_MS`) and error mapping, with the prompt `lib/ai/prompts/customer-email-system.txt` (traced in `next.config.js` for
 `/api/ai/actions/*/email-draft`). One model call plus one repair, no fallback model. The draft `{ subject (max 200), body (max 5000) }` is
@@ -470,8 +475,7 @@ page and attention list read `sales_tasks`. Tests: `tests/db/ai-agent-actions.te
 
 ### Known limits
 
-- Every regeneration of the same day marks the earlier `PROPOSED` rows `SUPERSEDED` and inserts new ones, and superseded rows are
-  never deleted, so the "Sustituida" list of a briefing grows on days with many regenerations.
+- Regenerating the briefing supersedes an email draft that is being edited; saving it then asks to reload the page.
 - Open task titles reach the model through the attention list (`TASK_DUE`, "Tarea: <title>"). Titles are written by the model or the
   ADMIN, but an ADMIN who types personal data in a title sends it to the model. Do not put personal data in task titles.
 - Very long email bodies can exceed the URL limit of some mail clients in the `mailto:` link; "Copiar" is the fallback.

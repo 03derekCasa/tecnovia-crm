@@ -19,7 +19,7 @@ vi.mock("@/lib/ai/services/llm", async (importOriginal) => ({ ...(await importOr
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({}) }));
 
 import { POST } from "@/app/api/ai/actions/[id]/email-draft/route";
-import { buildEmailFacts, draftCustomerEmail, type EmailDraftDeps, type EmailRecord } from "@/lib/ai/customer-email";
+import { buildEmailFacts, draftCustomerEmail, ProposalUnavailableError, type EmailDraftDeps, type EmailRecord } from "@/lib/ai/customer-email";
 import { AlreadyRunningError } from "@/lib/ai/daily-sales-agent";
 import { ModelError, type ModelResponse } from "@/lib/ai/services/llm";
 
@@ -52,7 +52,7 @@ function setup(responses: (ModelResponse | ModelError)[], store: Partial<EmailDr
 }
 
 describe("buildEmailFacts", () => {
-  it("fact sheet has no contact data", () => {
+  it("fact sheet has no contact data and preformats amounts and dates", () => {
     const record = {
       kind: "invoice",
       company_name: "Tecnovia",
@@ -69,7 +69,7 @@ describe("buildEmailFacts", () => {
     expect(facts).toEqual({
       company: "Tecnovia",
       customer: "Ana Pérez",
-      document: { type: "factura", number: "INV-1", total: "1210.00", amount_due: "605.50", due_date: "2026-11-01" },
+      document: { type: "factura", number: "INV-1", total: "1210,00 €", amount_due: "605,50 €", due_date: "01/11/2026" },
     });
     const json = JSON.stringify(facts);
     for (const leaked of ["ana@example.com", "600123123", "Calle Mayor"]) expect(json).not.toContain(leaked);
@@ -79,13 +79,13 @@ describe("buildEmailFacts", () => {
     expect(buildEmailFacts({ kind: "quote", company_name: null, number: "Q-1", total: "10", valid_until: "2026-12-01", customer_name: null }).document).toEqual({
       type: "presupuesto",
       number: "Q-1",
-      total: "10.00",
-      valid_until: "2026-12-01",
+      total: "10,00 €",
+      valid_until: "01/12/2026",
     });
     expect(buildEmailFacts({ kind: "order", company_name: null, number: "SO-1", total: 5, customer_name: "X" }).document).toEqual({
       type: "pedido",
       number: "SO-1",
-      total: "5.00",
+      total: "5,00 €",
     });
     expect(buildEmailFacts({ kind: "customer", company_name: "T", customer_name: "X" })).toEqual({ company: "T", customer: "X" });
   });
@@ -149,6 +149,16 @@ describe("draftCustomerEmail", () => {
     expect(deps.store.finishRun).toHaveBeenCalledWith("run-1", expect.objectContaining({ status: "FAILED", error: "rpc failed" }));
   });
 
+  it("tells the admin to reload when the proposal was decided or superseded meanwhile", async () => {
+    const { deps } = setup([ok(validDraft)]);
+    deps.saveDraft.mockRejectedValueOnce(new ProposalUnavailableError("superseded"));
+    expect(await draftCustomerEmail(deps)).toEqual({
+      ok: false,
+      code: "DB_ERROR",
+      message: "Esta acción ya no está disponible; vuelve a cargar la página.",
+    });
+  });
+
   it("reports a run already in progress", async () => {
     const { deps, model } = setup([], { startRun: vi.fn(async () => Promise.reject(new AlreadyRunningError("x"))) });
     expect(await draftCustomerEmail(deps)).toMatchObject({ ok: false, code: "ALREADY_RUNNING" });
@@ -200,6 +210,7 @@ describe("POST /api/ai/actions/[id]/email-draft", () => {
     getProposal.mockResolvedValue({ ...proposal, status: "EXECUTED" });
     const res = await call();
     expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({ error: "Esta acción ya no está disponible; vuelve a cargar la página." });
     expect(callModel).not.toHaveBeenCalled();
   });
 

@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { CalendarClock, Mail, StickyNote } from "lucide-react";
 import { DismissButton, EmailForm, NoteForm, TaskForm } from "@/components/ai/proposed-action-forms";
-import { ACTION_TYPE_LABEL, ENTITY_LINK_LABEL, decisionLabel, isInternalPath } from "@/lib/ai/briefing-view";
+import { ACTION_TYPE_LABEL, ENTITY_LINK_LABEL, decisionLabel } from "@/lib/ai/briefing-view";
 import { DEFAULT_DUE_IN_DAYS } from "@/lib/ai/schemas";
 import { addDaysToDate } from "@/lib/sales/status";
 import type { ProposalView } from "@/lib/services/ai/actions";
+import { isInternalPath } from "@/lib/utils/paths";
 
 const ACTION_ICON = { FOLLOWUP_TASK: CalendarClock, OPPORTUNITY_NOTE: StickyNote, CUSTOMER_EMAIL: Mail } as const;
 

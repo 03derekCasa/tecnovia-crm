@@ -1,6 +1,6 @@
 import "server-only";
 
-import type { EmailDraft, EmailRecord } from "@/lib/ai/customer-email";
+import { ProposalUnavailableError, type EmailDraft, type EmailRecord } from "@/lib/ai/customer-email";
 import type { ACTION_TYPES, EntityType } from "@/lib/ai/schemas";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { salespeopleNames } from "@/lib/services/sales/related";
@@ -22,7 +22,8 @@ export type ProposalView = {
   type: (typeof ACTION_TYPES)[number];
   title: string;
   reason: string;
-  status: "PROPOSED" | "EXECUTED" | "DISMISSED" | "SUPERSEDED";
+  /** SUPERSEDED rows are not listed. */
+  status: "PROPOSED" | "EXECUTED" | "DISMISSED";
   payload: { due_in_days?: number; note_text?: string; email_goal?: string; draft?: EmailDraft };
   entity_type: EntityType | null;
   url: string | null;
@@ -49,13 +50,13 @@ export async function getProposal(supabase: Db, id: string): Promise<ActionPropo
     .select("id, type, status, payload, entity_type, entity_id, url")
     .eq("id", id)
     .maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(dbErrorMessage(error));
   return (data as ActionProposal | null) ?? null;
 }
 
 async function loadCompanyName(supabase: Db): Promise<string | null> {
   const { data, error } = await supabase.from("company_settings").select("trade_name, legal_name").maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(dbErrorMessage(error));
   return data?.trade_name || data?.legal_name || null;
 }
 
@@ -79,12 +80,16 @@ async function loadRecipient(supabase: Db, proposal: Pick<ProposalRow, "entity_t
   return data?.company_id ? emailOf(supabase, "companies", data.company_id) : null;
 }
 
-/** Every proposal of a briefing, oldest first, with who decided it and the mailto recipient of pending emails. */
+/**
+ * The briefing's pending and decided proposals, oldest first, with who decided them and the mailto recipient of
+ * pending emails. Superseded ones stay in the table for the audit trail but are not shown.
+ */
 export async function listBriefingProposals(supabase: Db, briefingId: string): Promise<ProposalView[]> {
   const { data, error } = await supabase
     .from("ai_action_proposals")
     .select("id, type, title, reason, status, payload, entity_type, entity_id, url, decided_by, decided_at, result")
     .eq("briefing_id", briefingId)
+    .neq("status", "SUPERSEDED")
     .order("created_at")
     .order("id");
   if (error) throw new Error(dbErrorMessage(error));
@@ -124,11 +129,11 @@ export async function dismissAction(supabase: Db, id: string, reason: string): P
 async function loadCustomerName(supabase: Db, proposal: ActionProposal): Promise<string | null> {
   if (proposal.url?.startsWith(COMPANY_CUSTOMER_URL)) {
     const { data, error } = await supabase.from("companies").select("name").eq("id", proposal.entity_id).maybeSingle();
-    if (error) throw new Error(error.message);
+    if (error) throw new Error(dbErrorMessage(error));
     return data?.name ?? null;
   }
   const { data, error } = await supabase.from("contacts").select("first_name, last_name").eq("id", proposal.entity_id).maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(dbErrorMessage(error));
   return data ? [data.first_name, data.last_name].filter(Boolean).join(" ") || null : null;
 }
 
@@ -145,11 +150,15 @@ export async function loadEmailRecord(supabase: Db, proposal: ActionProposal): P
 
   const { table, columns } = DOCUMENT_COLUMNS[entityType];
   const { data, error } = await supabase.from(table).select(columns).eq("id", proposal.entity_id).maybeSingle();
-  if (error) throw new Error(error.message);
+  if (error) throw new Error(dbErrorMessage(error));
   return data ? ({ kind: entityType, company_name, ...(data as object) } as EmailRecord) : null;
 }
 
 export async function saveEmailDraft(supabase: Db, proposalId: string, draft: EmailDraft): Promise<void> {
   const { error } = await supabase.rpc("save_ai_action_draft", { p_proposal_id: proposalId, p_draft: draft });
-  if (error) throw new Error(error.message);
+  if (!error) return;
+  // The model call takes seconds: the proposal may have been decided or superseded in the meantime.
+  const current = await getProposal(supabase, proposalId).catch(() => null);
+  if (current && current.status !== "PROPOSED") throw new ProposalUnavailableError(dbErrorMessage(error));
+  throw new Error(dbErrorMessage(error));
 }

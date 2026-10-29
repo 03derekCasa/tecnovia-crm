@@ -36,7 +36,7 @@ describe("resolveActions", () => {
     expect(resolveActions([make({ type: "FOLLOWUP_TASK", ref: "invoice:nope" })], refs)).toEqual([]);
   });
 
-  it("keeps a note on either opportunity ref and records the ref kind", () => {
+  it("keeps a note on either opportunity ref", () => {
     const out = resolveActions(
       [
         make({ type: "OPPORTUNITY_NOTE", ref: "opportunity:o1", note_text: "a" }),
@@ -45,8 +45,8 @@ describe("resolveActions", () => {
       refs,
     );
     expect(out.map((a) => a.payload)).toEqual([
-      { note_text: "a", ref_kind: "opportunity" },
-      { note_text: "b", ref_kind: "opportunity-request" },
+      { note_text: "a" },
+      { note_text: "b" },
     ]);
   });
 

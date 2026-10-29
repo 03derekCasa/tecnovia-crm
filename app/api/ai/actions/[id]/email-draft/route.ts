@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { getCurrentUserAndProfile } from "@/lib/auth";
 import { readAiConfig } from "@/lib/ai/config";
-import { buildEmailFacts, draftCustomerEmail, loadEmailPrompt } from "@/lib/ai/customer-email";
+import { buildEmailFacts, draftCustomerEmail, loadEmailPrompt, PROPOSAL_UNAVAILABLE_MESSAGE } from "@/lib/ai/customer-email";
 import { statusFor } from "@/lib/ai/daily-sales-agent";
 import { callModel } from "@/lib/ai/services/llm";
 import { getProposal, loadEmailRecord, saveEmailDraft } from "@/lib/services/ai/actions";
@@ -33,9 +33,8 @@ export async function POST(_request: Request, { params }: { params: Promise<{ id
   try {
     proposal = await getProposal(supabase, id);
     if (!proposal) return NextResponse.json({ error: "La acción no existe" }, { status: 404 });
-    if (proposal.type !== "CUSTOMER_EMAIL" || proposal.status !== "PROPOSED") {
-      return NextResponse.json({ error: "Esta acción ya se ha decidido" }, { status: 409 });
-    }
+    if (proposal.type !== "CUSTOMER_EMAIL") return NextResponse.json({ error: "Solo los correos admiten borrador" }, { status: 409 });
+    if (proposal.status !== "PROPOSED") return NextResponse.json({ error: PROPOSAL_UNAVAILABLE_MESSAGE }, { status: 409 });
     record = await loadEmailRecord(supabase, proposal);
   } catch (e) {
     console.error("AI customer email: could not load the proposal", e);

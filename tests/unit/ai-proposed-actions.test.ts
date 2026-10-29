@@ -33,7 +33,6 @@ describe("decisionLabel", () => {
   it("names the status, who decided and when (Madrid time)", () => {
     expect(decisionLabel({ status: "EXECUTED", decided_at: "2026-10-29T08:05:00Z" }, "Ana López")).toBe("Ejecutada · Ana López · 29/10/2026 09:05");
     expect(decisionLabel({ status: "DISMISSED", decided_at: "2026-10-29T08:05:00Z" }, null)).toBe("Descartada · 29/10/2026 09:05");
-    expect(decisionLabel({ status: "SUPERSEDED", decided_at: null }, null)).toBe("Sustituida");
   });
 });
 

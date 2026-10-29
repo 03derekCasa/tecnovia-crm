@@ -1,4 +1,5 @@
 import { z, type ZodError } from "zod";
+import { NOTE_TEXT_MAX, TASK_TITLE_MAX } from "@/lib/validations/ai-actions";
 
 export const PRIORITY_LEVELS = ["CRITICAL", "HIGH", "MEDIUM", "LOW"] as const;
 export const PRIORITY_TYPES = [
@@ -48,11 +49,12 @@ export const DEFAULT_DUE_IN_DAYS = 3;
 
 export const proposedActionSchema = z.object({
   type: z.enum(ACTION_TYPES),
-  title: z.string().min(1).max(140),
+  // The title prefills the task title, so it shares its limit.
+  title: z.string().min(1).max(TASK_TITLE_MAX),
   reason: z.string().min(1).max(400),
   ref: z.string().min(1),
   due_in_days: z.number().int().min(0).max(30).default(DEFAULT_DUE_IN_DAYS),
-  note_text: z.string().min(1).max(1000).optional(),
+  note_text: z.string().min(1).max(NOTE_TEXT_MAX).optional(),
   email_goal: z.string().min(1).max(400).optional(),
 });
 
@@ -102,7 +104,7 @@ export type ResolvedAction = {
   type: ProposedAction["type"];
   title: string;
   reason: string;
-  payload: { due_in_days: number } | { note_text: string; ref_kind: "opportunity" | "opportunity-request" } | { email_goal: string };
+  payload: { due_in_days: number } | { note_text: string } | { email_goal: string };
   entity_type: EntityType;
   entity_id: string;
   url: string;
@@ -165,16 +167,15 @@ export function resolveRefs(b: ModelBriefing, refs: ReadonlyMap<string, RefTarge
   };
 }
 
+const NOTE_PREFIXES = ["opportunity:", "opportunity-request:"];
 const EMAIL_PREFIXES = ["invoice:", "quote:", "order:", "customer:"];
 
 function actionPayload(a: ProposedAction): ResolvedAction["payload"] | null {
   switch (a.type) {
     case "FOLLOWUP_TASK":
       return { due_in_days: a.due_in_days };
-    case "OPPORTUNITY_NOTE": {
-      const ref_kind = a.ref.startsWith("opportunity-request:") ? "opportunity-request" : a.ref.startsWith("opportunity:") ? "opportunity" : null;
-      return ref_kind && a.note_text ? { note_text: a.note_text, ref_kind } : null;
-    }
+    case "OPPORTUNITY_NOTE":
+      return a.note_text && NOTE_PREFIXES.some((p) => a.ref.startsWith(p)) ? { note_text: a.note_text } : null;
     case "CUSTOMER_EMAIL":
       return a.email_goal && EMAIL_PREFIXES.some((p) => a.ref.startsWith(p)) ? { email_goal: a.email_goal } : null;
   }

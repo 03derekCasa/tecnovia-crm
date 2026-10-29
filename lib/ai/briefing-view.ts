@@ -1,9 +1,6 @@
 import type { ACTION_TYPES, EntityType, PRIORITY_LEVELS } from "@/lib/ai/schemas";
 import { addDaysToDate, formatDocumentDate, madridToday } from "@/lib/sales/status";
 
-/** Stored urls are only linked when they are in-app paths ("/x", not "//host" or "javascript:"). */
-export const isInternalPath = (url: string | null): url is string => !!url && url.startsWith("/") && !url.startsWith("//");
-
 type PriorityLevel = (typeof PRIORITY_LEVELS)[number];
 
 export const PRIORITY_DISPLAY: Record<PriorityLevel, { label: "Crítica" | "Alta" | "Media" | "Baja"; tone: "clay" | "attention" | "neutral" }> = {
@@ -32,9 +29,9 @@ export const ACTION_TYPE_LABEL: Record<(typeof ACTION_TYPES)[number], string> = 
   CUSTOMER_EMAIL: "Correo al cliente",
 };
 
-const DECISION_LABEL: Record<string, string> = { EXECUTED: "Ejecutada", DISMISSED: "Descartada", SUPERSEDED: "Sustituida" };
+const DECISION_LABEL: Record<string, string> = { EXECUTED: "Ejecutada", DISMISSED: "Descartada" };
 
-/** "Ejecutada · Ana López · 29/10/2026 09:05"; superseded actions have no decider or date. */
+/** "Ejecutada · Ana López · 29/10/2026 09:05"; the decider is left out when unknown. */
 export function decisionLabel(proposal: { status: string; decided_at: string | null }, decidedBy: string | null): string {
   const when = proposal.decided_at && `${formatDocumentDate(madridToday(new Date(proposal.decided_at)))} ${madridTime(proposal.decided_at)}`;
   return [DECISION_LABEL[proposal.status] ?? proposal.status, decidedBy, when].filter(Boolean).join(" · ");

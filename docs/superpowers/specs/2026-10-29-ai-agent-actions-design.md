@@ -43,8 +43,8 @@ default 'OPEN'`, `entity_type text`, `entity_id text`, `url text`, `source text 
 
 RLS on both: select for `is_admin()`; no write policies. RPCs (`security definer`, `search_path = public`,
 `statement_timeout = '5s'`, admin check; proposals saving also allows `is_service_role()` for the cron):
-- `save_ai_daily_sales_briefing` recreated from 0013: after the upsert, mark this briefing's `PROPOSED` rows `SUPERSEDED`
-  and insert one row per `p_briefing -> 'proposed_actions'` item (run id, entity fields from the resolved action).
+- `save_ai_daily_sales_briefing` recreated from 0013: after the upsert, mark every `PROPOSED` row `SUPERSEDED` (any day)
+  and insert one row per `p_briefing -> 'proposed_actions'` item with an in-app url (run id, entity fields from the resolved action).
 - `save_ai_action_draft(p_proposal_id, p_draft jsonb)`: only a `PROPOSED` `CUSTOMER_EMAIL`; stores `payload.draft`.
 - `approve_ai_action(p_proposal_id, p_input jsonb) returns jsonb`: locks the row; only `PROPOSED`; by type:
   - `FOLLOWUP_TASK`: `p_input` `{ title, notes?, due_date }` (due_date >= `sales_today()`); inserts `sales_tasks`

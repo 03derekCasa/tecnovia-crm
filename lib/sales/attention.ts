@@ -1,5 +1,5 @@
 import Decimal from "decimal.js";
-import { isInternalPath } from "@/lib/ai/briefing-view";
+import { isInternalPath } from "@/lib/utils/paths";
 import { toMoneyString } from "@/lib/sales/money";
 import { formatDocumentDate, isReceivableInvoice } from "@/lib/sales/status";
 

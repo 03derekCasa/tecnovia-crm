@@ -54,8 +54,10 @@ create policy ai_action_proposals_select on public.ai_action_proposals for selec
 drop policy if exists sales_tasks_select on public.sales_tasks;
 create policy sales_tasks_select on public.sales_tasks for select using (public.is_admin());
 
--- Upserts today's global briefing, replaces its pending proposals and marks the run SUCCEEDED in the same
--- transaction. Already decided proposals (EXECUTED / DISMISSED) are kept. Returns briefing_date.
+-- Upserts today's global briefing, replaces every pending proposal (of any day, so an old briefing never keeps
+-- actionable proposals) and marks the run SUCCEEDED in the same transaction. Already decided proposals
+-- (EXECUTED / DISMISSED) are kept. Only proposals with an in-app url ("/x", not "//host" or "/\host") are
+-- stored. Returns briefing_date.
 create or replace function public.save_ai_daily_sales_briefing(p_run_id uuid, p_briefing jsonb)
 returns date
 language plpgsql
@@ -94,14 +96,15 @@ begin
 
   update public.ai_action_proposals
      set status = 'SUPERSEDED'
-   where briefing_id = v_briefing_id and status = 'PROPOSED';
+   where status = 'PROPOSED';
 
   insert into public.ai_action_proposals (
     briefing_id, run_id, type, title, reason, payload, entity_type, entity_id, url
   )
   select v_briefing_id, p_run_id, a ->> 'type', a ->> 'title', a ->> 'reason', coalesce(a -> 'payload', '{}'::jsonb),
          a ->> 'entity_type', a ->> 'entity_id', a ->> 'url'
-    from jsonb_array_elements(coalesce(p_briefing -> 'proposed_actions', '[]'::jsonb)) a;
+    from jsonb_array_elements(coalesce(p_briefing -> 'proposed_actions', '[]'::jsonb)) a
+   where left(a ->> 'url', 1) = '/' and left(a ->> 'url', 2) not in ('//', '/\');
 
   perform public.finish_ai_agent_run(
     p_run_id, 'SUCCEEDED', p_briefing ->> 'model', (p_briefing ->> 'input_tokens')::int,
@@ -240,12 +243,12 @@ begin
       raise exception 'La oportunidad ya no existe' using errcode = 'P0001';
     end if;
 
-    select coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), p.email) into v_author
+    select coalesce(nullif(concat_ws(' ', p.first_name, p.last_name), ''), nullif(btrim(p.email), '')) into v_author
       from public.profiles p where p.id = auth.uid();
 
     update public.opportunities
        set notes = concat_ws(E'\n', nullif(notes, ''),
-                             '[' || to_char(public.sales_today(), 'DD/MM/YYYY') || ' · ' || v_author || '] ' || v_note_text)
+                             '[' || to_char(public.sales_today(), 'DD/MM/YYYY') || ' · ' || coalesce(v_author, 'Administrador') || '] ' || v_note_text)
      where id = v_opportunity_id;
     v_result := jsonb_build_object('opportunity_id', v_opportunity_id);
 
@@ -262,7 +265,7 @@ begin
 end;
 $$;
 
--- Dismisses a PROPOSED action; the optional reason is kept in result.
+-- Dismisses a PROPOSED action; the optional reason (up to 400 characters) is kept in result.
 create or replace function public.dismiss_ai_action(p_proposal_id uuid, p_reason text)
 returns void
 language plpgsql
@@ -272,6 +275,9 @@ set statement_timeout = '5s'
 as $$
 begin
   perform public.lock_proposed_ai_action(p_proposal_id);
+  if char_length(btrim(p_reason)) > 400 then
+    raise exception 'El motivo no puede superar 400 caracteres' using errcode = 'P0001';
+  end if;
 
   update public.ai_action_proposals
      set status = 'DISMISSED', decided_by = auth.uid(), decided_at = now(),

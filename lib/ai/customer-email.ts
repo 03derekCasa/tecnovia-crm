@@ -2,7 +2,7 @@ import "server-only";
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { z } from "zod";
+import type { z } from "zod";
 import type { AiConfig } from "@/lib/ai/config";
 import {
   AlreadyRunningError,
@@ -17,12 +17,18 @@ import {
 } from "@/lib/ai/daily-sales-agent";
 import { formatZodIssues, parseModelJson } from "@/lib/ai/schemas";
 import { ModelError, type callModel, type ChatMessage, type ModelResponse } from "@/lib/ai/services/llm";
+import { formatMoney } from "@/lib/sales/money";
+import { formatDocumentDate } from "@/lib/sales/status";
+import { customerEmailInputSchema } from "@/lib/validations/ai-actions";
 
-export const emailDraftSchema = z.object({
-  subject: z.string().trim().min(1).max(200),
-  body: z.string().trim().min(1).max(5000),
-});
+/** The draft the model returns fits the editor and approve_ai_action. */
+export const emailDraftSchema = customerEmailInputSchema;
 export type EmailDraft = z.infer<typeof emailDraftSchema>;
+
+export const PROPOSAL_UNAVAILABLE_MESSAGE = "Esta acción ya no está disponible; vuelve a cargar la página.";
+
+/** Thrown by `saveDraft` when the proposal was decided or superseded (e.g. by a regenerated briefing) meanwhile. */
+export class ProposalUnavailableError extends Error {}
 
 /**
  * Records the model may know about. Contact data (email, phone, address) is never part of these types:
@@ -48,8 +54,8 @@ export type EmailFacts = {
   };
 };
 
-const money = (value: number | string) => Number(value).toFixed(2);
 
+/** Amounts and dates go out already formatted for Spain, so the model only copies them. */
 export function buildEmailFacts(record: EmailRecord): EmailFacts {
   const facts: EmailFacts = { company: record.company_name, customer: record.customer_name };
   switch (record.kind) {
@@ -57,16 +63,16 @@ export function buildEmailFacts(record: EmailRecord): EmailFacts {
       facts.document = {
         type: "factura",
         number: record.number,
-        total: money(record.total),
-        amount_due: money(record.amount_due),
-        due_date: record.due_date,
+        total: formatMoney(record.total),
+        amount_due: formatMoney(record.amount_due),
+        due_date: formatDocumentDate(record.due_date),
       };
       break;
     case "quote":
-      facts.document = { type: "presupuesto", number: record.number, total: money(record.total), valid_until: record.valid_until };
+      facts.document = { type: "presupuesto", number: record.number, total: formatMoney(record.total), valid_until: formatDocumentDate(record.valid_until) };
       break;
     case "order":
-      facts.document = { type: "pedido", number: record.number, total: money(record.total) };
+      facts.document = { type: "pedido", number: record.number, total: formatMoney(record.total) };
       break;
   }
   return facts;
@@ -193,6 +199,7 @@ export async function draftCustomerEmail(deps: EmailDraftDeps): Promise<EmailDra
     }
     return { ok: true, draft: parsed.data };
   } catch (e) {
-    return await fail("DB_ERROR", SAVE_MESSAGE, messageOf(e, "UNKNOWN"));
+    const message = e instanceof ProposalUnavailableError ? PROPOSAL_UNAVAILABLE_MESSAGE : SAVE_MESSAGE;
+    return await fail("DB_ERROR", message, messageOf(e, "UNKNOWN"));
   }
 }
