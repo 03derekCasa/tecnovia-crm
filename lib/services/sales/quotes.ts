@@ -52,7 +52,8 @@ export type OpportunityQuoteDefaults = {
 export async function listQuotes({ q, status, salespersonId }: QuoteListFilters = {}): Promise<QuoteListRow[]> {
   await requireSalesPermission();
   const today = madridToday();
-  let query = createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  let query = supabase
     .from("sales_quotes")
     .select("id, number, status, customer_name, quote_date, valid_until, total, currency, salesperson_id")
     .order("quote_date", { ascending: false })
@@ -75,7 +76,7 @@ export async function listQuotes({ q, status, salespersonId }: QuoteListFilters 
 export async function getQuote(id: string): Promise<QuoteDetail | null> {
   const { permissions } = await requireSalesPermission();
   if (!isUuid(id)) return null;
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("sales_quotes")
     .select("*, sales_quote_lines(*), contact:contacts(id, first_name, last_name, email), company:companies(id, name)")
@@ -142,7 +143,8 @@ export async function listQuotesForOpportunity(
 ): Promise<{ id: string; number: string; status: QuoteStatus; valid_until: string; total: number }[]> {
   await requireSalesPermission();
   if (!isUuid(opportunityId)) return [];
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("sales_quotes")
     .select("id, number, status, valid_until, total")
     .eq("opportunity_id", opportunityId)
@@ -153,7 +155,7 @@ export async function listQuotesForOpportunity(
 
 export async function saveQuote(input: QuoteInput): Promise<{ id: string; number: string }> {
   await requireSalesPermission();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: id, error } = await supabase.rpc("save_quote", {
     p_quote: {
       id: input.id || undefined,
@@ -199,7 +201,8 @@ export async function linkQuoteCustomerToRequest(opportunityId: string, contactI
 export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: string): Promise<void> {
   await requireSalesPermission();
   if (!isUuid(id)) throw new Error("Presupuesto no encontrado.");
-  const { error } = await createServerSupabaseClient().rpc("set_quote_status", {
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("set_quote_status", {
     p_quote_id: id,
     p_status: status,
     p_reason: reason?.trim() || null,
@@ -210,7 +213,7 @@ export async function setQuoteStatus(id: string, status: QuoteStatus, reason?: s
 export async function confirmQuote(id: string): Promise<{ orderId: string; orderNumber: string }> {
   await requireSalesPermission();
   if (!isUuid(id)) throw new Error("Presupuesto no encontrado.");
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: orderId, error } = await supabase.rpc("confirm_quote", { p_quote_id: id });
   if (error) throw new Error(dbErrorMessage(error));
   const { data, error: readError } = await supabase.from("sales_orders").select("number").eq("id", orderId).single();

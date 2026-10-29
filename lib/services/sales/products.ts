@@ -32,7 +32,8 @@ export async function listProducts({ q, categoryId, status = "all" }: ProductFil
   const { permissions } = await requireSalesPermission();
   // Sellers without cost access only read the view that omits cost_price.
   const table = permissions.canViewCosts || permissions.canManageProducts ? "products" : "products_catalog";
-  let query = createServerSupabaseClient().from(table).select("*").order("name");
+  const supabase = await createServerSupabaseClient();
+  let query = supabase.from(table).select("*").order("name");
   const term = q?.trim();
   if (term) query = query.or(orIlike(["name", "sku", "barcode"], term));
   if (isUuid(categoryId)) query = query.eq("category_id", categoryId);
@@ -46,14 +47,16 @@ export async function listProducts({ q, categoryId, status = "all" }: ProductFil
 export async function getProduct(id: string): Promise<Product | null> {
   await requireSalesPermission("canManageProducts");
   if (!isUuid(id)) return null;
-  const { data, error } = await createServerSupabaseClient().from("products").select("*").eq("id", id).maybeSingle();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("products").select("*").eq("id", id).maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));
   return data as Product | null;
 }
 
 export async function createProduct(input: ProductInput): Promise<{ id: string }> {
   await requireSalesPermission("canManageProducts");
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("products")
     .insert({ ...productRow(input), active: input.active })
     .select("id")
@@ -65,7 +68,8 @@ export async function createProduct(input: ProductInput): Promise<{ id: string }
 export async function updateProduct(id: string, input: ProductInput): Promise<{ id: string }> {
   await requireSalesPermission("canManageProducts");
   if (!isUuid(id)) throw new Error("Producto no encontrado.");
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("products")
     .update(productRow(input))
     .eq("id", id)
@@ -79,7 +83,8 @@ export async function updateProduct(id: string, input: ProductInput): Promise<{ 
 export async function setProductActive(id: string, active: boolean): Promise<{ id: string }> {
   await requireSalesPermission("canManageProducts");
   if (!isUuid(id)) throw new Error("Producto no encontrado.");
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("products")
     .update({ active })
     .eq("id", id)
@@ -92,14 +97,16 @@ export async function setProductActive(id: string, active: boolean): Promise<{ i
 
 export async function listCategories(): Promise<ProductCategory[]> {
   await requireSalesPermission();
-  const { data, error } = await createServerSupabaseClient().from("product_categories").select("*").order("name");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("product_categories").select("*").order("name");
   if (error) throw new Error(dbErrorMessage(error));
   return (data ?? []) as ProductCategory[];
 }
 
 export async function createCategory(input: CategoryInput): Promise<ProductCategory> {
   await requireSalesPermission("canManageProducts");
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("product_categories")
     .insert({ name: input.name, description: nullable(input.description) })
     .select("*")

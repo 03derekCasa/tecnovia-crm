@@ -20,7 +20,7 @@ export async function POST() {
   if (!ai.ok) return NextResponse.json({ error: ai.message }, { status: 503 });
 
   const result = await runDailySalesWith({
-    supabase: createServerSupabaseClient(),
+    supabase: await createServerSupabaseClient(),
     permissions: getSalesPermissions(profile),
     trigger: "manual",
     config: ai.config,

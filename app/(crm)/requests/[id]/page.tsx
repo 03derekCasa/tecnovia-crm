@@ -64,13 +64,14 @@ function money(value: number | string | null | undefined) {
   }).format(Number(value || 0));
 }
 
-export default async function RequestDetailPage({
-  params,
-  searchParams,
-}: {
-  params: { id: string };
-  searchParams?: { opportunitySaved?: string; opportunityCreated?: string };
-}) {
+export default async function RequestDetailPage(
+  props: {
+    params: Promise<{ id: string }>;
+    searchParams?: Promise<{ opportunitySaved?: string; opportunityCreated?: string }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const [request, contacts, opportunity] = await Promise.all([
     getRequestById(params.id),
     listContacts(),

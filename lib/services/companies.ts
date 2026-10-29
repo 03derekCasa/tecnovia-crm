@@ -5,7 +5,7 @@ import { requireAdmin } from "@/lib/auth";
 
 export async function listCompanies(search?: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   let query = supabase.from("companies").select("*").order("created_at", { ascending: false });
   if (search) query = query.ilike("name", `%${search}%`);
   const { data, error } = await query;
@@ -15,7 +15,7 @@ export async function listCompanies(search?: string) {
 
 export async function createCompany(input: CompanyInput) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("companies").insert({
     name: input.name,
     normalized_name: normalizeCompanyName(input.name),
@@ -36,7 +36,7 @@ export async function createCompany(input: CompanyInput) {
 
 export async function getCompanyWithRelations(id: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const [{ data: company, error: e1 }, { data: contacts, error: e2 }, { data: requests, error: e3 }] = await Promise.all([
     supabase.from("companies").select("*").eq("id", id).single(),
     supabase.from("contacts").select("*").eq("company_id", id).order("created_at", { ascending: false }),
@@ -50,7 +50,7 @@ export async function getCompanyWithRelations(id: string) {
 
 export async function countCompanies() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { count, error } = await supabase.from("companies").select("*", { count: "exact", head: true });
   if (error) throw error;
   return count ?? 0;

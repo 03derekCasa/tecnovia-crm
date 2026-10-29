@@ -5,7 +5,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 
 export async function listPayrollsForAdmin() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("payrolls")
     .select("*, profiles:profiles!payrolls_employee_id_fkey(first_name,last_name,email,job_title)")
@@ -17,7 +17,7 @@ export async function listPayrollsForAdmin() {
 
 export async function listEmployeeRequestsForAdmin() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("employee_requests")
     .select("*, requester:profiles!employee_requests_requester_id_fkey(first_name,last_name,email,job_title,role)")
@@ -69,7 +69,7 @@ export async function listCalendarData() {
 
 export async function createEmployeeRequest(input: { type: string; subject: string; message: string }) {
   const { user } = await requireUser();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("employee_requests").insert({ requester_id: user.id, ...input, status: "PENDING" });
   if (error) throw error;
 }
@@ -83,7 +83,7 @@ export async function reviewEmployeeRequest(id: string, status: "APPROVED" | "RE
 
 export async function createAbsence(input: { type: string; startDate: string; endDate: string; reason?: string }) {
   const { user } = await requireUser();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: absence, error } = await supabase.from("absences").insert({
     employee_id: user.id,
     type: input.type,

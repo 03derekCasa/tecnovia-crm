@@ -30,7 +30,7 @@ export type CurrentProfile = {
 };
 
 export async function getCurrentUserAndProfile() {
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) return { user: null, profile: null as CurrentProfile | null };
 

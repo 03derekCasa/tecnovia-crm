@@ -8,7 +8,8 @@ import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { SearchSelect } from "@/components/forms/search-select";
 import { SubmitButton } from "@/components/forms/submit-button";
 
-export default async function EditContactPage({ params }: { params: { id: string } }) {
+export default async function EditContactPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const [contact, companies] = await Promise.all([getContact(params.id), listCompanies()]);
   if (!contact) notFound();
   const displayName = [contact.first_name, contact.last_name].filter(Boolean).join(" ") || contact.email;

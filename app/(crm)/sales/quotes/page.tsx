@@ -14,7 +14,8 @@ type StatusFilter = NonNullable<QuoteListFilters["status"]>;
 const STATUS_FILTERS: StatusFilter[] = ["OPEN", ...(Object.keys(QUOTE_STATUS_LABELS) as QuoteStatus[])];
 const filterLabel = (s: StatusFilter) => (s === "OPEN" ? "Abiertos" : QUOTE_STATUS_LABELS[s]);
 
-export default async function QuotesPage({ searchParams }: { searchParams: { q?: Param; status?: Param } }) {
+export default async function QuotesPage(props: { searchParams: Promise<{ q?: Param; status?: Param }> }) {
+  const searchParams = await props.searchParams;
   const q = singleParam(searchParams.q)?.trim() || undefined;
   const status = STATUS_FILTERS.find((s) => s === singleParam(searchParams.status));
   const quotes = await listQuotes({ q, status });

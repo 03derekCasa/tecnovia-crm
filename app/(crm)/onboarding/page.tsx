@@ -7,7 +7,8 @@ import { SubmitButton } from "@/components/forms/submit-button";
 
 const ICONS: Record<string, any> = { EQUIPMENT: Laptop2, ACCESS: KeyRound, PEOPLE: UsersRound, DOCUMENTS: FileCheck2 };
 
-export default async function OnboardingPage({ searchParams }: { searchParams?: { employeeId?: string } }) {
+export default async function OnboardingPage(props: { searchParams?: Promise<{ employeeId?: string }> }) {
+  const searchParams = await props.searchParams;
   const selectedEmployeeId = typeof searchParams?.employeeId === "string" ? searchParams.employeeId : "";
   const data = await getOnboardingData(selectedEmployeeId || undefined);
 

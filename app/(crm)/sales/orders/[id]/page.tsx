@@ -12,7 +12,11 @@ import { computeTotals, formatMoney, formatQuantity, invoicedPercentByValue } fr
 import { ORDER_STATUS_LABELS, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { getOrder } from "@/lib/services/sales/orders";
 
-export default async function OrderPage({ params, searchParams }: { params: { id: string }; searchParams: { notice?: string | string[] } }) {
+export default async function OrderPage(
+  props: { params: Promise<{ id: string }>; searchParams: Promise<{ notice?: string | string[] }> }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const { permissions } = await requireSalesPermission();
   const order = await getOrder(params.id);
   if (!order) notFound();

@@ -8,7 +8,8 @@ import { listCustomers } from "@/lib/services/sales/customers";
 
 type Param = string | string[] | undefined;
 
-export default async function CustomersPage({ searchParams }: { searchParams: { q?: Param } }) {
+export default async function CustomersPage(props: { searchParams: Promise<{ q?: Param }> }) {
+  const searchParams = await props.searchParams;
   const q = singleParam(searchParams.q)?.trim() || undefined;
   const { permissions } = await requireSalesPermission();
   const customers = await listCustomers(q);

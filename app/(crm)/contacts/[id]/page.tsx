@@ -6,7 +6,8 @@ import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { SectionTabs } from "@/components/navigation/section-tabs";
 import { Building2, Mail, Phone, BriefcaseBusiness, MapPin, FileText, ArrowUpRight, Pencil, MessageSquareText, Receipt } from "lucide-react";
 
-export default async function ContactDetailPage({ params }: { params: { id: string } }) {
+export default async function ContactDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { contact, requests } = await getContactWithHistory(params.id);
   if (!contact) notFound();
   const company = contact.companies as any;

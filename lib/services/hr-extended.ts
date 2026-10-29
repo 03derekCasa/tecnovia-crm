@@ -244,7 +244,7 @@ export async function toggleOnboardingTask(taskId: string, done: boolean) {
 
 export async function listAdmissions() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("candidates").select("*").order("created_at", { ascending: false });
   if (error) throw error;
   const admin = createAdminClient();
@@ -328,7 +328,7 @@ export async function hireCandidate(id: string, password: string) {
 
 export async function getEvaluationData() {
   const { user, profile } = await requireUser();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   if (profile.role === "ADMIN") {
     const [{ data: employees, error: empError }, { data: reviews, error: revError }] = await Promise.all([
       supabase.from("profiles").select("id,first_name,last_name,email,job_title").order("first_name"),

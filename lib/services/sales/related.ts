@@ -17,7 +17,8 @@ export async function salespeopleNames(ids: string[]): Promise<Map<string, strin
   const unique = [...new Set(ids)];
   if (unique.length === 0) return new Map();
   // Names come from the `salespeople` view; `profiles` is never read directly by sales code.
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("salespeople")
     .select("id, first_name, last_name, email")
     .in("id", unique);
@@ -38,7 +39,8 @@ export type OpportunityRow = {
 
 /** Opportunity with its request, or null when it does not exist or RLS hides it (non-admins). */
 export async function readOpportunity(id: string): Promise<OpportunityRow | null> {
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("opportunities")
     .select("id, title, owner_id, request_id, contact:contacts(id, first_name, last_name, email), company:companies(id, name), request:requests(id, contact_id, subject, lead_first_name, lead_last_name, lead_email)")
     .eq("id", id)
@@ -58,7 +60,8 @@ export function toLinkedOpportunity(row: OpportunityRow): LinkedOpportunity {
 export async function orderInvoices(orderId: string | null, canManageInvoices: boolean): Promise<LinkedInvoice[] | null> {
   if (!canManageInvoices) return null;
   if (!orderId) return [];
-  const { data, error } = await createServerSupabaseClient()
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
     .from("invoices")
     .select("id, number, status, due_date, total")
     .eq("order_id", orderId)

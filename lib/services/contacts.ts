@@ -6,7 +6,7 @@ import { requireAdmin } from "@/lib/auth";
 
 export async function listContacts(search?: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   let query = supabase.from("contacts").select("*, companies(name)").order("created_at", { ascending: false });
   if (search) query = query.or(`first_name.ilike.%${search}%,last_name.ilike.%${search}%,email.ilike.%${search}%`);
   const { data, error } = await query;
@@ -16,7 +16,7 @@ export async function listContacts(search?: string) {
 
 export async function createContact(input: ContactInput) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("contacts").insert({
     first_name: input.firstName,
     last_name: input.lastName || null,
@@ -37,7 +37,7 @@ export async function createContact(input: ContactInput) {
 
 export async function updateContact(id: string, input: ContactInput) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("contacts").update({
     first_name: input.firstName,
     last_name: input.lastName || null,
@@ -58,7 +58,7 @@ export async function updateContact(id: string, input: ContactInput) {
 
 export async function getContact(id: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("contacts").select("*").eq("id", id).single();
   if (error) throw error;
   return data;
@@ -66,7 +66,7 @@ export async function getContact(id: string) {
 
 export async function getContactWithHistory(id: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const [{ data: contact, error: e1 }, { data: requests, error: e2 }] = await Promise.all([
     supabase.from("contacts").select("*, companies(id, name)").eq("id", id).single(),
     supabase.from("requests").select("*").eq("contact_id", id).order("created_at", { ascending: false }),
@@ -134,7 +134,7 @@ export async function linkRequestToContact(requestId: string, contactId: string)
 
 export async function countContacts() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { count, error } = await supabase.from("contacts").select("*", { count: "exact", head: true });
   if (error) throw error;
   return count ?? 0;
@@ -142,7 +142,7 @@ export async function countContacts() {
 
 export async function listRecentContacts(limit = 5) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("contacts").select("*, companies(name)").order("created_at", { ascending: false }).limit(limit);
   if (error) throw error;
   return data ?? [];

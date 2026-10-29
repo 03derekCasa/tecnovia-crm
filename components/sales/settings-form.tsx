@@ -1,7 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
-import { useFormState } from "react-dom";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { saveCompanySettingsAction, uploadLogoAction } from "@/app/(crm)/settings/actions";
@@ -47,7 +46,7 @@ function Field({ name, label, defaultValue, error, disabled, required, help, inp
 
 export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: CompanySettings; logoUrl: string | null; isAdmin: boolean }) {
   const router = useRouter();
-  const [state, formAction] = useFormState(saveCompanySettingsAction, null);
+  const [state, formAction, isPending] = useActionState(saveCompanySettingsAction, null);
   const [uploading, setUploading] = useState(false);
   const logoInput = useRef<HTMLInputElement>(null);
   const readOnly = !isAdmin;
@@ -98,8 +97,15 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
     <Field name={formName} label={label} defaultValue={settings[name] as string | number | null} error={errors[formName]} disabled={readOnly} {...extra} />
   );
 
+  // onSubmit instead of action=: React 19 resets uncontrolled fields after a form action, which would wipe the input on validation errors.
   return (
-    <form action={formAction} className="crm-card rounded-2xl p-5">
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        const formData = new FormData(e.currentTarget);
+        startTransition(() => formAction(formData));
+      }}
+      className="crm-card rounded-2xl p-5">
       <section className="crm-form-section">
         <h3 className="crm-form-title">Datos de empresa</h3>
         <p className="crm-form-copy">Aparecen en presupuestos, pedidos y facturas.</p>
@@ -163,7 +169,7 @@ export function SettingsForm({ settings, logoUrl, isAdmin }: { settings: Company
 
       {isAdmin && (
         <div className="mt-6 flex justify-end">
-          <SubmitButton>Guardar configuración</SubmitButton>
+          <SubmitButton pending={isPending}>Guardar configuración</SubmitButton>
         </div>
       )}
     </form>

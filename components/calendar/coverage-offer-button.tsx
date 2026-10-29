@@ -34,7 +34,7 @@ export function CoverageOfferButton({ absenceId }: { absenceId: string }) {
   }
 
   return (
-    <form ref={formRef} action={submit} className="mt-2 space-y-2 rounded-xl border border-brand-100 bg-brand-50/50 p-2.5">
+    <form ref={formRef} onSubmit={(e) => { e.preventDefault(); submit(new FormData(e.currentTarget)); }} className="mt-2 space-y-2 rounded-xl border border-brand-100 bg-brand-50/50 p-2.5">
       <div><label htmlFor={`coverage-message-${absenceId}`} className="crm-label">Mensaje para tu compañero <span className="font-medium text-[#8A8996]">(opcional)</span></label><input id={`coverage-message-${absenceId}`} name="message" maxLength={300} placeholder="Ej. Puedo cubrir tu turno de mañana" className="crm-field min-h-9 bg-white text-[10px]" disabled={pending}/></div>
       <div className="flex gap-2">
         <button disabled={pending} className="rounded-lg bg-brand-700 px-2.5 py-1.5 text-[9px] font-bold text-white disabled:opacity-60">{pending ? "Enviando…" : "Confirmar cobertura"}</button>

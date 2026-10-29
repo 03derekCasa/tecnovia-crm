@@ -1,7 +1,7 @@
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-// Todas las áreas privadas del workspace requieren sesión.
+// Every private area of the workspace requires a session.
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/contacts",
@@ -23,8 +23,8 @@ const PROTECTED_PREFIXES = [
   "/admissions",
 ];
 
-export async function middleware(request: NextRequest) {
-  const response = NextResponse.next({ request: { headers: request.headers } });
+export async function proxy(request: NextRequest) {
+  let response = NextResponse.next({ request });
   const isProtected = PROTECTED_PREFIXES.some((p) => request.nextUrl.pathname.startsWith(p));
   if (!isProtected) return response;
 
@@ -33,9 +33,17 @@ export async function middleware(request: NextRequest) {
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get(name: string) { return request.cookies.get(name)?.value; },
-        set(name: string, value: string, options: CookieOptions) { response.cookies.set({ name, value, ...options }); },
-        remove(name: string, options: CookieOptions) { response.cookies.set({ name, value: "", ...options }); },
+        getAll() {
+          return request.cookies.getAll();
+        },
+        setAll(cookiesToSet, headers) {
+          // Refreshed session: expose it to Server Components of this request...
+          cookiesToSet.forEach(({ name, value }) => request.cookies.set(name, value));
+          response = NextResponse.next({ request });
+          // ...and to the browser, without letting CDNs cache the auth cookies.
+          cookiesToSet.forEach(({ name, value, options }) => response.cookies.set(name, value, options));
+          Object.entries(headers).forEach(([key, value]) => response.headers.set(key, value));
+        },
       },
     }
   );
@@ -44,7 +52,14 @@ export async function middleware(request: NextRequest) {
   if (!user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("redirectTo", request.nextUrl.pathname);
-    return NextResponse.redirect(loginUrl);
+    const redirect = NextResponse.redirect(loginUrl);
+    // Keep the cookies cleared by the failed refresh and the no-cache headers that go with them.
+    response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
+    ["cache-control", "expires", "pragma"].forEach((name) => {
+      const value = response.headers.get(name);
+      if (value) redirect.headers.set(name, value);
+    });
+    return redirect;
   }
   return response;
 }

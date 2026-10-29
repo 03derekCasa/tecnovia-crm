@@ -26,7 +26,8 @@ const STATUS_LABELS: Record<string, string> = {
   OVERDUE: INVOICE_STATUS_LABELS.OVERDUE,
 };
 
-export default async function PendingPage({ searchParams }: { searchParams: Record<string, Param> }) {
+export default async function PendingPage(props: { searchParams: Promise<Record<string, Param>> }) {
+  const searchParams = await props.searchParams;
   const { permissions } = await requireSalesPermission();
   const filters = parsePendingFilters(searchParams);
   const [work, names] = await Promise.all([

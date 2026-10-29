@@ -5,7 +5,7 @@ import { requireAdmin, requireUser } from "@/lib/auth";
 
 export async function listEmployees() {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("profiles")
     .select("*")
@@ -17,7 +17,7 @@ export async function listEmployees() {
 
 export async function getEmployee(id: string) {
   await requireAdmin();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const [{ data: profile, error: profileError }, { data: documents, error: docsError }, { data: payrolls, error: payrollError }, { data: requests, error: requestsError }] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", id).single(),
     supabase.from("employee_documents").select("*").eq("employee_id", id).order("created_at", { ascending: false }),
@@ -44,7 +44,7 @@ export async function getEmployee(id: string) {
 
 export async function getMyWorkspace() {
   const { user, profile } = await requireUser();
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const [{ data: documents }, { data: payrolls }, { data: requests }, { data: absences }, { data: coverages }] = await Promise.all([
     supabase.from("employee_documents").select("*").eq("employee_id", user.id).order("created_at", { ascending: false }),
     supabase.from("payrolls").select("*").eq("employee_id", user.id).order("period_year", { ascending: false }).order("period_month", { ascending: false }),

@@ -50,7 +50,7 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
   const setQuantity = (id: string, quantity: string) =>
     setLines((current) => current.map((l) => (l.id === id ? { ...l, quantity } : l)));
 
-  // React 18.3 does not track async transitions, so the pending flag is managed by hand.
+  // The pending flag is managed by hand: on success it stays set until the navigation replaces this form.
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (pending) return;

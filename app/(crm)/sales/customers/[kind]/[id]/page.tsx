@@ -75,13 +75,14 @@ const cell = "px-4 py-3 text-xs text-[#55545F] first:px-5 last:px-5";
 const numberCell = `${cell} text-right tabular-nums`;
 const linkCell = "px-4 py-3 text-xs font-bold text-[#111116] first:px-5";
 
-export default async function CustomerRecordPage({
-  params,
-  searchParams,
-}: {
-  params: { kind: string; id: string };
-  searchParams: { tab?: Param };
-}) {
+export default async function CustomerRecordPage(
+  props: {
+    params: Promise<{ kind: string; id: string }>;
+    searchParams: Promise<{ tab?: Param }>;
+  }
+) {
+  const searchParams = await props.searchParams;
+  const params = await props.params;
   const kind = KINDS.find((k) => k === params.kind);
   if (!kind || !isUuid(params.id)) notFound();
   const { permissions } = await requireSalesPermission();

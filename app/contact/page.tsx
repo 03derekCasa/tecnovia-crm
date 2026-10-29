@@ -13,7 +13,7 @@ const DEFAULT_SUBJECT = "Solicitud de presupuesto - Web de Tecnovia";
 const formSchema = z.object({
   nombre: z.string().trim().min(1, "El nombre es obligatorio"),
   apellidos: z.string().trim().min(1, "Los apellidos son obligatorios"),
-  correo: z.string().trim().min(1, "El correo es obligatorio").email("Introduce un email válido"),
+  correo: z.string().trim().min(1, "El correo es obligatorio").pipe(z.email("Introduce un email válido")),
   mensaje: z.string().trim().min(1, "Cuéntanos brevemente qué necesitas"),
   website: z.string().max(0).optional(), // honeypot anti-spam, invisible para humanos
 });

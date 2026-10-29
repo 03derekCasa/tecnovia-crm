@@ -55,7 +55,7 @@ export function useSalesMutation() {
   const [refreshing, startRefresh] = useTransition();
   const pending = running || refreshing;
 
-  // React 18.3 does not track async transitions, so the action itself uses a manual flag.
+  // The manual flag keeps `pending` true from the click until the refresh transition starts, and lets failures clear it explicitly.
   async function run<T>(action: () => Promise<ActionResult<T>>, options: MutationOptions<T> = {}): Promise<boolean> {
     if (pending) return false;
     setRunning(true);

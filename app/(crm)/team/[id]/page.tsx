@@ -10,7 +10,8 @@ import { SubmitButton } from "@/components/forms/submit-button";
 
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 
-export default async function EmployeeDetailPage({ params }: { params: { id: string } }) {
+export default async function EmployeeDetailPage(props: { params: Promise<{ id: string }> }) {
+  const params = await props.params;
   const { profile, documents, payrolls, requests } = await getEmployee(params.id);
   if (!profile) notFound();
   const name = [profile.first_name,profile.last_name].filter(Boolean).join(" ") || profile.email;

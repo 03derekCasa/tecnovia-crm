@@ -29,12 +29,12 @@ export async function fetchSalesReport(supabase: Db): Promise<SalesReport> {
 
 export async function getSalesReport(): Promise<SalesReport> {
   await requireSalesPermission();
-  return fetchSalesReport(createServerSupabaseClient());
+  return fetchSalesReport(await createServerSupabaseClient());
 }
 
 export async function getAttentionItems(limit = 10): Promise<AttentionItem[]> {
   const { permissions } = await requireSalesPermission();
-  return fetchAttentionItems(createServerSupabaseClient(), permissions, limit);
+  return fetchAttentionItems(await createServerSupabaseClient(), permissions, limit);
 }
 
 export async function fetchAttentionItems(supabase: Db, permissions: SalesPermissions, limit = 10): Promise<AttentionItem[]> {

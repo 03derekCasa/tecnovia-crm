@@ -59,7 +59,7 @@ function LoginContent() {
 
         <section className="flex items-center justify-center p-6 sm:p-10">
           <div className="w-full max-w-sm">
-            <Image src="/brand/tecnovia-logo.png" alt="Tecnovia" width={150} height={150} priority className="mb-4 h-auto w-[150px]" />
+            <Image src="/brand/tecnovia-logo.png" alt="Tecnovia" width={150} height={150} preload className="mb-4 h-auto w-[150px]" />
             <p className="crm-kicker">Bienvenido</p>
             <h2 className="mt-2 text-2xl font-bold tracking-[-.04em] text-[#111116]">Acceder al CRM</h2>
             <p className="mt-2 text-xs leading-5 text-[#55545F]">Usa tu cuenta interna de Tecnovia para continuar.</p>

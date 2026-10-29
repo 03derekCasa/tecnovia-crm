@@ -43,7 +43,8 @@ function LinkedItems({ items, empty }: { items: BriefingContent["opportunities"]
   );
 }
 
-export default async function AiBriefingPage({ searchParams }: { searchParams: { date?: string } }) {
+export default async function AiBriefingPage(props: { searchParams: Promise<{ date?: string }> }) {
+  const searchParams = await props.searchParams;
   await requireAdmin();
   const today = madridToday();
   const requested = searchParams.date && DATE_PATTERN.test(searchParams.date) ? searchParams.date : null;

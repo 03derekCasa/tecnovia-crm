@@ -1,4 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
+import { z } from "zod";
 import { publicRequestSchema } from "@/lib/validations/publicRequest";
 import { processPublicRequest } from "@/lib/services/leadIntake";
 import { checkRateLimit } from "@/lib/utils/rateLimit";
@@ -92,7 +93,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json(
       {
         error: "Datos no válidos",
-        details: parsed.error.flatten().fieldErrors,
+        details: z.flattenError(parsed.error).fieldErrors,
       },
       {
         status: 400,

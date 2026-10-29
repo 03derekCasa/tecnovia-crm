@@ -16,7 +16,7 @@ const BUCKET = "branding";
 const EXTENSION_MIMES: Record<string, string> = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 
 export async function getCompanySettings(): Promise<CompanySettings> {
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("company_settings").select("*").eq("id", true).single();
   if (error) throw new Error(dbErrorMessage(error));
   return data as CompanySettings;
@@ -25,7 +25,7 @@ export async function getCompanySettings(): Promise<CompanySettings> {
 export async function updateCompanySettings(input: CompanySettingsInput): Promise<CompanySettings> {
   await requireAdmin();
   const nullable = (value: string) => value || null;
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("company_settings")
     .update({
@@ -66,7 +66,7 @@ export async function uploadCompanyLogo(file: File): Promise<string> {
   const { error: uploadError } = await admin.storage.from(BUCKET).upload(path, file, { contentType: file.type });
   if (uploadError) throw new Error("No se pudo subir el logo: " + uploadError.message);
 
-  const supabase = createServerSupabaseClient();
+  const supabase = await createServerSupabaseClient();
   const { error } = await supabase.from("company_settings").update({ logo_storage_path: path }).eq("id", true);
   if (error) {
     await admin.storage.from(BUCKET).remove([path]);
