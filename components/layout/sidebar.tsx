@@ -161,7 +161,7 @@ function NavContent({ role, salesPermissions, onClose, mobile = false }: { role:
                     <Icon
                       size={17}
                       strokeWidth={1.9}
-                      className={clsx("shrink-0", active ? "text-brand-500" : "text-[#8A8996] group-hover:text-[#55545F]")}
+                      className={clsx("shrink-0", active ? "text-brand-300" : "text-[#8A8996] group-hover:text-[#55545F]")}
                     />
                     <span className={clsx("sidebar-copy whitespace-nowrap", mobile && "sidebar-copy-force")}>{label}</span>
                   </Link>

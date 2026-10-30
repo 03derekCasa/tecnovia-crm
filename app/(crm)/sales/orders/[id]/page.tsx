@@ -65,7 +65,7 @@ export default async function OrderPage(
       </header>
 
       {fullyInvoicedNotice && (
-        <div role="status" className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-xs font-semibold text-brand-700">
+        <div role="status" className="flex items-center gap-2 rounded-xl bg-success-50 px-3 py-2 text-xs font-semibold text-success-700">
           <CheckCircle2 size={14} /> El pedido ya está totalmente facturado.
         </div>
       )}
@@ -100,7 +100,7 @@ export default async function OrderPage(
           aria-valuenow={progress}
           className="mt-3 h-2 overflow-hidden rounded-full bg-[#F4F4F8]"
         >
-          <div className="h-full rounded-full bg-brand-600" style={{ width: `${progress}%` }} />
+          <div className="h-full rounded-full bg-success-600" style={{ width: `${progress}%` }} />
         </div>
       </section>
 

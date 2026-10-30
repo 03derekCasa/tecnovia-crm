@@ -3,6 +3,7 @@
 import { ArrowDown, ArrowUp, Plus, Trash2 } from "lucide-react";
 import { RemoteSearchSelect } from "@/components/forms/remote-search-select";
 import { DocumentTotals } from "@/components/sales/document-totals";
+import { InputSuffix, suffixPadding } from "@/components/sales/money-input";
 import { Button } from "@/components/ui/button";
 import { computeLine, computeTotals, formatMoney, formatQuantity } from "@/lib/sales/money";
 import { lineEditorReducer, lineInputOf, type EditableField, type EditorLine, type LineAction } from "@/components/sales/line-editor-state";
@@ -145,9 +146,10 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
                         disabled={disabled}
                         onChange={(e) => dispatch({ type: "UPDATE", key: line.key, field, value: e.target.value })}
                         aria-invalid={error(field) ? true : undefined}
-                        className={`crm-field text-right tabular-nums${suffix ? " pr-8" : ""}`}
+                        className="crm-field text-right tabular-nums"
+                        style={suffixPadding(suffix)}
                       />
-                      {suffix && <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-[#8A8996]">{suffix}</span>}
+                      <InputSuffix suffix={suffix} />
                     </div>
                     {error(field) && <p className="crm-error">{error(field)}</p>}
                   </div>

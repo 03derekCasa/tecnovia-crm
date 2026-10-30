@@ -22,7 +22,7 @@ export function StatCard({
     neutral: "bg-[#F4F4F8] text-[#55545F]",
     blue: "bg-brand-50 text-brand-700",
     cyan: "bg-brand-50 text-brand-700",
-    green: "bg-brand-50 text-brand-700",
+    green: "bg-success-50 text-success-700",
     amber: "bg-attention-50 text-attention-700",
   };
   return (

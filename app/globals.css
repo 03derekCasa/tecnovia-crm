@@ -13,8 +13,10 @@
   --crm-line-soft: #E3E2EC;
   --crm-line-strong: #D2D1DD;
   --crm-hatch: #CFCEDB;
-  --crm-lime: #C9F24C;
-  --crm-lime-300: #DDF73E;
+  --crm-brand: #0A6CEB;
+  --crm-brand-tint: #EAF2FF;
+  --crm-brand-700: #0047B0;
+  /* Lime is reserved for success, confirmation and positive states. */
   --crm-lime-tint: #F0FBCD;
   --crm-lime-700: #5F7A0E;
   --crm-clay: #E1543A;
@@ -33,8 +35,8 @@ body {
   color: var(--crm-text);
   font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
-::selection { background: rgba(201, 242, 76, .42); color: var(--crm-text); }
-:focus-visible { outline: 2px solid var(--crm-lime-700); outline-offset: 2px; }
+::selection { background: rgba(10, 108, 235, .22); color: var(--crm-text); }
+:focus-visible { outline: 2px solid var(--crm-brand-700); outline-offset: 2px; }
 
 .crm-grid-bg {
   background-color: var(--crm-canvas);
@@ -87,7 +89,7 @@ body {
 textarea.crm-field { min-height: 96px; padding-top: 10px; padding-bottom: 10px; resize: vertical; }
 .crm-field::placeholder { color: var(--crm-text-muted); }
 .crm-field:hover { border-color: #B8B7C3; }
-.crm-field:focus { border-color: var(--crm-text); box-shadow: 0 0 0 3px rgba(201,242,76,.34); }
+.crm-field:focus { border-color: var(--crm-text); box-shadow: 0 0 0 3px rgba(10,108,235,.22); }
 .crm-field:disabled { cursor: not-allowed; background: var(--crm-card); color: var(--crm-text-muted); }
 .crm-field:user-invalid { border-color: var(--crm-clay); box-shadow: 0 0 0 3px rgba(225,84,58,.10); }
 
@@ -137,7 +139,7 @@ textarea.crm-field { min-height: 96px; padding-top: 10px; padding-bottom: 10px; 
 }
 
 .crm-kicker {
-  color: var(--crm-lime-700);
+  color: var(--crm-brand-700);
   font-size: 10px;
   font-weight: 800;
   letter-spacing: .14em;
@@ -150,6 +152,7 @@ textarea.crm-field { min-height: 96px; padding-top: 10px; padding-bottom: 10px; 
   background: var(--crm-panel);
 }
 
+.crm-status-brand { background: var(--crm-brand-tint); color: var(--crm-brand-700); }
 .crm-status-lime { background: var(--crm-lime-tint); color: var(--crm-lime-700); }
 .crm-status-amber { background: var(--crm-amber-tint); color: var(--crm-amber-700); }
 .crm-status-clay { background: var(--crm-clay-tint); color: var(--crm-clay-700); }

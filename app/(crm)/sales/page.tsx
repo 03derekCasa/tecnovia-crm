@@ -77,13 +77,13 @@ export default async function SalesHomePage() {
       {header}
 
       <section aria-label="Cifras clave" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {canManageInvoices && <StatCard label="Facturado este mes" value={formatMoney(kpis.invoiced_this_month)} icon={<ReceiptText size={17} />} accent="green" />}
+        {canManageInvoices && <StatCard label="Facturado este mes" value={formatMoney(kpis.invoiced_this_month)} icon={<ReceiptText size={17} />} accent="blue" />}
         <StatCard label="Presupuestos abiertos" value={kpis.open_quotes_count} hint={formatMoney(kpis.open_quotes_value)} icon={<FileText size={17} />} accent="blue" />
         <StatCard label="Pedidos por facturar" value={kpis.orders_to_invoice_count} hint={formatMoney(kpis.orders_to_invoice_value)} icon={<ShoppingCart size={17} />} accent="cyan" />
         {canManageInvoices && <StatCard label="Pendiente de cobro" value={formatMoney(kpis.receivable_value)} hint={plural(kpis.receivable_count, "factura", "facturas")} icon={<Wallet size={17} />} accent="amber" />}
         {canManageInvoices && <StatCard label="Facturas vencidas" value={kpis.overdue_count} hint={formatMoney(kpis.overdue_value)} icon={<AlertTriangle size={17} />} accent="amber" />}
         {canManageInvoices && <StatCard label="Ticket medio" value={formatMoney(kpis.average_ticket)} hint="Últimos 12 meses" icon={<ReceiptText size={17} />} accent="neutral" />}
-        <StatCard label="Conversión" value={percent(kpis.conversion_rate)} hint="Presupuestos aceptados, últimos 12 meses" icon={<BadgePercent size={17} />} accent="green" />
+        <StatCard label="Conversión" value={percent(kpis.conversion_rate)} hint="Presupuestos aceptados, últimos 12 meses" icon={<BadgePercent size={17} />} accent="blue" />
         {isAdmin && <StatCard label="Pipeline abierto" value={formatMoney(kpis.pipeline_value)} hint="Oportunidades en curso" icon={<KanbanSquare size={17} />} accent="blue" />}
       </section>
 
@@ -92,7 +92,7 @@ export default async function SalesHomePage() {
       <Card className="p-5">
         <h3 className="text-sm font-bold text-[#111116]">Requiere tu atención</h3>
         {attention.length === 0 ? (
-          <p className="mt-4 flex items-center gap-2 text-xs text-[#55545F]"><CheckCircle2 size={15} className="text-brand-700" /> Todo al día. No hay nada urgente.</p>
+          <p className="mt-4 flex items-center gap-2 text-xs text-[#55545F]"><CheckCircle2 size={15} className="text-success-700" /> Todo al día. No hay nada urgente.</p>
         ) : (
           <ul className="mt-3 divide-y divide-[#E3E2EC]">
             {attention.map((item, i) => {
@@ -169,7 +169,7 @@ export default async function SalesHomePage() {
             <div>
               <p className="text-2xl font-bold tracking-[-.04em] text-[#111116]">{percent(kpis.conversion_rate)}</p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F4F4F8]" aria-hidden="true">
-                <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(kpis.conversion_rate, 100)}%` }} />
+                <div className="h-full rounded-full bg-success-600" style={{ width: `${Math.min(kpis.conversion_rate, 100)}%` }} />
               </div>
               <p className="mt-2 text-[10px] text-[#8A8996]">De los presupuestos enviados en los últimos 12 meses, esta es la parte que el cliente ha aceptado.</p>
             </div>

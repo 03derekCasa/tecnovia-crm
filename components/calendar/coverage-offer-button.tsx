@@ -40,7 +40,7 @@ export function CoverageOfferButton({ absenceId }: { absenceId: string }) {
         <button disabled={pending} className="rounded-lg bg-brand-700 px-2.5 py-1.5 text-[9px] font-bold text-white disabled:opacity-60">{pending ? "Enviando…" : "Confirmar cobertura"}</button>
         <button type="button" onClick={() => { setOpen(false); setFeedback(null); }} className="rounded-lg px-2.5 py-1.5 text-[9px] font-bold text-[#55545F] hover:bg-white">Cancelar</button>
       </div>
-      {feedback && <p className={`flex items-center gap-1.5 text-[9px] font-semibold ${feedback.type === "success" ? "text-brand-700" : "text-clay-700"}`}>{feedback.type === "success" ? <CheckCircle2 size={11}/> : <AlertCircle size={11}/>} {feedback.message}</p>}
+      {feedback && <p className={`flex items-center gap-1.5 text-[9px] font-semibold ${feedback.type === "success" ? "text-success-700" : "text-clay-700"}`}>{feedback.type === "success" ? <CheckCircle2 size={11}/> : <AlertCircle size={11}/>} {feedback.message}</p>}
     </form>
   );
 }

@@ -239,7 +239,7 @@ export default async function RequestDetailPage(
               </div>
 
               {(searchParams?.opportunitySaved === "1" || searchParams?.opportunityCreated === "1") && (
-                <div className="flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-[10px] font-semibold text-brand-700">
+                <div className="flex items-center gap-2 rounded-xl bg-success-50 px-3 py-2 text-[10px] font-semibold text-success-700">
                   <CheckCircle2 size={13} />
                   {searchParams?.opportunityCreated === "1" ? "Oportunidad creada correctamente." : "Oportunidad actualizada correctamente."}
                 </div>
