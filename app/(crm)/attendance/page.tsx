@@ -66,7 +66,7 @@ export default async function AttendancePage() {
           <div className="flex gap-2">
             {!ownToday && <form action={clockInAction}><SubmitButton variant="accent" pendingText="Registrando entrada…"><LogIn size={14}/> Fichar entrada</SubmitButton></form>}
             {ownToday && !ownToday.clock_out && <form action={clockOutAction}><SubmitButton pendingText="Registrando salida…"><LogOut size={14}/> Fichar salida</SubmitButton></form>}
-            {ownToday?.clock_out && <span className="rounded-xl bg-brand-50 px-4 py-2.5 text-xs font-bold text-brand-700">Jornada completada</span>}
+            {ownToday?.clock_out && <span className="rounded-xl bg-success-50 px-4 py-2.5 text-xs font-bold text-success-700">Jornada completada</span>}
           </div>
         </div>
       </section>
@@ -75,7 +75,7 @@ export default async function AttendancePage() {
         <section className="crm-card overflow-hidden rounded-2xl">
           <div className="flex items-center gap-2 border-b border-[#E3E2EC] px-5 py-4"><UsersRound size={15} className="text-brand-700"/><h3 className="text-sm font-bold text-[#111116]">Fichajes de hoy</h3></div>
           {data.todayRecords.length === 0 ? <div className="p-4"><EmptyState icon={<Clock3 size={20}/>} title="Todavía no hay fichajes hoy" description="Las entradas y salidas del equipo aparecerán aquí a medida que se registren."/></div> : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]"><tr><th className="px-5 py-3">Empleado</th><th className="px-4 py-3">Puesto</th><th className="px-4 py-3">Entrada</th><th className="px-4 py-3">Salida</th><th className="px-5 py-3">Estado</th></tr></thead><tbody className="divide-y divide-[#E3E2EC]">
-            {data.todayRecords.map((r: any) => <tr key={r.id} className="crm-table-row"><td className="px-5 py-3.5 text-xs font-bold text-[#111116]">{[r.employee?.first_name,r.employee?.last_name].filter(Boolean).join(" ") || r.employee?.email}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{r.employee?.job_title || "—"}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{time(r.clock_in)}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{time(r.clock_out)}</td><td className="px-5 py-3.5"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-bold ${r.clock_out ? "crm-status-neutral" : "crm-status-lime"}`}><span aria-hidden="true">{r.clock_out ? "✓" : "●"}</span>{r.clock_out ? "Finalizado" : "Trabajando"}</span></td></tr>)}
+            {data.todayRecords.map((r: any) => <tr key={r.id} className="crm-table-row"><td className="px-5 py-3.5 text-xs font-bold text-[#111116]">{[r.employee?.first_name,r.employee?.last_name].filter(Boolean).join(" ") || r.employee?.email}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{r.employee?.job_title || "—"}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{time(r.clock_in)}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{time(r.clock_out)}</td><td className="px-5 py-3.5"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-bold ${r.clock_out ? "crm-status-neutral" : "crm-status-brand"}`}><span aria-hidden="true">{r.clock_out ? "✓" : "●"}</span>{r.clock_out ? "Finalizado" : "Trabajando"}</span></td></tr>)}
           </tbody></table></div>}
         </section>
       )}

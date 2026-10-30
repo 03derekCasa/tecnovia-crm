@@ -13,7 +13,7 @@ export function SubmitButton({
   children: React.ReactNode;
   pendingText?: string;
   className?: string;
-  variant?: "primary" | "secondary" | "danger" | "accent";
+  variant?: "primary" | "secondary" | "danger" | "accent" | "success";
   /** Explicit pending state for forms that submit through `onSubmit` instead of `action=`. */
   pending?: boolean;
 }) {
@@ -21,7 +21,8 @@ export function SubmitButton({
   const pending = pendingOverride ?? formStatus.pending;
   const styles = {
     primary: "bg-[#111116] text-white hover:bg-[#2a2a31]",
-    accent: "bg-brand-500 text-[#111116] hover:bg-brand-300",
+    accent: "bg-brand-500 text-white hover:bg-brand-600",
+    success: "bg-success-500 text-[#111116] hover:bg-success-300",
     secondary: "border border-[#D2D1DD] bg-white text-[#55545F] hover:bg-[#F4F4F8]",
     danger: "bg-clay-500 text-white hover:bg-clay-600",
   };

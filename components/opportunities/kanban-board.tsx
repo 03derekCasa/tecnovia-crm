@@ -21,7 +21,7 @@ const STAGES = [
   { id: "NEW", label: "Nueva", tint: "bg-[#111116]", bar: "bg-[#111116]" },
   { id: "QUALIFIED", label: "Cualificada", tint: "bg-brand-500", bar: "bg-brand-500" },
   { id: "PROPOSITION", label: "Propuesta", tint: "bg-attention-500", bar: "bg-attention-500" },
-  { id: "WON", label: "Ganada", tint: "bg-brand-700", bar: "bg-brand-700" },
+  { id: "WON", label: "Ganada", tint: "bg-success-700", bar: "bg-success-700" },
   { id: "LOST", label: "Perdida", tint: "bg-clay-500", bar: "bg-clay-500" },
 ] as const;
 

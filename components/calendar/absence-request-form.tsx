@@ -69,7 +69,7 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
         </button>
 
         {feedback && (
-          <div className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-[10px] font-semibold ${feedback.type === "success" ? "bg-brand-50 text-brand-700" : "bg-clay-50 text-clay-700"}`}>
+          <div className={`flex items-start gap-2 rounded-xl px-3 py-2.5 text-[10px] font-semibold ${feedback.type === "success" ? "bg-success-50 text-success-700" : "bg-clay-50 text-clay-700"}`}>
             {feedback.type === "success" ? <CheckCircle2 size={13} className="mt-0.5 shrink-0"/> : <AlertCircle size={13} className="mt-0.5 shrink-0"/>}
             <span>{feedback.message}</span>
           </div>

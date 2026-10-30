@@ -159,7 +159,7 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
               <ul className="divide-y divide-[#E3E2EC]">
                 {briefing.wins.map((w, i) => (
                   <li key={i} className="flex items-start gap-3 py-3">
-                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-brand-700" aria-hidden="true" />
+                    <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success-700" aria-hidden="true" />
                     <span>
                       <span className="block text-xs font-bold text-[#111116]">{w.title}</span>
                       <span className="block text-xs text-[#55545F]">{w.description}</span>

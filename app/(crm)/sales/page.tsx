@@ -92,7 +92,7 @@ export default async function SalesHomePage() {
       <Card className="p-5">
         <h3 className="text-sm font-bold text-[#111116]">Requiere tu atención</h3>
         {attention.length === 0 ? (
-          <p className="mt-4 flex items-center gap-2 text-xs text-[#55545F]"><CheckCircle2 size={15} className="text-brand-700" /> Todo al día. No hay nada urgente.</p>
+          <p className="mt-4 flex items-center gap-2 text-xs text-[#55545F]"><CheckCircle2 size={15} className="text-success-700" /> Todo al día. No hay nada urgente.</p>
         ) : (
           <ul className="mt-3 divide-y divide-[#E3E2EC]">
             {attention.map((item, i) => {
@@ -169,7 +169,7 @@ export default async function SalesHomePage() {
             <div>
               <p className="text-2xl font-bold tracking-[-.04em] text-[#111116]">{percent(kpis.conversion_rate)}</p>
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F4F4F8]" aria-hidden="true">
-                <div className="h-full rounded-full bg-brand-600" style={{ width: `${Math.min(kpis.conversion_rate, 100)}%` }} />
+                <div className="h-full rounded-full bg-success-600" style={{ width: `${Math.min(kpis.conversion_rate, 100)}%` }} />
               </div>
               <p className="mt-2 text-[10px] text-[#8A8996]">De los presupuestos enviados en los últimos 12 meses, esta es la parte que el cliente ha aceptado.</p>
             </div>

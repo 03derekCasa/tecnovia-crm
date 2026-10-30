@@ -48,15 +48,15 @@ export default async function OnboardingPage(props: { searchParams?: Promise<{ e
       </section>
     )}
 
-    {!isAdmin && <section className="crm-card rounded-2xl p-5"><div className="flex items-center justify-between gap-4"><div><p className="text-xs font-bold text-[#111116]">Mi progreso de incorporación</p><p className="mt-1 text-[10px] text-[#8A8996]">{done} de {data.tasks.length} tareas completadas</p></div><span className="text-xl font-black text-brand-600">{pct}%</span></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F4F4F8]"><div className="h-full rounded-full bg-brand-600" style={{width:`${pct}%`}}/></div></section>}
+    {!isAdmin && <section className="crm-card rounded-2xl p-5"><div className="flex items-center justify-between gap-4"><div><p className="text-xs font-bold text-[#111116]">Mi progreso de incorporación</p><p className="mt-1 text-[10px] text-[#8A8996]">{done} de {data.tasks.length} tareas completadas</p></div><span className="text-xl font-black text-success-700">{pct}%</span></div><div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F4F4F8]"><div className="h-full rounded-full bg-success-600" style={{width:`${pct}%`}}/></div></section>}
 
     {isAdmin && selectedName && (
       <section className="crm-card rounded-2xl p-5">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-3"><span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><UserRound size={16}/></span><div><h3 className="text-sm font-bold text-[#111116]">{selectedName}</h3><p className="mt-0.5 text-[10px] text-[#8A8996]">{data.selectedEmployee?.job_title || "Sin puesto definido"}{data.selectedEmployee?.department ? ` · ${data.selectedEmployee.department}` : ""}</p></div></div>
-          <div className="text-right"><p className="text-lg font-black text-brand-700">{pct}%</p><p className="text-[9px] text-[#8A8996]">{done}/{data.tasks.length} completadas</p></div>
+          <div className="text-right"><p className="text-lg font-black text-success-700">{pct}%</p><p className="text-[9px] text-[#8A8996]">{done}/{data.tasks.length} completadas</p></div>
         </div>
-        <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F4F4F8]"><div className="h-full rounded-full bg-brand-600" style={{width:`${pct}%`}}/></div>
+        <div className="mt-4 h-2 overflow-hidden rounded-full bg-[#F4F4F8]"><div className="h-full rounded-full bg-success-600" style={{width:`${pct}%`}}/></div>
       </section>
     )}
 
@@ -67,7 +67,7 @@ export default async function OnboardingPage(props: { searchParams?: Promise<{ e
     ) : (
       <section className="crm-card rounded-2xl p-5">
         <div className="mb-4"><h3 className="text-sm font-bold text-[#111116]">{isAdmin ? `Checklist de ${selectedName}` : "Mi checklist"}</h3><p className="mt-1 text-[10px] text-[#8A8996]">Marca cada tarea cuando esté realmente completada.</p></div>
-        <div className="space-y-2">{data.tasks.map((task:any)=>{const Icon=ICONS[task.category]||Circle; const completed=task.status==='DONE'; return <div key={task.id} className={`flex items-center gap-3 rounded-xl border p-3 ${completed?'border-brand-100 bg-brand-50/50':'border-[#D2D1DD] bg-white'}`}><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${completed?'bg-brand-100 text-brand-700':'bg-[#F4F4F8] text-[#55545F]'}`}><Icon size={15}/></span><div className="min-w-0 flex-1"><p className={`text-xs font-bold ${completed?'text-brand-800 line-through':'text-[#111116]'}`}>{task.title}</p>{task.description&&<p className="mt-0.5 text-[10px] leading-4 text-[#8A8996]">{task.description}</p>}</div><form action={toggleOnboardingTaskAction.bind(null,task.id,!completed)}><button title={completed?'Marcar pendiente':'Completar'} className={`grid h-8 w-8 place-items-center rounded-lg ${completed?'bg-brand-600 text-white':'bg-[#F4F4F8] text-[#8A8996] hover:bg-brand-50 hover:text-brand-700'}`}>{completed?<CheckCircle2 size={15}/>:<Circle size={15}/>}</button></form></div>})}</div>
+        <div className="space-y-2">{data.tasks.map((task:any)=>{const Icon=ICONS[task.category]||Circle; const completed=task.status==='DONE'; return <div key={task.id} className={`flex items-center gap-3 rounded-xl border p-3 ${completed?'border-success-100 bg-success-50/50':'border-[#D2D1DD] bg-white'}`}><span className={`grid h-9 w-9 shrink-0 place-items-center rounded-xl ${completed?'bg-success-100 text-success-700':'bg-[#F4F4F8] text-[#55545F]'}`}><Icon size={15}/></span><div className="min-w-0 flex-1"><p className={`text-xs font-bold ${completed?'text-success-800 line-through':'text-[#111116]'}`}>{task.title}</p>{task.description&&<p className="mt-0.5 text-[10px] leading-4 text-[#8A8996]">{task.description}</p>}</div><form action={toggleOnboardingTaskAction.bind(null,task.id,!completed)}><button title={completed?'Marcar pendiente':'Completar'} className={`grid h-8 w-8 place-items-center rounded-lg ${completed?'bg-success-600 text-white':'bg-[#F4F4F8] text-[#8A8996] hover:bg-success-50 hover:text-success-700'}`}>{completed?<CheckCircle2 size={15}/>:<Circle size={15}/>}</button></form></div>})}</div>
       </section>
     )}
   </div>;

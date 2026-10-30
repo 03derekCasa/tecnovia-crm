@@ -50,7 +50,7 @@ export function OpportunityForm({ contacts, companies }: { contacts: Contact[]; 
         <button disabled={pending} className="inline-flex h-9 items-center justify-center gap-2 self-end rounded-xl bg-[#111116] px-4 text-[11px] font-semibold text-white transition hover:bg-[#2a2a31] disabled:cursor-not-allowed disabled:opacity-60"><Plus size={13}/>{pending ? "Creando…" : "Crear"}</button>
 
         {feedback && (
-          <div className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold md:col-span-2 xl:col-span-5 ${feedback.type === "success" ? "bg-brand-50 text-brand-700" : "bg-clay-50 text-clay-700"}`}>
+          <div className={`flex items-center gap-2 rounded-xl px-3 py-2 text-[10px] font-semibold md:col-span-2 xl:col-span-5 ${feedback.type === "success" ? "bg-success-50 text-success-700" : "bg-clay-50 text-clay-700"}`}>
             {feedback.type === "success" ? <CheckCircle2 size={13}/> : <AlertCircle size={13}/>} {feedback.message}
           </div>
         )}

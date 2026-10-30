@@ -51,7 +51,7 @@ export async function BriefingCard() {
               )}
               {latest.wins.length > 0 && (
                 <p className="mt-3 flex items-center gap-2 text-xs text-[#55545F]">
-                  <CheckCircle2 size={15} className="text-brand-700" aria-hidden="true" />
+                  <CheckCircle2 size={15} className="text-success-700" aria-hidden="true" />
                   {latest.wins.length} {latest.wins.length === 1 ? "noticia positiva" : "noticias positivas"}
                 </p>
               )}
