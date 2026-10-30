@@ -33,6 +33,7 @@ import {
   Contact,
   ListTodo,
 } from "lucide-react";
+import { AiAgentIcon } from "@/components/ai/ai-agent-icon";
 import type { AppRole } from "@/lib/auth";
 import type { SalesPermissions } from "@/lib/sales/permissions";
 
@@ -95,17 +96,6 @@ const SALES_ITEMS: NavItem[] = [
   { href: "/sales/customers", label: "Clientes", icon: Contact },
   { href: "/sales/pending", label: "Pendientes", icon: ListTodo },
 ];
-
-/** PNG used as a mask so it takes the link's text colour, like the lucide icons around it. */
-function AiAgentIcon({ size, className }: { size: number; className?: string }) {
-  return (
-    <span
-      aria-hidden="true"
-      className={clsx("inline-block bg-current", className)}
-      style={{ width: size, height: size, mask: "url(/icons/ai-agent.png) center / contain no-repeat" }}
-    />
-  );
-}
 
 const AI_BRIEFING_ITEM: NavItem = { href: "/sales/ai-briefing", label: "Briefing IA", icon: AiAgentIcon };
 

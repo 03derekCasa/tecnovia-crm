@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { CheckCircle2, GitCompareArrows, ListChecks, Sparkles } from "lucide-react";
+import { CheckCircle2, GitCompareArrows, ListChecks } from "lucide-react";
+import { AiAgentIcon } from "@/components/ai/ai-agent-icon";
 import { GenerateBriefingButton } from "@/components/ai/generate-briefing-button";
 import { PriorityRow } from "@/components/ai/priority-label";
 import { Card } from "@/components/ui/card";
@@ -29,7 +30,7 @@ export async function BriefingCard() {
   return (
     <Card className="p-5">
       <div className="flex items-center gap-2">
-        <Sparkles size={16} className="text-brand-700" aria-hidden="true" />
+        <AiAgentIcon size={16} className="text-brand-700" />
         <h3 className="text-sm font-bold text-[#111116]">Briefing IA de hoy</h3>
         {latest && isToday && <span className="ml-auto text-[10px] text-[#8A8996]">{madridTime(latest.generated_at)}</span>}
       </div>
