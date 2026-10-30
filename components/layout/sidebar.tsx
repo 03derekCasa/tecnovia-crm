@@ -96,7 +96,18 @@ const SALES_ITEMS: NavItem[] = [
   { href: "/sales/pending", label: "Pendientes", icon: ListTodo },
 ];
 
-const AI_BRIEFING_ITEM: NavItem = { href: "/sales/ai-briefing", label: "Briefing IA", icon: Sparkles };
+/** PNG used as a mask so it takes the link's text colour, like the lucide icons around it. */
+function AiAgentIcon({ size, className }: { size: number; className?: string }) {
+  return (
+    <span
+      aria-hidden="true"
+      className={clsx("inline-block bg-current", className)}
+      style={{ width: size, height: size, mask: "url(/icons/ai-agent.png) center / contain no-repeat" }}
+    />
+  );
+}
+
+const AI_BRIEFING_ITEM: NavItem = { href: "/sales/ai-briefing", label: "Briefing IA", icon: AiAgentIcon };
 
 function buildGroups(role: AppRole, sales: SalesPermissions): NavGroup[] {
   const groups = role === "ADMIN" ? [...ADMIN_NAV] : [...EMPLOYEE_NAV];
