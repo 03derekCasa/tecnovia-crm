@@ -77,13 +77,13 @@ export default async function SalesHomePage() {
       {header}
 
       <section aria-label="Cifras clave" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-        {canManageInvoices && <StatCard label="Facturado este mes" value={formatMoney(kpis.invoiced_this_month)} icon={<ReceiptText size={17} />} accent="green" />}
+        {canManageInvoices && <StatCard label="Facturado este mes" value={formatMoney(kpis.invoiced_this_month)} icon={<ReceiptText size={17} />} accent="blue" />}
         <StatCard label="Presupuestos abiertos" value={kpis.open_quotes_count} hint={formatMoney(kpis.open_quotes_value)} icon={<FileText size={17} />} accent="blue" />
         <StatCard label="Pedidos por facturar" value={kpis.orders_to_invoice_count} hint={formatMoney(kpis.orders_to_invoice_value)} icon={<ShoppingCart size={17} />} accent="cyan" />
         {canManageInvoices && <StatCard label="Pendiente de cobro" value={formatMoney(kpis.receivable_value)} hint={plural(kpis.receivable_count, "factura", "facturas")} icon={<Wallet size={17} />} accent="amber" />}
         {canManageInvoices && <StatCard label="Facturas vencidas" value={kpis.overdue_count} hint={formatMoney(kpis.overdue_value)} icon={<AlertTriangle size={17} />} accent="amber" />}
         {canManageInvoices && <StatCard label="Ticket medio" value={formatMoney(kpis.average_ticket)} hint="Últimos 12 meses" icon={<ReceiptText size={17} />} accent="neutral" />}
-        <StatCard label="Conversión" value={percent(kpis.conversion_rate)} hint="Presupuestos aceptados, últimos 12 meses" icon={<BadgePercent size={17} />} accent="green" />
+        <StatCard label="Conversión" value={percent(kpis.conversion_rate)} hint="Presupuestos aceptados, últimos 12 meses" icon={<BadgePercent size={17} />} accent="blue" />
         {isAdmin && <StatCard label="Pipeline abierto" value={formatMoney(kpis.pipeline_value)} hint="Oportunidades en curso" icon={<KanbanSquare size={17} />} accent="blue" />}
       </section>
 

@@ -102,14 +102,14 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
           </Section>
 
           <section aria-label="Métricas" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-            <StatCard label="Ventas de hoy" value={formatMoney(m.sales_today)} hint={`${m.sales_today_count} ${m.sales_today_count === 1 ? "factura" : "facturas"}`} icon={<ReceiptText size={17} />} accent="green" />
-            <StatCard label="Ventas del mes" value={formatMoney(m.sales_month)} icon={<ReceiptText size={17} />} accent="green" />
+            <StatCard label="Ventas de hoy" value={formatMoney(m.sales_today)} hint={`${m.sales_today_count} ${m.sales_today_count === 1 ? "factura" : "facturas"}`} icon={<ReceiptText size={17} />} accent="blue" />
+            <StatCard label="Ventas del mes" value={formatMoney(m.sales_month)} icon={<ReceiptText size={17} />} accent="blue" />
             <StatCard label="Presupuestos pendientes" value={m.pending_quotes} hint={formatMoney(m.pending_quotes_value)} icon={<FileText size={17} />} accent="blue" />
             <StatCard label="Pedidos por facturar" value={m.orders_to_invoice} hint={formatMoney(m.pending_invoice_amount)} icon={<ShoppingCart size={17} />} accent="cyan" />
             <StatCard label="Pendiente de cobro" value={formatMoney(m.unpaid_amount)} icon={<Wallet size={17} />} accent="amber" />
             <StatCard label="Facturas vencidas" value={m.overdue_count} hint={formatMoney(m.overdue_amount)} icon={<AlertTriangle size={17} />} accent="amber" />
             <StatCard label="Ticket medio" value={formatMoney(m.average_ticket)} icon={<Receipt size={17} />} accent="neutral" />
-            <StatCard label="Conversión" value={percent(m.conversion_rate)} icon={<BadgePercent size={17} />} accent="green" />
+            <StatCard label="Conversión" value={percent(m.conversion_rate)} icon={<BadgePercent size={17} />} accent="blue" />
           </section>
 
           <Section title="Prioridades">
