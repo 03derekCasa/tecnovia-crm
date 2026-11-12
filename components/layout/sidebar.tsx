@@ -158,6 +158,7 @@ function NavContent({ nav, pathname, open, onToggle, role, pendingCounts, onClos
                       key={entry.key}
                       href={entry.href}
                       onClick={onClose}
+                      aria-current={isActive ? "page" : undefined}
                       title={mobile ? undefined : entry.label}
                       className={clsx(
                         "sidebar-link group flex h-10 items-center gap-3 rounded-xl px-3 text-[12px] font-semibold transition-all",
