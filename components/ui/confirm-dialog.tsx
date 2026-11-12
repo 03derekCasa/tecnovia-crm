@@ -8,6 +8,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Eliminar",
+  confirmVariant = "danger",
   reasonLabel,
   reasonRequired = false,
   reasonMaxLength = 500,
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel?: string;
+  confirmVariant?: "danger" | "accent";
   /** Shows a reason textarea with this label; its trimmed text is passed to onConfirm. */
   reasonLabel?: string;
   reasonRequired?: boolean;
@@ -85,7 +87,7 @@ export function ConfirmDialog({
             {error && <p role="alert" className="crm-error mt-3">{error}</p>}
             <div className="mt-6 flex justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={close}>Cancelar</Button>
-              <Button variant="danger" size="sm" disabled={loading || missingReason} onClick={confirm}>
+              <Button variant={confirmVariant} size="sm" disabled={loading || missingReason} onClick={confirm}>
                 {loading ? "Procesando…" : confirmLabel}
               </Button>
             </div>
