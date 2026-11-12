@@ -178,6 +178,8 @@ textarea.crm-field { min-height: 96px; padding-top: 10px; padding-bottom: 10px; 
   opacity: 1;
   transform: translateX(0);
 }
+/* The collapsed-rail dot gives way to the count pill once the panel expands. */
+.sidebar-panel:hover .sidebar-dot { display: none; }
 .sidebar-panel .sidebar-link { min-width: 56px; }
 .sidebar-panel:hover .sidebar-link { min-width: 220px; }
 .sidebar-workspace { min-width: 56px; }

@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { Sidebar } from "@/components/layout/sidebar";
+import { Sidebar, type PendingCounts } from "@/components/layout/sidebar";
 import { HeaderWrapper } from "@/components/layout/header-wrapper";
 import type { AppRole } from "@/lib/auth";
 import type { SalesPermissions } from "@/lib/sales/permissions";
@@ -11,6 +11,7 @@ export function CrmShell({
   avatarUrl,
   role,
   salesPermissions,
+  pendingCounts,
   children,
 }: {
   userEmail?: string;
@@ -18,13 +19,14 @@ export function CrmShell({
   avatarUrl?: string | null;
   role: AppRole;
   salesPermissions: SalesPermissions;
+  pendingCounts?: PendingCounts;
   children: React.ReactNode;
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
     <div className="flex h-screen overflow-hidden bg-canvas">
-      <Sidebar role={role} salesPermissions={salesPermissions} open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
+      <Sidebar role={role} salesPermissions={salesPermissions} pendingCounts={pendingCounts} open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <HeaderWrapper
           role={role}
