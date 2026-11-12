@@ -66,7 +66,7 @@ describe("buildNav structure", () => {
 
   it("makes only multi-entry groups of a multi-group nav collapsible", () => {
     expect(buildNav("ADMIN", ADMIN).map((g) => g.collapsible)).toEqual([false, true, true, true]);
-    expect(buildNav("EMPLOYEE", NO_SALES)[0].collapsible).toBe(false);
+    expect(buildNav("EMPLOYEE", NO_SALES)[0]?.collapsible).toBe(false);
     expect(buildNav("EMPLOYEE", SELLER).map((g) => g.collapsible)).toEqual([true, true]);
   });
 

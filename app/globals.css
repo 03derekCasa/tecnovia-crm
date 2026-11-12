@@ -171,19 +171,48 @@ textarea.crm-field { min-height: 96px; padding-top: 10px; padding-bottom: 10px; 
   transform: translateX(-4px);
   transition: opacity .16s ease, max-width .2s ease, transform .2s ease;
 }
+/* The panel expands on hover and on keyboard focus (:focus-visible, so a mouse click does not pin it open). */
 .sidebar-panel:hover .sidebar-copy,
 .sidebar-panel:hover .sidebar-section-label,
+.sidebar-panel:has(:focus-visible) .sidebar-copy,
+.sidebar-panel:has(:focus-visible) .sidebar-section-label,
 .sidebar-copy-force {
   max-width: 180px;
   opacity: 1;
   transform: translateX(0);
 }
 /* The collapsed-rail dot gives way to the count pill once the panel expands. */
-.sidebar-panel:hover .sidebar-dot { display: none; }
+.sidebar-panel:hover .sidebar-dot,
+.sidebar-panel:has(:focus-visible) .sidebar-dot { display: none; }
 .sidebar-panel .sidebar-link { min-width: 56px; }
-.sidebar-panel:hover .sidebar-link { min-width: 220px; }
+.sidebar-panel:hover .sidebar-link,
+.sidebar-panel:has(:focus-visible) .sidebar-link { min-width: 220px; }
 .sidebar-workspace { min-width: 56px; }
-.sidebar-panel:hover .sidebar-workspace { min-width: 220px; }
+.sidebar-panel:hover .sidebar-workspace,
+.sidebar-panel:has(:focus-visible) .sidebar-workspace { min-width: 220px; }
+
+/* Group header: a thin divider in the collapsed rail, a toggle row once the panel expands. */
+.sidebar-group-header {
+  display: flex;
+  height: 1px;
+  width: calc(100% - 24px);
+  align-items: center;
+  justify-content: space-between;
+  margin: 10px 12px;
+  padding: 0;
+  overflow: hidden;
+  background: var(--crm-line-soft);
+  transition: height .2s ease, margin .2s ease, padding .2s ease;
+}
+.sidebar-panel:hover .sidebar-group-header,
+.sidebar-panel:has(:focus-visible) .sidebar-group-header,
+.sidebar-group-header-force {
+  height: 28px;
+  width: 100%;
+  margin: 0;
+  padding: 0 12px 2px;
+  background: transparent;
+}
 
 @media (max-width: 767px) {
   .sidebar-copy,

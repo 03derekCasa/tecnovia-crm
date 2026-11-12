@@ -124,8 +124,9 @@ function buildEntry(def: EntryDef, role: AppRole, sales: SalesPermissions): NavE
   if (adminOnly && role !== "ADMIN") return null;
   if (!allTabs) return { ...rest, href: href!, paths: [href!] };
   const tabs = allTabs.filter((tab) => !tab.requires || sales[tab.requires]);
-  if (tabs.length === 0) return null;
-  return { ...rest, href: tabs[0].href, paths: tabs.map((tab) => tab.href), tabs };
+  const [first] = tabs;
+  if (!first) return null;
+  return { ...rest, href: first.href, paths: tabs.map((tab) => tab.href), tabs };
 }
 
 function buildGroup(def: GroupDef, role: AppRole, sales: SalesPermissions, multiGroup: boolean): NavGroup {
