@@ -18,6 +18,8 @@ import {
 import { es } from "date-fns/locale";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { clsx } from "clsx";
+import { ABSENCE_TYPE_LABELS, personLabel } from "@/lib/hr/absence-labels";
+import { STATUS_LABELS } from "@/components/ui/badge";
 
 type Absence = {
   id: string;
@@ -26,7 +28,7 @@ type Absence = {
   type: string;
   status: string;
   employee_id: string;
-  employee?: { first_name?: string | null; last_name?: string | null; email?: string | null } | null;
+  employee?: { first_name?: string | null; last_name?: string | null } | null;
 };
 
 const COLORS: Record<string, string> = {
@@ -34,7 +36,8 @@ const COLORS: Record<string, string> = {
   PERSONAL: "bg-brand-500",
   MEDICAL: "bg-clay-500",
   REMOTE: "bg-brand-500",
-  OTHER: "bg-[#F4F4F8]0",
+  ABSENT: "bg-brand-500",
+  OTHER: "bg-[#8A8996]",
 };
 
 export function TeamCalendar({ absences, currentUserId }: { absences: Absence[]; currentUserId: string }) {
@@ -87,8 +90,8 @@ export function TeamCalendar({ absences, currentUserId }: { absences: Absence[];
               <div className="mt-1.5 space-y-1">
                 {dayItems.slice(0,3).map(item => {
                   const own = item.employee_id === currentUserId;
-                  const employeeName = item.employee ? ([item.employee.first_name,item.employee.last_name].filter(Boolean).join(" ") || item.employee.email || "Empleado") : own ? "Tú" : "Ausencia";
-                  return <div key={item.id} title={`${employeeName} · ${item.type} · ${item.status}`} className={clsx("flex items-center gap-1 rounded-md px-1.5 py-1 text-[8px] font-semibold", item.status === "REJECTED" ? "bg-[#F4F4F8] text-[#8A8996] line-through" : item.status === "PENDING" ? "bg-attention-50 text-attention-700" : "bg-white text-[#55545F] ring-1 ring-[#E3E2EC]")}><span className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", COLORS[item.type] || COLORS.OTHER)}/><span className="truncate">{employeeName}</span></div>;
+                  const employeeName = personLabel(item.employee, own);
+                  return <div key={item.id} title={`${employeeName} · ${ABSENCE_TYPE_LABELS[item.type] ?? item.type} · ${STATUS_LABELS[item.status] ?? item.status}`} className={clsx("flex items-center gap-1 rounded-md px-1.5 py-1 text-[8px] font-semibold", item.status === "REJECTED" ? "bg-[#F4F4F8] text-[#8A8996] line-through" : item.status === "PENDING" ? "bg-attention-50 text-attention-700" : "bg-white text-[#55545F] ring-1 ring-[#E3E2EC]")}><span className={clsx("h-1.5 w-1.5 shrink-0 rounded-full", COLORS[item.type] || COLORS.OTHER)}/><span className="truncate">{employeeName}</span></div>;
                 })}
               </div>
             </div>

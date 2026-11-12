@@ -2,12 +2,11 @@ import { listCalendarData } from "@/lib/services/hr";
 import { TeamCalendar } from "@/components/calendar/team-calendar";
 import { AbsenceRequestForm } from "@/components/calendar/absence-request-form";
 import { CoverageOfferButton } from "@/components/calendar/coverage-offer-button";
+import { ABSENCE_TYPE_LABELS as TYPE_LABELS, personLabel } from "@/lib/hr/absence-labels";
 import { StatusBadge } from "@/components/ui/badge";
 import { Umbrella, UserCheck, Check, X, HandHeart, Send } from "lucide-react";
 import { reviewAbsenceAction, answerCoverageAction } from "./actions";
 import { format } from "date-fns";
-
-const TYPE_LABELS: Record<string,string> = { VACATION:"Vacaciones", PERSONAL:"Asunto personal", MEDICAL:"Médica", REMOTE:"Teletrabajo", OTHER:"Otra" };
 
 export default async function CalendarPage() {
   const data = await listCalendarData();
@@ -57,14 +56,13 @@ export default async function CalendarPage() {
               <p className="mt-1 text-[10px] leading-4 text-[#8A8996]">Si estás disponible, puedes ofrecerte. El compañero ausente decidirá si acepta tu cobertura.</p>
               <div className="mt-3 space-y-2">
                 {availableForCoverage.map((a:any) => {
-                  const employeeName = a.employee ? ([a.employee.first_name,a.employee.last_name].filter(Boolean).join(" ") || a.employee.email) : "Compañero";
+                  const employeeName = personLabel(a.employee);
                   return (
                     <div key={a.id} className="rounded-xl border border-[#D2D1DD] p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-[#111116]">{employeeName}</p>
                           <p className="mt-1 text-[10px] text-[#55545F]">{TYPE_LABELS[a.type] || a.type} · {format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}</p>
-                          {a.reason && <p className="mt-1 text-[10px] text-[#8A8996]">{a.reason}</p>}
                         </div>
                         <StatusBadge status={a.status}/>
                       </div>
@@ -82,7 +80,7 @@ export default async function CalendarPage() {
               <p className="mt-1 text-[10px] text-[#8A8996]">Tus compañeros se han ofrecido para cubrir tus ausencias.</p>
               <div className="mt-3 space-y-2">
                 {incomingCoverage.map((c:any)=><div key={c.id} className="rounded-xl border border-[#D2D1DD] p-3">
-                  <p className="text-xs font-bold text-[#111116]">{[c.requester?.first_name,c.requester?.last_name].filter(Boolean).join(" ") || c.requester?.email}</p>
+                  <p className="text-xs font-bold text-[#111116]">{personLabel(c.requester)}</p>
                   <p className="mt-1 text-[10px] text-[#55545F]">Se ofrece para {c.absences?.start_date} → {c.absences?.end_date}</p>
                   {c.message&&<p className="mt-2 text-[10px] text-[#55545F]">“{c.message}”</p>}
                   <div className="mt-3 flex gap-2">
@@ -108,7 +106,7 @@ export default async function CalendarPage() {
       <section className="crm-card overflow-hidden rounded-2xl">
         <div className="flex items-center justify-between border-b border-[#E3E2EC] px-5 py-4"><div className="flex items-center gap-2"><Umbrella size={15} className="text-brand-600"/><h3 className="text-sm font-bold text-[#111116]">{isAdmin ? "Solicitudes de ausencia" : "Mis ausencias"}</h3></div></div>
         <div className="divide-y divide-[#E3E2EC]">{visibleAbsences.slice().reverse().map((a:any)=>{
-          const employeeName = a.employee ? ([a.employee.first_name,a.employee.last_name].filter(Boolean).join(" ") || a.employee.email) : "Tú";
+          const employeeName = personLabel(a.employee, a.employee_id === data.userId);
           return <div key={a.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-[#111116]">{isAdmin ? `${employeeName} · ` : ""}{TYPE_LABELS[a.type] || a.type}</p><StatusBadge status={a.status}/></div><p className="mt-1 text-[10px] text-[#8A8996]">{format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}{a.reason ? ` · ${a.reason}` : ""}</p></div>{isAdmin && a.status==="PENDING"&&<div className="flex gap-2"><form action={reviewAbsenceAction.bind(null,a.id,"APPROVED")}><button className="inline-flex items-center gap-1 rounded-xl bg-success-50 px-3 py-2 text-[9px] font-bold text-success-700 hover:bg-success-100"><Check size={11}/> Aprobar</button></form><form action={reviewAbsenceAction.bind(null,a.id,"REJECTED")}><button className="inline-flex items-center gap-1 rounded-xl bg-clay-50 px-3 py-2 text-[9px] font-bold text-clay-700 hover:bg-clay-100"><X size={11}/> Rechazar</button></form></div>}</div>;
         })}{visibleAbsences.length===0&&<p className="px-5 py-10 text-center text-xs text-[#8A8996]">Sin ausencias registradas.</p>}</div>
       </section>

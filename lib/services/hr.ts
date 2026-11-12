@@ -26,6 +26,32 @@ export async function listEmployeeRequestsForAdmin() {
   return data ?? [];
 }
 
+type TeamAbsenceSource = {
+  id: string;
+  employee_id: string;
+  start_date: string;
+  end_date: string;
+  status: string;
+  type: string;
+  employee?: { first_name?: string | null; last_name?: string | null } | null;
+};
+
+// What a colleague may see of someone else's absence: dates, status, a generic
+// type and the name. Explicit allow-list; never spread the source row.
+export function toTeamAbsence(row: TeamAbsenceSource) {
+  return {
+    id: row.id,
+    employee_id: row.employee_id,
+    start_date: row.start_date,
+    end_date: row.end_date,
+    status: row.status,
+    type: row.type === "REMOTE" ? "REMOTE" : "ABSENT",
+    employee: row.employee ? { first_name: row.employee.first_name, last_name: row.employee.last_name } : null,
+  };
+}
+
+const publicName = (p: any) => (p ? { first_name: p.first_name, last_name: p.last_name } : p);
+
 export async function listCalendarData() {
   const { profile, user } = await requireUser();
   // El calendario de equipo se compone en servidor. Los empleados ven la
@@ -52,14 +78,18 @@ export async function listCalendarData() {
     };
   }
 
-  const participantCoverages = (coverages ?? []).filter(
-    (c: any) => c.requester_id === user.id || c.requested_cover_user_id === user.id
-  );
+  const participantCoverages = (coverages ?? [])
+    .filter((c: any) => c.requester_id === user.id || c.requested_cover_user_id === user.id)
+    .map((c: any) => ({
+      ...c,
+      requester: publicName(c.requester),
+      cover: publicName(c.cover),
+      absences: c.absences && c.absences.employee_id !== user.id ? toTeamAbsence(c.absences) : c.absences,
+    }));
 
   return {
-    // El calendario muestra ausencias del equipo para permitir ofertas de
-    // cobertura. La tabla personal se filtra después en la página.
-    absences: absences ?? [],
+    // Las ausencias ajenas se reducen a fechas, estado y tipo genérico.
+    absences: (absences ?? []).map((a: any) => (a.employee_id === user.id ? a : toTeamAbsence(a))),
     coverages: participantCoverages,
     employees: (employees ?? []).filter((e: any) => e.id !== user.id),
     role: profile.role,
