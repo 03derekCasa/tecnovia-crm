@@ -8,3 +8,12 @@ export const ABSENCE_TYPE_LABELS: Record<string, string> = {
   OTHER: "Otra",
   ABSENT: "Ausente",
 };
+
+type NamedPerson = { first_name?: string | null; last_name?: string | null } | null | undefined;
+
+// Display name for a person on the calendar: own rows read "Tú", otherwise the
+// full name, otherwise a neutral label (never the email).
+export function personLabel(person: NamedPerson, own = false): string {
+  if (own) return "Tú";
+  return [person?.first_name, person?.last_name].filter(Boolean).join(" ") || "Compañero";
+}
