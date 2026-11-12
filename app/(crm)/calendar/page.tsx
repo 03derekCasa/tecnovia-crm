@@ -10,6 +10,7 @@ import { coverageSummary, isPastStart, overlappingAbsences, workingDays } from "
 import { Umbrella, UserCheck, Check, X, HandHeart, Send, Inbox } from "lucide-react";
 import { answerCoverageAction } from "./actions";
 import { format } from "date-fns";
+import { canOfferCoverage } from "@/lib/hr/calendar-view";
 import { EntryTabs } from "@/components/navigation/section-tabs";
 
 export default async function CalendarPage() {
@@ -44,11 +45,8 @@ export default async function CalendarPage() {
   const outgoingCoverage = data.coverages.filter((c:any)=>c.requester_id === data.userId);
   const offeredAbsenceIds = new Set(outgoingCoverage.filter((c:any)=>c.status !== "CANCELLED").map((c:any)=>c.absence_id));
 
-  const availableForCoverage = isAdmin ? [] : data.absences
-    .filter((a:any) => a.employee_id !== data.userId)
-    .filter((a:any) => ["PENDING", "APPROVED"].includes(a.status))
-    .filter((a:any) => a.end_date >= today)
-    .filter((a:any) => !offeredAbsenceIds.has(a.id))
+  const availableForCoverage = data.absences
+    .filter((a:any) => canOfferCoverage(a, { userId: data.userId, isAdmin, today, offeredAbsenceIds }))
     .slice(0, 8);
 
   return (
@@ -75,13 +73,13 @@ export default async function CalendarPage() {
           {reviewItems.length === 0 ? (
             <EmptyState title="No hay ausencias pendientes" description="Las nuevas solicitudes de ausencia aparecerán aquí para que las apruebes o rechaces." />
           ) : (
-            <div className="mt-4 space-y-3">{reviewItems.map((item:any) => <AbsenceReviewCard key={item.id} item={item} />)}</div>
+            <div className="mt-4 space-y-3">{reviewItems.map((item:any) => <div key={item.id} id={`absence-${item.id}`}><AbsenceReviewCard item={item} /></div>)}</div>
           )}
         </section>
       )}
 
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[1.35fr_.65fr]">
-        <TeamCalendar absences={data.absences as any} currentUserId={data.userId} />
+        <TeamCalendar absences={data.absences as any} userId={data.userId} isAdmin={isAdmin} offeredAbsenceIds={Array.from(offeredAbsenceIds)} today={today} />
 
         <div className="space-y-4">
           <AbsenceRequestForm openByDefault={!isAdmin && ownAbsences.length === 0} />

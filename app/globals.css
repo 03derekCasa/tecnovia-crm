@@ -111,6 +111,7 @@ textarea.crm-field { min-height: 96px; padding-top: 10px; padding-bottom: 10px; 
   display: flex;
   gap: 4px;
   overflow-x: auto;
+  overflow-y: hidden;
   border-bottom: 1px solid var(--crm-line-soft);
 }
 .crm-tab {
