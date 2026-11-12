@@ -23,7 +23,7 @@ export const TYPE_STYLES: Record<string, { icon: LucideIcon; color: string }> = 
   VACATION: { icon: Umbrella, color: "text-brand-600" },
   PERSONAL: { icon: UserRound, color: "text-brand-800" },
   MEDICAL: { icon: Stethoscope, color: "text-clay-600" },
-  REMOTE: { icon: House, color: "text-success-700" },
+  REMOTE: { icon: House, color: "text-brand-400" },
   OTHER: OTHER_STYLE,
   ABSENT: OTHER_STYLE,
 };

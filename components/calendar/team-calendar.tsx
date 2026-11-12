@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
   addMonths,
   subMonths,
@@ -60,6 +60,8 @@ export function TeamCalendar({ absences, userId, isAdmin, offeredAbsenceIds, tod
   );
 
   const dayItems = openDay ? absencesOn(openDay, visible) : [];
+  // A refresh may leave the open day empty: close the panel (Modal returns focus).
+  useEffect(() => { if (openDay && dayItems.length === 0) setOpenDay(null); }, [openDay, dayItems.length]);
 
   return (
     <div className="crm-card overflow-hidden rounded-2xl">
@@ -143,7 +145,7 @@ export function TeamCalendar({ absences, userId, isAdmin, offeredAbsenceIds, tod
         ))}
       </div>
 
-      {openDay && (
+      {openDay && dayItems.length > 0 && (
         <Modal
           onClose={() => setOpenDay(null)}
           title={format(openDay, "d 'de' MMMM 'de' yyyy", { locale: es })}
