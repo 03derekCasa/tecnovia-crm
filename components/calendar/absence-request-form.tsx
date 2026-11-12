@@ -3,16 +3,11 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, CheckCircle2, AlertCircle } from "lucide-react";
+import { ABSENCE_TYPE_LABELS } from "@/lib/hr/absence-labels";
 import { createAbsenceAction } from "@/app/(crm)/calendar/actions";
 
 const field = "h-10 w-full rounded-xl border border-[#D2D1DD] bg-white px-3 text-xs text-[#55545F] outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
-const TYPE_LABELS: Record<string, string> = {
-  VACATION: "Vacaciones",
-  PERSONAL: "Asunto personal",
-  MEDICAL: "Médica",
-  REMOTE: "Teletrabajo",
-  OTHER: "Otra",
-};
+const SELECTABLE_TYPES = Object.entries(ABSENCE_TYPE_LABELS).filter(([value]) => value !== "ABSENT");
 
 export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: boolean }) {
   const formRef = useRef<HTMLFormElement>(null);
@@ -48,7 +43,7 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
         <div>
           <label className="crm-label" htmlFor="absence-type">Tipo</label>
           <select id="absence-type" name="type" className={field} disabled={pending}>
-            {Object.entries(TYPE_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+            {SELECTABLE_TYPES.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
           </select>
         </div>
 

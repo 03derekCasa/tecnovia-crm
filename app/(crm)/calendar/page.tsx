@@ -2,12 +2,11 @@ import { listCalendarData } from "@/lib/services/hr";
 import { TeamCalendar } from "@/components/calendar/team-calendar";
 import { AbsenceRequestForm } from "@/components/calendar/absence-request-form";
 import { CoverageOfferButton } from "@/components/calendar/coverage-offer-button";
+import { ABSENCE_TYPE_LABELS as TYPE_LABELS } from "@/lib/hr/absence-labels";
 import { StatusBadge } from "@/components/ui/badge";
 import { Umbrella, UserCheck, Check, X, HandHeart, Send } from "lucide-react";
 import { reviewAbsenceAction, answerCoverageAction } from "./actions";
 import { format } from "date-fns";
-
-const TYPE_LABELS: Record<string,string> = { VACATION:"Vacaciones", PERSONAL:"Asunto personal", MEDICAL:"Médica", REMOTE:"Teletrabajo", OTHER:"Otra" };
 
 export default async function CalendarPage() {
   const data = await listCalendarData();
@@ -57,14 +56,13 @@ export default async function CalendarPage() {
               <p className="mt-1 text-[10px] leading-4 text-[#8A8996]">Si estás disponible, puedes ofrecerte. El compañero ausente decidirá si acepta tu cobertura.</p>
               <div className="mt-3 space-y-2">
                 {availableForCoverage.map((a:any) => {
-                  const employeeName = a.employee ? ([a.employee.first_name,a.employee.last_name].filter(Boolean).join(" ") || a.employee.email) : "Compañero";
+                  const employeeName = a.employee ? ([a.employee.first_name,a.employee.last_name].filter(Boolean).join(" ") || "Compañero") : "Compañero";
                   return (
                     <div key={a.id} className="rounded-xl border border-[#D2D1DD] p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
                           <p className="text-xs font-bold text-[#111116]">{employeeName}</p>
                           <p className="mt-1 text-[10px] text-[#55545F]">{TYPE_LABELS[a.type] || a.type} · {format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}</p>
-                          {a.reason && <p className="mt-1 text-[10px] text-[#8A8996]">{a.reason}</p>}
                         </div>
                         <StatusBadge status={a.status}/>
                       </div>
@@ -82,7 +80,7 @@ export default async function CalendarPage() {
               <p className="mt-1 text-[10px] text-[#8A8996]">Tus compañeros se han ofrecido para cubrir tus ausencias.</p>
               <div className="mt-3 space-y-2">
                 {incomingCoverage.map((c:any)=><div key={c.id} className="rounded-xl border border-[#D2D1DD] p-3">
-                  <p className="text-xs font-bold text-[#111116]">{[c.requester?.first_name,c.requester?.last_name].filter(Boolean).join(" ") || c.requester?.email}</p>
+                  <p className="text-xs font-bold text-[#111116]">{[c.requester?.first_name,c.requester?.last_name].filter(Boolean).join(" ") || "Compañero"}</p>
                   <p className="mt-1 text-[10px] text-[#55545F]">Se ofrece para {c.absences?.start_date} → {c.absences?.end_date}</p>
                   {c.message&&<p className="mt-2 text-[10px] text-[#55545F]">“{c.message}”</p>}
                   <div className="mt-3 flex gap-2">

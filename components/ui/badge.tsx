@@ -38,7 +38,7 @@ const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
   LOW_STOCK: { wrap: "crm-status-amber", icon: AlertTriangle },
 };
 
-const STATUS_LABELS: Record<string, string> = {
+export const STATUS_LABELS: Record<string, string> = {
   NEW: "Nueva",
   IN_PROGRESS: "En progreso",
   CONTACTED: "Contactado",
