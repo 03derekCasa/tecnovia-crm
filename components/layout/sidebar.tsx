@@ -163,8 +163,9 @@ function NavContent({ role, salesPermissions, pendingCounts, onClose, mobile = f
                     </span>
                     <span className={clsx("sidebar-copy whitespace-nowrap", mobile && "sidebar-copy-force")}>{label}</span>
                     {pending > 0 && (
-                      <span aria-label={`${pending} ${pending === 1 ? "pendiente" : "pendientes"}`} className={clsx("sidebar-copy ml-auto rounded-full bg-attention-50 px-1.5 text-[10px] font-bold leading-4 text-attention-700", mobile && "sidebar-copy-force")}>{pending}</span>
+                      <span aria-hidden="true" className={clsx("sidebar-copy ml-auto rounded-full bg-attention-50 px-1.5 text-[10px] font-bold leading-4 text-attention-700", mobile && "sidebar-copy-force")}>{pending}</span>
                     )}
+                    {pending > 0 && <span className="sr-only"> ({pending} {pending === 1 ? "pendiente" : "pendientes"})</span>}
                   </Link>
                 );
               })}

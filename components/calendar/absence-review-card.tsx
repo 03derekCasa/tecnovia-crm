@@ -69,16 +69,16 @@ export function AbsenceReviewCard({ item }: { item: AbsenceReviewItem }) {
           <ConfirmDialog
             trigger={<Button variant="accent" size="sm"><Check size={13} aria-hidden="true" /> Aprobar</Button>}
             title="Aprobar ausencia"
-            description={`Se aprobará la ausencia de ${item.name} (${item.startLabel} → ${item.endLabel}).`}
+            description={item.own ? `Se aprobará tu ausencia (${item.startLabel} → ${item.endLabel}).` : `Se aprobará la ausencia de ${item.name} (${item.startLabel} → ${item.endLabel}).`}
             confirmLabel="Aprobar"
             confirmVariant="accent"
             reasonLabel="Nota (opcional)"
             onConfirm={(notes) => review("APPROVED", notes)}
           />
           <ConfirmDialog
-            trigger={<Button variant="secondary" size="sm" className="!border-clay-100 !bg-clay-50 !text-clay-700 hover:!bg-clay-100"><X size={13} aria-hidden="true" /> Rechazar</Button>}
+            trigger={<Button variant="secondary" size="sm"><X size={13} aria-hidden="true" /> Rechazar</Button>}
             title="Rechazar ausencia"
-            description={`Se rechazará la ausencia de ${item.name}. El motivo quedará visible para el empleado.`}
+            description={`${item.own ? "Se rechazará tu ausencia." : `Se rechazará la ausencia de ${item.name}.`} El motivo quedará visible para el empleado.`}
             confirmLabel="Rechazar"
             reasonLabel="Motivo del rechazo"
             reasonRequired
