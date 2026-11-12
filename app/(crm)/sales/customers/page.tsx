@@ -5,6 +5,7 @@ import { singleParam } from "@/lib/sales/params";
 import { formatMoney } from "@/lib/sales/money";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { listCustomers } from "@/lib/services/sales/customers";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 type Param = string | string[] | undefined;
 
@@ -22,6 +23,7 @@ export default async function CustomersPage(props: { searchParams: Promise<{ q?:
         <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Clientes</h2>
         <p className="mt-1 text-xs text-[#55545F]">Contactos y empresas con su actividad comercial. Los que ya han comprado aparecen primero.</p>
       </header>
+      <EntryTabs entry="catalog" />
 
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search">
         <label htmlFor="customer-search" className="sr-only">Buscar clientes</label>

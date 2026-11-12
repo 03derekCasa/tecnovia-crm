@@ -4,6 +4,7 @@ import { Star, MessageSquareText, CalendarRange } from "lucide-react";
 import { SearchSelect } from "@/components/forms/search-select";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 function stars(score:number){return Array.from({length:5},(_,i)=><Star key={i} size={13} className={i<score?'fill-attention-500 text-attention-500':'text-[#D2D1DD]'}/>)}
 
@@ -15,6 +16,7 @@ export default async function EvaluationsPage(){
 
   return <div className="space-y-5">
     <header><p className="crm-kicker">Desempeño</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">{isAdmin?'Evaluaciones':'Mis evaluaciones'}</h2><p className="mt-1 text-xs text-[#55545F]">Evaluaciones trimestrales con una puntuación de 1 a 5 y comentarios de seguimiento.</p></header>
+    <EntryTabs entry="talent" />
 
     {isAdmin&&<details className="crm-card rounded-2xl" open={data.reviews.length===0}><summary className="cursor-pointer list-none px-5 py-4 text-xs font-bold text-[#111116]">+ Nueva evaluación trimestral</summary><form action={savePerformanceReviewAction} className="border-t border-[#E3E2EC] p-5 sm:p-6">
       <div className="space-y-4">

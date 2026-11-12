@@ -4,6 +4,7 @@ import { FileText, UserPlus2, ExternalLink, BriefcaseBusiness, Mail, CheckCircle
 import { SubmitButton } from "@/components/forms/submit-button";
 import { StatusBadge } from "@/components/ui/badge";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 export default async function AdmissionsPage() {
   const candidates = await listAdmissions();
@@ -14,6 +15,7 @@ export default async function AdmissionsPage() {
         <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Procesos de admisión</h2>
         <p className="mt-1 max-w-2xl text-xs text-[#55545F]">Registra candidaturas, adjunta el CV y avanza cada proceso hasta convertir una contratación en empleado.</p>
       </header>
+      <EntryTabs entry="talent" />
 
       <details className="crm-card rounded-2xl" open={candidates.length === 0}>
         <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-xs font-bold text-[#111116]"><span className="inline-flex items-center gap-2"><UserPlus2 size={14} className="text-brand-700"/> Añadir candidatura</span><span className="text-[10px] font-medium text-[#8A8996]">Nuevo proceso</span></summary>

@@ -7,6 +7,7 @@ import { createInternalRequestAction, reviewInternalRequestAction } from "./acti
 import { format } from "date-fns";
 import { SubmitButton } from "@/components/forms/submit-button";
 import { EmptyState } from "@/components/ui/empty-state";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 const TYPE_LABELS: Record<string,string> = { GENERAL:"General", HR:"RRHH", DOCUMENT:"Documento", PAYROLL:"Nómina", SCHEDULE:"Horario", OTHER:"Otro" };
 
@@ -18,6 +19,7 @@ export default async function EmployeeRequestsPage() {
   return (
     <div className="space-y-5">
       <header><p className="crm-kicker">{isAdmin ? "Bandeja del equipo" : "Mi espacio"}</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">{isAdmin ? "Solicitudes internas" : "Mis solicitudes"}</h2><p className="mt-1 text-xs text-[#55545F]">{isAdmin ? "Revisa y responde peticiones de empleados." : "Pide documentación, consulta RRHH, comunica una incidencia o plantea una petición."}</p></header>
+      <EntryTabs entry="absences" />
 
       {!isAdmin && <details className="crm-card group rounded-2xl" open={requests.length===0}><summary className="flex cursor-pointer list-none items-center justify-between px-5 py-4 text-xs font-bold text-[#111116]"><span className="inline-flex items-center gap-2"><Plus size={14} className="text-brand-700"/> Nueva solicitud</span><span className="text-[10px] font-medium text-[#8A8996] group-open:hidden">Abrir formulario</span></summary><form action={createInternalRequestAction} className="border-t border-[#E3E2EC] p-5 sm:p-6">
         <div className="space-y-4">

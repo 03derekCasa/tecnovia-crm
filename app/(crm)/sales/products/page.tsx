@@ -7,6 +7,7 @@ import { isUuid, singleParam } from "@/lib/sales/params";
 import { formatMoney, formatQuantity } from "@/lib/sales/money";
 import { isLowStock } from "@/lib/sales/status";
 import { listCategories, listProducts, type ProductFilters } from "@/lib/services/sales/products";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 const STATUSES = ["active", "inactive", "all"] as const;
 const STATUS_OPTIONS: Record<(typeof STATUSES)[number], string> = { active: "Activos", inactive: "Inactivos", all: "Todos" };
@@ -41,6 +42,7 @@ export default async function ProductsPage(
         </div>
         {newButton}
       </header>
+      <EntryTabs entry="catalog" />
 
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search">
         <label htmlFor="product-search" className="sr-only">Buscar productos</label>

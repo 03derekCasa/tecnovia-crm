@@ -10,6 +10,7 @@ import { coverageSummary, isPastStart, overlappingAbsences, workingDays } from "
 import { Umbrella, UserCheck, Check, X, HandHeart, Send, Inbox } from "lucide-react";
 import { answerCoverageAction } from "./actions";
 import { format } from "date-fns";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 export default async function CalendarPage() {
   const data = await listCalendarData();
@@ -63,6 +64,7 @@ export default async function CalendarPage() {
           <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-[#55545F] shadow-sm ring-1 ring-[#E3E2EC]"><b className="text-brand-600">{incomingCoverage.length}</b> ofertas de cobertura</span>
         </div>
       </div>
+      <EntryTabs entry="absences" />
 
       {isAdmin && (
         <section className="crm-card rounded-2xl p-5" aria-labelledby="absence-inbox-title">
