@@ -3,7 +3,7 @@ import { getMyWorkspace } from "@/lib/services/people";
 import { WalletCards, ExternalLink, LockKeyhole, PenLine, CheckCircle2, AlertTriangle } from "lucide-react";
 import { signPayrollAction } from "./actions";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SectionTabs } from "@/components/navigation/section-tabs";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 import { SubmitButton } from "@/components/forms/submit-button";
 
 const MONTHS = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -15,7 +15,7 @@ export default async function MyPayrollPage() {
   return (
     <div className="space-y-5">
       <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Mis nóminas</h2><p className="mt-1 text-xs text-[#55545F]">Consulta tus recibos publicados y firma la recepción de cada nómina con tu firma guardada.</p></div>
-      <SectionTabs items={[{ label: "Ficha", href: "/me" }, { label: "Documentos", href: "/documents" }, { label: "Nóminas", href: "/my-payroll", active: true }, { label: "Solicitudes", href: "/employee-requests" }]} />
+      <EntryTabs entry="my-profile" />
       <div className="inline-flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-[10px] font-semibold text-brand-700"><LockKeyhole size={13}/> Acceso privado: solo tú y los administradores autorizados pueden consultar estas nóminas.</div>
 
       {!hasSignature && (

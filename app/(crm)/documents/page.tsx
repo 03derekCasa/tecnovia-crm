@@ -2,14 +2,14 @@ import { getMyWorkspace } from "@/lib/services/people";
 import { FileText, ExternalLink, FolderOpen } from "lucide-react";
 import { format } from "date-fns";
 import { EmptyState } from "@/components/ui/empty-state";
-import { SectionTabs } from "@/components/navigation/section-tabs";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 export default async function DocumentsPage() {
   const { documents } = await getMyWorkspace();
   return (
     <div className="space-y-5">
       <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Mis documentos</h2><p className="mt-1 text-xs text-[#55545F]">Documentación que Tecnovia ha puesto a tu disposición.</p></div>
-      <SectionTabs items={[{ label: "Ficha", href: "/me" }, { label: "Documentos", href: "/documents", active: true }, { label: "Nóminas", href: "/my-payroll" }, { label: "Solicitudes", href: "/employee-requests" }]} />
+      <EntryTabs entry="my-profile" />
       {documents.length === 0 ? (
         <EmptyState icon={<FolderOpen size={20}/>} title="Todavía no tienes documentos" description="Cuando administración publique contratos, certificados u otros archivos aparecerán aquí." />
       ) : (

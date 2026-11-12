@@ -4,6 +4,7 @@ import { CheckCircle2, Circle, Laptop2, KeyRound, UsersRound, FileCheck2, AlertT
 import { EmptyState } from "@/components/ui/empty-state";
 import { SearchSelect } from "@/components/forms/search-select";
 import { SubmitButton } from "@/components/forms/submit-button";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 const ICONS: Record<string, any> = { EQUIPMENT: Laptop2, ACCESS: KeyRound, PEOPLE: UsersRound, DOCUMENTS: FileCheck2 };
 
@@ -15,6 +16,7 @@ export default async function OnboardingPage(props: { searchParams?: Promise<{ e
   if (data.setupRequired) {
     return <div className="space-y-5">
       <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand-600">Incorporación</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Check de inicio</h2></div>
+      <EntryTabs entry="talent" />
       <section className="rounded-2xl border border-attention-100 bg-attention-50 p-5">
         <div className="flex items-start gap-3">
           <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-attention-100 text-attention-700"><AlertTriangle size={16}/></span>
@@ -36,6 +38,7 @@ export default async function OnboardingPage(props: { searchParams?: Promise<{ e
 
   return <div className="space-y-5">
     <div><p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand-600">Incorporación</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Check de inicio</h2><p className="mt-1 text-xs text-[#55545F]">Cada empleado consulta únicamente su checklist. Como administrador, busca a una persona para revisar su progreso.</p></div>
+    <EntryTabs entry="talent" />
 
     {isAdmin && (
       <section className="crm-card rounded-2xl p-5 sm:p-6">

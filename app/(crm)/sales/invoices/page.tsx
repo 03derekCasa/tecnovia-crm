@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/sales/money";
 import { INVOICE_STATUS_LABELS, effectiveInvoiceStatus, formatDocumentDate, madridToday } from "@/lib/sales/status";
 import { listInvoices, type InvoiceListFilters } from "@/lib/services/sales/invoices";
 import type { InvoiceStatus } from "@/lib/sales/types";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 type Param = string | string[] | undefined;
 type StatusFilter = NonNullable<InvoiceListFilters["status"]>;
@@ -37,6 +38,7 @@ export default async function InvoicesPage(
         <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Facturas</h2>
         <p className="mt-1 text-xs text-[#55545F]">Facturas emitidas desde los pedidos, con sus cobros y lo pendiente.</p>
       </header>
+      <EntryTabs entry="invoicing" />
 
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search">
         <label htmlFor="invoice-search" className="sr-only">Buscar facturas</label>

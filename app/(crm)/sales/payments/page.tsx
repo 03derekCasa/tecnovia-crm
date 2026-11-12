@@ -7,6 +7,7 @@ import { formatMoney } from "@/lib/sales/money";
 import { PAYMENT_METHOD_LABELS, formatDocumentDate } from "@/lib/sales/status";
 import { listPayments } from "@/lib/services/sales/payments";
 import type { PaymentMethod } from "@/lib/sales/types";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 
 type Param = string | string[] | undefined;
 
@@ -30,6 +31,7 @@ export default async function PaymentsPage(
         <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Pagos</h2>
         <p className="mt-1 text-xs text-[#55545F]">Cobros registrados en las facturas. Los anulados se conservan tachados.</p>
       </header>
+      <EntryTabs entry="invoicing" />
 
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search" aria-label="Filtrar pagos">
         <label htmlFor="payment-from" className="ml-1 text-[10px] font-bold text-[#55545F]">Desde</label>

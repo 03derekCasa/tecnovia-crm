@@ -3,7 +3,7 @@ import { getMySignature } from "@/lib/services/people";
 import { UserRound, BriefcaseBusiness, ShieldCheck, Save, PenLine, Trash2 } from "lucide-react";
 import { deleteMySignatureAction, saveMySignatureAction, updateMyProfileAction } from "./actions";
 import { SubmitButton } from "@/components/forms/submit-button";
-import { SectionTabs } from "@/components/navigation/section-tabs";
+import { EntryTabs } from "@/components/navigation/section-tabs";
 import { SignaturePad } from "@/components/signature/signature-pad";
 
 export default async function MyProfilePage() {
@@ -13,7 +13,7 @@ export default async function MyProfilePage() {
   return (
     <div className="mx-auto max-w-5xl space-y-5">
       <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Mis datos</h2><p className="mt-1 text-xs text-[#55545F]">Consulta tus datos laborales, mantén actualizada tu información personal y configura tu firma.</p></div>
-      <SectionTabs items={[{ label: "Ficha", href: "/me", active: true }, { label: "Documentos", href: "/documents" }, { label: "Nóminas", href: "/my-payroll" }, { label: "Solicitudes", href: "/employee-requests" }]} />
+      <EntryTabs entry="my-profile" />
 
       <section className="crm-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">

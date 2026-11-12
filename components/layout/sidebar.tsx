@@ -3,6 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState, type ComponentType } from "react";
 import { clsx } from "clsx";
 import {
   LayoutDashboard,
@@ -15,7 +16,6 @@ import {
   UserCog,
   WalletCards,
   CalendarDays,
-  FolderOpen,
   UserRound,
   ClipboardList,
   KanbanSquare,
@@ -28,90 +28,86 @@ import {
   FileText,
   ShoppingCart,
   Receipt,
-  Banknote,
   Package,
-  Contact,
   ListTodo,
+  ChevronDown,
 } from "lucide-react";
 import { AiAgentIcon } from "@/components/ai/ai-agent-icon";
 import type { AppRole } from "@/lib/auth";
+import {
+  activeEntry,
+  badgeFor,
+  buildNav,
+  defaultOpenGroup,
+  openGroupsFor,
+  parseStoredGroups,
+  type IconKey,
+  type NavGroup,
+  type PendingCounts,
+} from "@/lib/navigation/sections";
 import type { SalesPermissions } from "@/lib/sales/permissions";
 
-type NavItem = { href: string; label: string; icon: any; badge?: string; requires?: keyof SalesPermissions };
-export type PendingCounts = { absences: number; requests: number };
+type NavIcon = ComponentType<{ size: number; strokeWidth?: number; className?: string }>;
 
-// Which pending count feeds which admin nav entry.
-const PENDING_BADGE_KEY: Record<string, keyof PendingCounts> = { "/calendar": "absences", "/employee-requests": "requests" };
-type NavGroup = { label: string; items: NavItem[] };
+const ICONS: Record<IconKey, NavIcon> = {
+  dashboard: LayoutDashboard,
+  contacts: Users,
+  companies: Building2,
+  requests: Inbox,
+  opportunities: KanbanSquare,
+  sales: BarChart3,
+  quotes: FileText,
+  orders: ShoppingCart,
+  invoicing: Receipt,
+  catalog: Package,
+  pending: ListTodo,
+  "ai-briefing": AiAgentIcon,
+  team: UserCog,
+  payroll: WalletCards,
+  absences: CalendarDays,
+  attendance: Clock3,
+  talent: UserPlus2,
+  profile: UserRound,
+  "my-requests": ClipboardList,
+  onboarding: ListChecks,
+  evaluations: Star,
+};
 
-const ADMIN_NAV: NavGroup[] = [
-  {
-    label: "Workspace",
-    items: [{ href: "/dashboard", label: "Resumen", icon: LayoutDashboard }],
-  },
-  {
-    label: "CRM",
-    items: [
-      { href: "/contacts", label: "Contactos", icon: Users },
-      { href: "/companies", label: "Empresas", icon: Building2 },
-      { href: "/requests", label: "Solicitudes web", icon: Inbox },
-      { href: "/opportunities", label: "Oportunidades", icon: KanbanSquare },
-    ],
-  },
-  {
-    label: "Equipo",
-    items: [
-      { href: "/team", label: "Empleados", icon: UserCog },
-      { href: "/payroll", label: "Nóminas", icon: WalletCards },
-      { href: "/employee-requests", label: "Solicitudes internas", icon: ClipboardList },
-      { href: "/calendar", label: "Calendario", icon: CalendarDays },
-      { href: "/attendance", label: "Horarios", icon: Clock3 },
-      { href: "/onboarding", label: "Check de inicio", icon: ListChecks },
-      { href: "/evaluations", label: "Evaluaciones", icon: Star },
-      { href: "/admissions", label: "Admisiones", icon: UserPlus2 },
-    ],
-  },
-];
+const STORAGE_KEY = "crm.sidebar.groups";
 
-const EMPLOYEE_NAV: NavGroup[] = [
-  {
-    label: "Mi espacio",
-    items: [
-      { href: "/dashboard", label: "Resumen", icon: LayoutDashboard },
-      { href: "/me", label: "Mis datos", icon: UserRound },
-      { href: "/documents", label: "Mis documentos", icon: FolderOpen },
-      { href: "/my-payroll", label: "Mis nóminas", icon: WalletCards },
-      { href: "/employee-requests", label: "Mis solicitudes", icon: ClipboardList },
-      { href: "/calendar", label: "Ausencias y cobertura", icon: CalendarDays },
-      { href: "/attendance", label: "Mi horario", icon: Clock3 },
-      { href: "/onboarding", label: "Check de inicio", icon: ListChecks },
-      { href: "/evaluations", label: "Mis evaluaciones", icon: Star },
-    ],
-  },
-];
+/**
+ * Open/closed state of the collapsible groups. The server render and first client render only open the active
+ * group; the persisted state is read in an effect so hydration matches. The active group always opens on load
+ * and on navigation, even if it was stored closed.
+ */
+function useOpenGroups(activeGroup: string | undefined) {
+  const [open, setOpen] = useState<Record<string, boolean>>(() => openGroupsFor({}, activeGroup));
 
-const SALES_ITEMS: NavItem[] = [
-  { href: "/sales", label: "Resumen", icon: BarChart3 },
-  { href: "/sales/quotes", label: "Presupuestos", icon: FileText },
-  { href: "/sales/orders", label: "Pedidos", icon: ShoppingCart },
-  { href: "/sales/invoices", label: "Facturas", icon: Receipt, requires: "canManageInvoices" },
-  { href: "/sales/payments", label: "Pagos", icon: Banknote, requires: "canManageInvoices" },
-  { href: "/sales/products", label: "Productos", icon: Package },
-  { href: "/sales/customers", label: "Clientes", icon: Contact },
-  { href: "/sales/pending", label: "Pendientes", icon: ListTodo },
-];
+  useEffect(() => {
+    try {
+      setOpen(openGroupsFor(parseStoredGroups(localStorage.getItem(STORAGE_KEY)), activeGroup));
+    } catch {
+      // Storage unavailable (private mode, blocked): keep the default state.
+    }
+    // Only on mount: later navigation is handled by the effect below.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
-const AI_BRIEFING_ITEM: NavItem = { href: "/sales/ai-briefing", label: "Briefing IA", icon: AiAgentIcon };
+  useEffect(() => {
+    if (activeGroup) setOpen((current) => (current[activeGroup] ? current : { ...current, [activeGroup]: true }));
+  }, [activeGroup]);
 
-function buildGroups(role: AppRole, sales: SalesPermissions): NavGroup[] {
-  const groups = role === "ADMIN" ? [...ADMIN_NAV] : [...EMPLOYEE_NAV];
-  if (!sales.canSell) return groups;
-  const items = SALES_ITEMS.filter((item) => !item.requires || sales[item.requires]);
-  if (role === "ADMIN") items.push(AI_BRIEFING_ITEM);
-  const salesGroup: NavGroup = { label: "Ventas", items };
-  // Admins see Ventas right after "CRM"; sellers right after "Mi espacio".
-  groups.splice(role === "ADMIN" ? 2 : groups.length, 0, salesGroup);
-  return groups;
+  const toggle = (key: string) => {
+    const next = { ...open, [key]: !open[key] };
+    setOpen(next);
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    } catch {
+      // Not persisting is harmless.
+    }
+  };
+
+  return { open, toggle };
 }
 
 function Brand({ expanded = true }: { expanded?: boolean }) {
@@ -126,52 +122,71 @@ function Brand({ expanded = true }: { expanded?: boolean }) {
   );
 }
 
-function NavContent({ role, salesPermissions, pendingCounts, onClose, mobile = false }: { role: AppRole; salesPermissions: SalesPermissions; pendingCounts?: PendingCounts; onClose?: () => void; mobile?: boolean }) {
-  const pathname = usePathname();
-  const groups = buildGroups(role, salesPermissions);
+function NavContent({ nav, pathname, open, onToggle, role, pendingCounts, onClose, mobile = false }: { nav: NavGroup[]; pathname: string; open: Record<string, boolean>; onToggle: (key: string) => void; role: AppRole; pendingCounts?: PendingCounts; onClose?: () => void; mobile?: boolean }) {
+  const active = activeEntry(nav, pathname);
+  const prefix = mobile ? "m" : "d";
 
   return (
     <>
       <nav className="sidebar-nav mt-4 flex-1 overflow-y-auto px-2" aria-label="Navegación del CRM">
-        {groups.map((group) => (
-          <div key={group.label} className="mb-5">
-            <p className={clsx("sidebar-section-label px-3 pb-2 text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996]", mobile && "sidebar-copy-force")}>{group.label}</p>
-            <div className="space-y-1">
-              {group.items.map(({ href, label, icon: Icon }) => {
-                const pending = pendingCounts && PENDING_BADGE_KEY[href] ? pendingCounts[PENDING_BADGE_KEY[href]] : 0;
-                const active = pathname === href || (href !== "/sales" && pathname.startsWith(`${href}/`));
-                return (
-                  <Link
-                    key={href}
-                    href={href}
-                    onClick={onClose}
-                    title={mobile ? undefined : label}
-                    className={clsx(
-                      "sidebar-link group flex h-10 items-center gap-3 rounded-xl px-3 text-[12px] font-semibold transition-all",
-                      active
-                        ? "bg-[#111116] text-white shadow-sm"
-                        : "text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]"
-                    )}
-                  >
-                    <span className="relative shrink-0">
-                      <Icon
-                        size={17}
-                        strokeWidth={1.9}
-                        className={clsx(active ? "text-brand-300" : "text-[#8A8996] group-hover:text-[#55545F]")}
-                      />
-                      {pending > 0 && <span aria-hidden="true" className={clsx("absolute -right-1 -top-1 h-2 w-2 rounded-full bg-attention-500 ring-2", active ? "ring-ink" : "ring-white", mobile ? "hidden" : "sidebar-dot")} />}
-                    </span>
-                    <span className={clsx("sidebar-copy whitespace-nowrap", mobile && "sidebar-copy-force")}>{label}</span>
-                    {pending > 0 && (
-                      <span aria-hidden="true" className={clsx("sidebar-copy ml-auto rounded-full bg-attention-50 px-1.5 text-[10px] font-bold leading-4 text-attention-700", mobile && "sidebar-copy-force")}>{pending}</span>
-                    )}
-                    {pending > 0 && <span className="sr-only"> ({pending} {pending === 1 ? "pendiente" : "pendientes"})</span>}
-                  </Link>
-                );
-              })}
+        {nav.map((group) => {
+          const expanded = !group.collapsible || Boolean(open[group.key]);
+          const listId = `sidebar-group-${prefix}-${group.key}`;
+          return (
+            <div key={group.key} className={clsx(!group.collapsible && "mb-5")}>
+              {group.collapsible ? (
+                <button
+                  type="button"
+                  onClick={() => onToggle(group.key)}
+                  aria-expanded={expanded}
+                  aria-controls={listId}
+                  className={clsx("sidebar-group-header group text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996] hover:text-[#111116]", mobile && "sidebar-group-header-force")}
+                >
+                  <span className={clsx("sidebar-section-label", mobile && "sidebar-copy-force")}>{group.label}</span>
+                  <ChevronDown size={13} strokeWidth={2} className={clsx("sidebar-section-label shrink-0 transition-transform", mobile && "sidebar-copy-force", !expanded && "-rotate-90")} aria-hidden="true" />
+                </button>
+              ) : (
+                <p className={clsx("sidebar-section-label px-3 pb-2 text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996]", mobile && "sidebar-copy-force")}>{group.label}</p>
+              )}
+              <div id={listId} hidden={!expanded} className="mb-2 space-y-1">
+                {group.entries.map((entry) => {
+                  const Icon = ICONS[entry.icon];
+                  const pending = badgeFor(entry, pendingCounts);
+                  const isActive = entry === active;
+                  return (
+                    <Link
+                      key={entry.key}
+                      href={entry.href}
+                      onClick={onClose}
+                      aria-current={isActive ? "page" : undefined}
+                      title={mobile ? undefined : entry.label}
+                      className={clsx(
+                        "sidebar-link group flex h-10 items-center gap-3 rounded-xl px-3 text-[12px] font-semibold transition-all",
+                        isActive
+                          ? "bg-[#111116] text-white shadow-sm"
+                          : "text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]"
+                      )}
+                    >
+                      <span className="relative shrink-0">
+                        <Icon
+                          size={17}
+                          strokeWidth={1.9}
+                          className={clsx(isActive ? "text-brand-300" : "text-[#8A8996] group-hover:text-[#55545F]")}
+                        />
+                        {pending > 0 && <span aria-hidden="true" className={clsx("absolute -right-1 -top-1 h-2 w-2 rounded-full bg-attention-500 ring-2", isActive ? "ring-ink" : "ring-white", mobile ? "hidden" : "sidebar-dot")} />}
+                      </span>
+                      <span className={clsx("sidebar-copy whitespace-nowrap", mobile && "sidebar-copy-force")}>{entry.label}</span>
+                      {pending > 0 && (
+                        <span aria-hidden="true" className={clsx("sidebar-copy ml-auto rounded-full bg-attention-50 px-1.5 text-[10px] font-bold leading-4 text-attention-700", mobile && "sidebar-copy-force")}>{pending}</span>
+                      )}
+                      {pending > 0 && <span className="sr-only"> ({pending} {pending === 1 ? "pendiente" : "pendientes"})</span>}
+                    </Link>
+                  );
+                })}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </nav>
 
       <div className="border-t border-[#E3E2EC] p-2">
@@ -201,13 +216,18 @@ function NavContent({ role, salesPermissions, pendingCounts, onClose, mobile = f
 }
 
 export function Sidebar({ role, salesPermissions, pendingCounts, open = false, onClose }: { role: AppRole; salesPermissions: SalesPermissions; pendingCounts?: PendingCounts; open?: boolean; onClose?: () => void }) {
+  const pathname = usePathname();
+  const nav = buildNav(role, salesPermissions);
+  const { open: openGroups, toggle } = useOpenGroups(defaultOpenGroup(nav, pathname));
+  const navProps = { nav, pathname, open: openGroups, onToggle: toggle, role, pendingCounts };
+
   return (
     <>
       {/* Desktop: reserva solo 72px. El panel se expande por encima del contenido al acercar el ratón. */}
       <aside className="sidebar-desktop relative hidden w-[72px] shrink-0 md:block">
-        <div className="sidebar-panel absolute inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r border-[#E3E2EC] bg-white shadow-[8px_0_24px_rgba(17,17,22,0)] transition-[width,box-shadow] duration-200 ease-out hover:w-[244px] hover:shadow-[10px_0_34px_rgba(17,17,22,.08)]">
+        <div className="sidebar-panel absolute inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r border-[#E3E2EC] bg-white shadow-[8px_0_24px_rgba(17,17,22,0)] transition-[width,box-shadow] duration-200 ease-out hover:w-[244px] hover:shadow-[10px_0_34px_rgba(17,17,22,.08)] has-[:focus-visible]:w-[244px] has-[:focus-visible]:shadow-[10px_0_34px_rgba(17,17,22,.08)]">
           <div className="px-1.5 pt-3"><Brand expanded={false} /></div>
-          <NavContent role={role} salesPermissions={salesPermissions} pendingCounts={pendingCounts} />
+          <NavContent {...navProps} />
         </div>
       </aside>
 
@@ -230,7 +250,7 @@ export function Sidebar({ role, salesPermissions, pendingCounts, open = false, o
               <X size={18} />
             </button>
           </div>
-          <NavContent role={role} salesPermissions={salesPermissions} pendingCounts={pendingCounts} onClose={onClose} mobile />
+          <NavContent {...navProps} onClose={onClose} mobile />
         </aside>
       </div>
     </>
