@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { createAbsence, reviewAbsence, answerCoverage, offerCoverage } from "@/lib/services/hr";
+import { createAbsence, reviewAbsence, ReviewError, answerCoverage, offerCoverage } from "@/lib/services/hr";
 
 export async function createAbsenceAction(formData: FormData) {
   const startDate = String(formData.get("startDate") || "");
@@ -37,9 +37,17 @@ export async function offerCoverageAction(absenceId: string, formData: FormData)
   }
 }
 
-export async function reviewAbsenceAction(id: string, decision: "APPROVED" | "REJECTED", formData: FormData) {
-  await reviewAbsence(id, decision, String(formData.get("adminNotes") || ""));
-  revalidatePath("/calendar");
+export async function reviewAbsenceAction(id: string, decision: "APPROVED" | "REJECTED", notes: string): Promise<{ success: boolean; message: string }> {
+  try {
+    await reviewAbsence(id, decision, notes);
+    revalidatePath("/calendar");
+    revalidatePath("/dashboard");
+    return { success: true, message: decision === "APPROVED" ? "Ausencia aprobada." : "Ausencia rechazada." };
+  } catch (error) {
+    if (error instanceof ReviewError) return { success: false, message: error.message };
+    console.error(error);
+    return { success: false, message: "No se pudo resolver la ausencia." };
+  }
 }
 
 export async function answerCoverageAction(id: string, decision: "ACCEPTED" | "DECLINED") {

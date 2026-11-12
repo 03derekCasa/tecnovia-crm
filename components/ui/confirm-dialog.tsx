@@ -1,6 +1,6 @@
 "use client";
 import { useId, useState, type ReactNode } from "react";
-import { AlertTriangle, X } from "lucide-react";
+import { AlertTriangle, Check, X } from "lucide-react";
 import { Button } from "./button";
 
 export function ConfirmDialog({
@@ -8,6 +8,7 @@ export function ConfirmDialog({
   title,
   description,
   confirmLabel = "Eliminar",
+  confirmVariant = "danger",
   reasonLabel,
   reasonRequired = false,
   reasonMaxLength = 500,
@@ -17,6 +18,7 @@ export function ConfirmDialog({
   title: string;
   description: string;
   confirmLabel?: string;
+  confirmVariant?: "danger" | "accent";
   /** Shows a reason textarea with this label; its trimmed text is passed to onConfirm. */
   reasonLabel?: string;
   reasonRequired?: boolean;
@@ -58,7 +60,9 @@ export function ConfirmDialog({
         <div className="fixed inset-0 z-[70] flex items-center justify-center bg-[#111116]/30 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
           <div className="w-full max-w-md rounded-2xl border border-[#D2D1DD] bg-white p-5 shadow-2xl">
             <div className="flex items-start justify-between gap-4">
-              <span className="grid h-10 w-10 place-items-center rounded-xl bg-clay-50 text-clay-700"><AlertTriangle size={18} /></span>
+              {confirmVariant === "accent"
+                ? <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Check size={18} /></span>
+                : <span className="grid h-10 w-10 place-items-center rounded-xl bg-clay-50 text-clay-700"><AlertTriangle size={18} /></span>}
               <button onClick={close} className="rounded-lg p-1.5 text-[#8A8996] hover:bg-[#F4F4F8] hover:text-[#111116]" aria-label="Cerrar"><X size={16} /></button>
             </div>
             <h3 id="confirm-title" className="mt-4 text-base font-bold text-[#111116]">{title}</h3>
@@ -85,7 +89,7 @@ export function ConfirmDialog({
             {error && <p role="alert" className="crm-error mt-3">{error}</p>}
             <div className="mt-6 flex justify-end gap-2">
               <Button variant="secondary" size="sm" onClick={close}>Cancelar</Button>
-              <Button variant="danger" size="sm" disabled={loading || missingReason} onClick={confirm}>
+              <Button variant={confirmVariant} size="sm" disabled={loading || missingReason} onClick={confirm}>
                 {loading ? "Procesando…" : confirmLabel}
               </Button>
             </div>

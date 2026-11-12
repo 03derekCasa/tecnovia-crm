@@ -38,6 +38,10 @@ import type { AppRole } from "@/lib/auth";
 import type { SalesPermissions } from "@/lib/sales/permissions";
 
 type NavItem = { href: string; label: string; icon: any; badge?: string; requires?: keyof SalesPermissions };
+export type PendingCounts = { absences: number; requests: number };
+
+// Which pending count feeds which admin nav entry.
+const PENDING_BADGE_KEY: Record<string, keyof PendingCounts> = { "/calendar": "absences", "/employee-requests": "requests" };
 type NavGroup = { label: string; items: NavItem[] };
 
 const ADMIN_NAV: NavGroup[] = [
@@ -122,7 +126,7 @@ function Brand({ expanded = true }: { expanded?: boolean }) {
   );
 }
 
-function NavContent({ role, salesPermissions, onClose, mobile = false }: { role: AppRole; salesPermissions: SalesPermissions; onClose?: () => void; mobile?: boolean }) {
+function NavContent({ role, salesPermissions, pendingCounts, onClose, mobile = false }: { role: AppRole; salesPermissions: SalesPermissions; pendingCounts?: PendingCounts; onClose?: () => void; mobile?: boolean }) {
   const pathname = usePathname();
   const groups = buildGroups(role, salesPermissions);
 
@@ -134,6 +138,7 @@ function NavContent({ role, salesPermissions, onClose, mobile = false }: { role:
             <p className={clsx("sidebar-section-label px-3 pb-2 text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996]", mobile && "sidebar-copy-force")}>{group.label}</p>
             <div className="space-y-1">
               {group.items.map(({ href, label, icon: Icon }) => {
+                const pending = pendingCounts && PENDING_BADGE_KEY[href] ? pendingCounts[PENDING_BADGE_KEY[href]] : 0;
                 const active = pathname === href || (href !== "/sales" && pathname.startsWith(`${href}/`));
                 return (
                   <Link
@@ -148,12 +153,19 @@ function NavContent({ role, salesPermissions, onClose, mobile = false }: { role:
                         : "text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]"
                     )}
                   >
-                    <Icon
-                      size={17}
-                      strokeWidth={1.9}
-                      className={clsx("shrink-0", active ? "text-brand-300" : "text-[#8A8996] group-hover:text-[#55545F]")}
-                    />
+                    <span className="relative shrink-0">
+                      <Icon
+                        size={17}
+                        strokeWidth={1.9}
+                        className={clsx(active ? "text-brand-300" : "text-[#8A8996] group-hover:text-[#55545F]")}
+                      />
+                      {pending > 0 && <span aria-hidden="true" className={clsx("absolute -right-1 -top-1 h-2 w-2 rounded-full bg-attention-500 ring-2", active ? "ring-ink" : "ring-white", mobile ? "hidden" : "sidebar-dot")} />}
+                    </span>
                     <span className={clsx("sidebar-copy whitespace-nowrap", mobile && "sidebar-copy-force")}>{label}</span>
+                    {pending > 0 && (
+                      <span aria-hidden="true" className={clsx("sidebar-copy ml-auto rounded-full bg-attention-50 px-1.5 text-[10px] font-bold leading-4 text-attention-700", mobile && "sidebar-copy-force")}>{pending}</span>
+                    )}
+                    {pending > 0 && <span className="sr-only"> ({pending} {pending === 1 ? "pendiente" : "pendientes"})</span>}
                   </Link>
                 );
               })}
@@ -188,14 +200,14 @@ function NavContent({ role, salesPermissions, onClose, mobile = false }: { role:
   );
 }
 
-export function Sidebar({ role, salesPermissions, open = false, onClose }: { role: AppRole; salesPermissions: SalesPermissions; open?: boolean; onClose?: () => void }) {
+export function Sidebar({ role, salesPermissions, pendingCounts, open = false, onClose }: { role: AppRole; salesPermissions: SalesPermissions; pendingCounts?: PendingCounts; open?: boolean; onClose?: () => void }) {
   return (
     <>
       {/* Desktop: reserva solo 72px. El panel se expande por encima del contenido al acercar el ratón. */}
       <aside className="sidebar-desktop relative hidden w-[72px] shrink-0 md:block">
         <div className="sidebar-panel absolute inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r border-[#E3E2EC] bg-white shadow-[8px_0_24px_rgba(17,17,22,0)] transition-[width,box-shadow] duration-200 ease-out hover:w-[244px] hover:shadow-[10px_0_34px_rgba(17,17,22,.08)]">
           <div className="px-1.5 pt-3"><Brand expanded={false} /></div>
-          <NavContent role={role} salesPermissions={salesPermissions} />
+          <NavContent role={role} salesPermissions={salesPermissions} pendingCounts={pendingCounts} />
         </div>
       </aside>
 
@@ -218,7 +230,7 @@ export function Sidebar({ role, salesPermissions, open = false, onClose }: { rol
               <X size={18} />
             </button>
           </div>
-          <NavContent role={role} salesPermissions={salesPermissions} onClose={onClose} mobile />
+          <NavContent role={role} salesPermissions={salesPermissions} pendingCounts={pendingCounts} onClose={onClose} mobile />
         </aside>
       </div>
     </>

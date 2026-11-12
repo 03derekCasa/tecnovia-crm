@@ -163,11 +163,34 @@ export async function offerCoverage(absenceId: string, message?: string) {
   return data;
 }
 
+// Errors with a message that is safe to show to the admin as-is.
+export class ReviewError extends Error {}
+
 export async function reviewAbsence(id: string, status: "APPROVED" | "REJECTED", notes?: string) {
   const { user } = await requireAdmin();
+  const trimmed = notes?.trim() ?? "";
+  if (status === "REJECTED" && !trimmed) throw new ReviewError("Indica el motivo del rechazo");
   const admin = createAdminClient();
-  const { error } = await admin.from("absences").update({ status, admin_notes: notes || null, reviewed_by: user.id, reviewed_at: new Date().toISOString() }).eq("id", id);
+  // Only PENDING rows can be resolved, so two admins cannot overwrite each other.
+  const { data, error } = await admin
+    .from("absences")
+    .update({ status, admin_notes: trimmed || null, reviewed_by: user.id, reviewed_at: new Date().toISOString() })
+    .eq("id", id)
+    .eq("status", "PENDING")
+    .select("id");
   if (error) throw error;
+  if (!data?.length) throw new ReviewError("Esta ausencia ya se había resuelto");
+}
+
+// Sidebar badges: items waiting for an admin decision.
+export async function countPendingForAdmin() {
+  await requireAdmin();
+  const supabase = await createServerSupabaseClient();
+  const [absences, requests] = await Promise.all([
+    supabase.from("absences").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
+    supabase.from("employee_requests").select("id", { count: "exact", head: true }).eq("status", "PENDING"),
+  ]);
+  return { absences: absences.count ?? 0, requests: requests.count ?? 0 };
 }
 
 export async function answerCoverage(id: string, status: "ACCEPTED" | "DECLINED") {

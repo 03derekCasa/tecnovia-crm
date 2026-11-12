@@ -4,8 +4,11 @@ import { AbsenceRequestForm } from "@/components/calendar/absence-request-form";
 import { CoverageOfferButton } from "@/components/calendar/coverage-offer-button";
 import { ABSENCE_TYPE_LABELS as TYPE_LABELS, personLabel } from "@/lib/hr/absence-labels";
 import { StatusBadge } from "@/components/ui/badge";
-import { Umbrella, UserCheck, Check, X, HandHeart, Send } from "lucide-react";
-import { reviewAbsenceAction, answerCoverageAction } from "./actions";
+import { EmptyState } from "@/components/ui/empty-state";
+import { AbsenceReviewCard } from "@/components/calendar/absence-review-card";
+import { coverageSummary, isPastStart, overlappingAbsences, workingDays } from "@/lib/hr/absence-review";
+import { Umbrella, UserCheck, Check, X, HandHeart, Send, Inbox } from "lucide-react";
+import { answerCoverageAction } from "./actions";
 import { format } from "date-fns";
 
 export default async function CalendarPage() {
@@ -16,6 +19,23 @@ export default async function CalendarPage() {
   const ownAbsences = data.absences.filter((a:any) => a.employee_id === data.userId);
   const visibleAbsences = isAdmin ? data.absences : ownAbsences;
   const pending = visibleAbsences.filter((a:any)=>a.status === "PENDING");
+  const reviewItems = isAdmin
+    ? pending.map((a:any) => ({
+        id: a.id,
+        name: personLabel(a.employee, a.employee_id === data.userId),
+        own: a.employee_id === data.userId,
+        typeLabel: TYPE_LABELS[a.type] || a.type,
+        startLabel: format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy"),
+        endLabel: format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy"),
+        days: workingDays(a.start_date, a.end_date),
+        reason: a.reason ?? null,
+        pastStart: isPastStart(a.start_date, today),
+        overlapNames: overlappingAbsences(a, data.absences as any[]).map((o:any) => personLabel(o.employee)),
+        coverage: coverageSummary(a.id, data.coverages as any[]),
+      }))
+    : [];
+  // The inbox shows pending items to admins; the list below is their history.
+  const listedAbsences = isAdmin ? visibleAbsences.filter((a:any)=>a.status !== "PENDING") : visibleAbsences;
 
   // Con el nuevo flujo, requester_id es el compañero que se ofrece y
   // requested_cover_user_id es la persona que estará ausente.
@@ -43,6 +63,20 @@ export default async function CalendarPage() {
           <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-[#55545F] shadow-sm ring-1 ring-[#E3E2EC]"><b className="text-brand-600">{incomingCoverage.length}</b> ofertas de cobertura</span>
         </div>
       </div>
+
+      {isAdmin && (
+        <section className="crm-card rounded-2xl p-5" aria-labelledby="absence-inbox-title">
+          <div className="flex items-center gap-2">
+            <Inbox size={15} className="text-brand-600" aria-hidden="true" />
+            <h3 id="absence-inbox-title" className="text-sm font-bold text-ink">Pendientes de aprobar ({reviewItems.length})</h3>
+          </div>
+          {reviewItems.length === 0 ? (
+            <EmptyState title="No hay ausencias pendientes" description="Las nuevas solicitudes de ausencia aparecerán aquí para que las apruebes o rechaces." />
+          ) : (
+            <div className="mt-4 space-y-3">{reviewItems.map((item:any) => <AbsenceReviewCard key={item.id} item={item} />)}</div>
+          )}
+        </section>
+      )}
 
       <div className="grid grid-cols-1 gap-4 2xl:grid-cols-[1.35fr_.65fr]">
         <TeamCalendar absences={data.absences as any} currentUserId={data.userId} />
@@ -104,11 +138,11 @@ export default async function CalendarPage() {
       </div>
 
       <section className="crm-card overflow-hidden rounded-2xl">
-        <div className="flex items-center justify-between border-b border-[#E3E2EC] px-5 py-4"><div className="flex items-center gap-2"><Umbrella size={15} className="text-brand-600"/><h3 className="text-sm font-bold text-[#111116]">{isAdmin ? "Solicitudes de ausencia" : "Mis ausencias"}</h3></div></div>
-        <div className="divide-y divide-[#E3E2EC]">{visibleAbsences.slice().reverse().map((a:any)=>{
+        <div className="flex items-center justify-between border-b border-[#E3E2EC] px-5 py-4"><div className="flex items-center gap-2"><Umbrella size={15} className="text-brand-600"/><h3 className="text-sm font-bold text-[#111116]">{isAdmin ? "Ausencias resueltas" : "Mis ausencias"}</h3></div></div>
+        <div className="divide-y divide-[#E3E2EC]">{listedAbsences.slice().reverse().map((a:any)=>{
           const employeeName = personLabel(a.employee, a.employee_id === data.userId);
-          return <div key={a.id} className="flex flex-col gap-3 px-5 py-4 lg:flex-row lg:items-center lg:justify-between"><div><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-[#111116]">{isAdmin ? `${employeeName} · ` : ""}{TYPE_LABELS[a.type] || a.type}</p><StatusBadge status={a.status}/></div><p className="mt-1 text-[10px] text-[#8A8996]">{format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}{a.reason ? ` · ${a.reason}` : ""}</p></div>{isAdmin && a.status==="PENDING"&&<div className="flex gap-2"><form action={reviewAbsenceAction.bind(null,a.id,"APPROVED")}><button className="inline-flex items-center gap-1 rounded-xl bg-success-50 px-3 py-2 text-[9px] font-bold text-success-700 hover:bg-success-100"><Check size={11}/> Aprobar</button></form><form action={reviewAbsenceAction.bind(null,a.id,"REJECTED")}><button className="inline-flex items-center gap-1 rounded-xl bg-clay-50 px-3 py-2 text-[9px] font-bold text-clay-700 hover:bg-clay-100"><X size={11}/> Rechazar</button></form></div>}</div>;
-        })}{visibleAbsences.length===0&&<p className="px-5 py-10 text-center text-xs text-[#8A8996]">Sin ausencias registradas.</p>}</div>
+          return <div key={a.id} className="px-5 py-4"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-[#111116]">{isAdmin ? `${employeeName} · ` : ""}{TYPE_LABELS[a.type] || a.type}</p><StatusBadge status={a.status}/></div><p className="mt-1 text-[10px] text-[#8A8996]">{format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}{a.reason ? ` · ${a.reason}` : ""}</p>{a.admin_notes && <p className="mt-1 text-[10px] text-[#55545F]"><b>{a.status === "REJECTED" ? "Motivo del rechazo:" : "Nota:"}</b> {a.admin_notes}</p>}</div>;
+        })}{listedAbsences.length===0&&<p className="px-5 py-10 text-center text-xs text-[#8A8996]">Sin ausencias registradas.</p>}</div>
       </section>
     </div>
   );
