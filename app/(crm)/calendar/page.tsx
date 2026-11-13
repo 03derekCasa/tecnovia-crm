@@ -13,6 +13,8 @@ import { format } from "date-fns";
 import { canOfferCoverage } from "@/lib/hr/calendar-view";
 import { EntryTabs } from "@/components/navigation/section-tabs";
 
+const fmtDate = (iso?: string | null) => (iso ? format(new Date(iso + "T00:00:00"), "dd/MM/yyyy") : "");
+
 export default async function CalendarPage() {
   const data = await listCalendarData();
   const isAdmin = data.role === "ADMIN";
@@ -115,7 +117,7 @@ export default async function CalendarPage() {
               <div className="mt-3 space-y-2">
                 {incomingCoverage.map((c:any)=><div key={c.id} className="rounded-xl border border-line-strong p-3">
                   <p className="text-xs font-bold text-ink">{personLabel(c.requester)}</p>
-                  <p className="mt-1 text-[10px] text-secondary">Se ofrece para {c.absences?.start_date} → {c.absences?.end_date}</p>
+                  <p className="mt-1 text-[10px] text-secondary">Se ofrece para {fmtDate(c.absences?.start_date)} → {fmtDate(c.absences?.end_date)}</p>
                   {c.message&&<p className="mt-2 text-[10px] text-secondary">“{c.message}”</p>}
                   <div className="mt-3 flex gap-2">
                     <form action={answerCoverageAction.bind(null,c.id,"ACCEPTED")}><button className="inline-flex items-center gap-1 rounded-lg bg-success-50 px-2.5 py-1.5 text-[9px] font-bold text-success-700"><Check size={11}/> Aceptar</button></form>
@@ -130,7 +132,7 @@ export default async function CalendarPage() {
             <section className="crm-card rounded-2xl p-4">
               <div className="flex items-center gap-2"><Send size={14} className="text-secondary"/><h3 className="text-xs font-bold text-ink">Mis ofertas de cobertura</h3></div>
               <div className="mt-3 space-y-2">
-                {outgoingCoverage.slice(0,5).map((c:any)=><div key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-card px-3 py-2"><div><p className="text-[10px] font-semibold text-secondary">{c.absences?.start_date} → {c.absences?.end_date}</p><p className="text-[9px] text-muted">Oferta enviada</p></div><StatusBadge status={c.status}/></div>)}
+                {outgoingCoverage.slice(0,5).map((c:any)=><div key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-card px-3 py-2"><div><p className="text-[10px] font-semibold text-secondary">{fmtDate(c.absences?.start_date)} → {fmtDate(c.absences?.end_date)}</p><p className="text-[9px] text-muted">Oferta enviada</p></div><StatusBadge status={c.status}/></div>)}
               </div>
             </section>
           )}
