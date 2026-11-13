@@ -54,7 +54,7 @@ export function PendingFiltersBar({
         <label htmlFor="pending-max" className={labelClass}>Importe máx.</label>
         <input id="pending-max" name="maxAmount" inputMode="decimal" defaultValue={toInputDecimal(filters.maxAmount)} className={`${inputClass} w-24`} />
       </div>
-      <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+      <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
       {filtering && <Link href="/sales/pending" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
     </form>
     {filters.status && <p className="crm-help">Los grupos que no admiten ese estado aparecen vacíos.</p>}

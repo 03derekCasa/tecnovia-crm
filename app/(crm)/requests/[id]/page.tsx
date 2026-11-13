@@ -146,7 +146,7 @@ export default async function RequestDetailPage(
                       <p className="text-[10px] font-bold uppercase tracking-[.1em] text-muted">Crear / reutilizar por email</p>
                       <p className="mt-1 text-xs font-semibold text-ink">{leadName || "Posible cliente"}</p>
                       <p className="text-[10px] text-secondary">{request.lead_email || "Sin email"}</p>
-                      <button className="mt-3 inline-flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-[11px] font-semibold text-white hover:bg-[#2a2a31]">
+                      <button className="mt-3 inline-flex items-center gap-2 rounded-xl bg-ink px-3 py-2 text-[11px] font-semibold text-white hover:bg-ink-hover">
                         <UserPlus size={13} /> Añadir a contactos
                       </button>
                     </form>
@@ -343,7 +343,7 @@ export default async function RequestDetailPage(
                 </div>
                 <Link
                   href={`/sales/quotes/new?opportunityId=${opportunity.id}`}
-                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"
+                  className="inline-flex min-h-10 items-center gap-1.5 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"
                 >
                   <Plus size={13} aria-hidden="true" /> Crear presupuesto
                 </Link>

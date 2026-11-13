@@ -12,7 +12,7 @@ export default function CrmError({ error, reset }: { error: Error & { digest?: s
           <strong>Detalle:</strong> {error.message || "Error inesperado"}{error.digest ? ` · Código ${error.digest}` : ""}
         </div>
         <div className="mt-6 flex flex-wrap gap-2">
-          <button onClick={reset} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><RotateCcw size={14}/> Reintentar</button>
+          <button onClick={reset} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><RotateCcw size={14}/> Reintentar</button>
           <a href="/dashboard" className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card"><LayoutDashboard size={14}/> Ir al resumen</a>
         </div>
       </section>

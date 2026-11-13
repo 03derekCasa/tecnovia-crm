@@ -79,7 +79,7 @@ function LoginContent() {
                 </div>
               </div>
               {error && <p role="alert" className="crm-error rounded-xl bg-clay-50 px-3 py-2.5">{error}</p>}
-              <button type="submit" disabled={loading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-sm font-semibold text-white transition hover:bg-[#2a2a31] disabled:cursor-not-allowed disabled:opacity-60">
+              <button type="submit" disabled={loading} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-sm font-semibold text-white transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
                 {loading ? "Entrando…" : "Entrar"}<ArrowRight size={15} />
               </button>
               <p className="crm-help">Los campos marcados con * son obligatorios.</p>

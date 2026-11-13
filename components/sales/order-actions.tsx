@@ -46,7 +46,7 @@ export function OrderActions({ orderId, status, deliveredAt, canManageInvoices, 
           </Button>
         ))}
         {!cancelled && canManageInvoices && hasRemaining && (
-          <Link href={`/sales/orders/${orderId}/invoice`} className={`${linkClass} bg-ink text-white hover:bg-[#2a2a31]`}>
+          <Link href={`/sales/orders/${orderId}/invoice`} className={`${linkClass} bg-ink text-white hover:bg-ink-hover`}>
             <FilePlus2 size={14} /> Crear factura
           </Link>
         )}

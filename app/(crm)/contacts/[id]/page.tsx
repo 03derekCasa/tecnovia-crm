@@ -32,7 +32,7 @@ export default async function ContactDetailPage(props: { params: Promise<{ id: s
             <div className="flex flex-wrap gap-2">
               <Link href={`/contacts/${contact.id}/edit`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-white px-3.5 text-xs font-bold text-secondary hover:bg-card"><Pencil size={14}/> Editar</Link>
               <Link href={`/sales/customers/contact/${contact.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-white px-3.5 text-xs font-bold text-secondary hover:bg-card"><Receipt size={14}/> Ficha comercial</Link>
-              <a href={`mailto:${contact.email}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-ink px-3.5 text-xs font-bold text-white hover:bg-[#2a2a31]"><Mail size={14}/> Escribir email</a>
+              <a href={`mailto:${contact.email}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] bg-ink px-3.5 text-xs font-bold text-white hover:bg-ink-hover"><Mail size={14}/> Escribir email</a>
               {contact.phone && <a href={`tel:${contact.phone}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-white px-3.5 text-xs font-bold text-secondary hover:bg-card"><Phone size={14}/> Llamar</a>}
             </div>
           </div>

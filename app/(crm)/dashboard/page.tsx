@@ -49,7 +49,7 @@ async function AdminDashboard({ name }: { name: string }) {
     <div className="space-y-6">
       <section className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div><p className="text-[10px] font-bold uppercase tracking-[.16em] text-brand-600">Workspace</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink sm:text-[28px]">Buenos días{name ? `, ${name}` : ""}</h2><p className="mt-1 text-xs text-secondary">Ventas, solicitudes y equipo en una sola vista.</p></div>
-        <div className="flex flex-wrap gap-2"><Link href="/opportunities" className="inline-flex items-center gap-2 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-[#2a2a31]"><KanbanSquare size={14}/> Abrir pipeline</Link><Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-white px-3.5 py-2 text-xs font-semibold text-secondary shadow-sm hover:bg-card"><CalendarDays size={14}/> Calendario</Link></div>
+        <div className="flex flex-wrap gap-2"><Link href="/opportunities" className="inline-flex items-center gap-2 rounded-xl bg-ink px-3.5 py-2 text-xs font-semibold text-white hover:bg-ink-hover"><KanbanSquare size={14}/> Abrir pipeline</Link><Link href="/calendar" className="inline-flex items-center gap-2 rounded-xl border border-line-strong bg-white px-3.5 py-2 text-xs font-semibold text-secondary shadow-sm hover:bg-card"><CalendarDays size={14}/> Calendario</Link></div>
       </section>
 
       <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">

@@ -71,7 +71,7 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
           No eliges quién te cubre. Tu ausencia aparecerá al equipo y cualquier compañero disponible podrá ofrecerse voluntariamente.
         </div>
 
-        <button disabled={pending} className="w-full rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-[#2a2a31] disabled:cursor-not-allowed disabled:opacity-60">
+        <button disabled={pending} className="w-full rounded-xl bg-ink px-4 py-2.5 text-xs font-semibold text-white transition hover:bg-ink-hover disabled:cursor-not-allowed disabled:opacity-60">
           {pending ? "Enviando…" : "Enviar solicitud"}
         </button>
 

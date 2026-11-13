@@ -11,7 +11,7 @@ export default async function CompaniesPage(props: { searchParams: Promise<{ q?:
     <div className="space-y-5">
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div><p className="crm-kicker">Cuentas</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Empresas</h2><p className="mt-1 text-xs text-secondary">Directorio de cuentas con sus contactos y actividad comercial.</p></div>
-        <Link href="/companies/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15}/> Nueva empresa</Link>
+        <Link href="/companies/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><Plus size={15}/> Nueva empresa</Link>
       </header>
 
       <form className="crm-toolbar flex max-w-2xl items-center gap-2" role="search">

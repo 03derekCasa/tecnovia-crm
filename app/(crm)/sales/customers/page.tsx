@@ -29,7 +29,7 @@ export default async function CustomersPage(props: { searchParams: Promise<{ q?:
         <label htmlFor="customer-search" className="sr-only">Buscar clientes</label>
         <Search size={16} className="ml-1 text-muted" />
         <input id="customer-search" name="q" defaultValue={q} placeholder="Nombre, email o NIF" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-ink outline-none placeholder:text-muted" />
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Buscar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Buscar</button>
         {q && <Link href="/sales/customers" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 

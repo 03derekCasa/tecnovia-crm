@@ -20,7 +20,7 @@ export function SubmitButton({
   const formStatus = useFormStatus();
   const pending = pendingOverride ?? formStatus.pending;
   const styles = {
-    primary: "bg-ink text-white hover:bg-[#2a2a31]",
+    primary: "bg-ink text-white hover:bg-ink-hover",
     accent: "bg-brand-500 text-white hover:bg-brand-600",
     success: "bg-success-500 text-ink hover:bg-success-300",
     secondary: "border border-line-strong bg-white text-secondary hover:bg-card",

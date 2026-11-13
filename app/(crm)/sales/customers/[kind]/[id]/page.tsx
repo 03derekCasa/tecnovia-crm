@@ -246,7 +246,7 @@ export default async function CustomerRecordPage(
                     <td className={`${cell} tabular-nums`}>{formatDocumentDate(invoice.issue_date)}</td>
                     <td className={`${cellBox} tabular-nums ${status === "OVERDUE" ? "font-bold text-clay-700" : "text-secondary"}`}>{formatDocumentDate(invoice.due_date)}</td>
                     <td className={numberCell}>{formatMoney(invoice.total, invoice.currency)}</td>
-                    <td className={`${cellBox} text-right tabular-nums ${pending > 0 ? "font-bold text-secondary" : "text-muted"}`}>{formatMoney(pending, invoice.currency)}</td>
+                    <td className={`${cellBox} text-right tabular-nums ${pending > 0 ? "font-bold text-ink" : "text-muted"}`}>{formatMoney(pending, invoice.currency)}</td>
                     <td className={cell}><StatusBadge status={status} label={INVOICE_STATUS_LABELS[status]} /></td>
                   </tr>
                 );

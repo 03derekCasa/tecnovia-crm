@@ -43,7 +43,7 @@ export default async function PaymentsPage(
           <option value="">Todos los métodos</option>
           {METHODS.map((m) => <option key={m} value={m}>{PAYMENT_METHOD_LABELS[m]}</option>)}
         </select>
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
         {filtering && <Link href="/sales/payments" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 
@@ -54,7 +54,7 @@ export default async function PaymentsPage(
           description={filtering ? "Prueba con otras fechas u otro método." : "Los pagos se registran desde la ficha de cada factura."}
           action={
             filtering ? undefined : (
-              <Link href="/sales/invoices?status=RECEIVABLE" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]">Ver facturas pendientes de cobro</Link>
+              <Link href="/sales/invoices?status=RECEIVABLE" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover">Ver facturas pendientes de cobro</Link>
             )
           }
         />

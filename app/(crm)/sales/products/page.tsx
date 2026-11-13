@@ -29,7 +29,7 @@ export default async function ProductsPage(
   const filtering = Boolean(q || categoryId || status !== "active");
   const showCost = permissions.canViewCosts || permissions.canManageProducts;
   const newButton = permissions.canManageProducts && (
-    <Link href="/sales/products/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo producto</Link>
+    <Link href="/sales/products/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><Plus size={15} /> Nuevo producto</Link>
   );
 
   return (
@@ -57,7 +57,7 @@ export default async function ProductsPage(
         <select id="product-status" name="status" defaultValue={status} className="rounded-[9px] border border-line-strong bg-white px-2 py-2 text-xs text-secondary">
           {STATUSES.map((s) => <option key={s} value={s}>{STATUS_OPTIONS[s]}</option>)}
         </select>
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
         {filtering && <Link href="/sales/products" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 

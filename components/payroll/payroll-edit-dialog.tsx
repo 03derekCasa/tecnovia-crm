@@ -48,7 +48,7 @@ export function PayrollEditDialog({
             <button
               type="button"
               onClick={() => dialogRef.current?.close()}
-              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card text-secondary hover:bg-hover hover:text-ink"
+              className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-card text-secondary hover:bg-surface-hover hover:text-ink"
               aria-label="Cerrar edición"
             >
               <X size={15} />

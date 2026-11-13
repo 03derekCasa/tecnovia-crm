@@ -57,7 +57,7 @@ export function QuoteActions({ quoteId, status, order, pastValidity }: Props) {
           </>
         )}
         {order ? (
-          <Link href={`/sales/orders/${order.id}`} className={`${linkClass} bg-ink text-white hover:bg-[#2a2a31]`}>Ver pedido {order.number}</Link>
+          <Link href={`/sales/orders/${order.id}`} className={`${linkClass} bg-ink text-white hover:bg-ink-hover`}>Ver pedido {order.number}</Link>
         ) : (
           status === "ACCEPTED" && (
             <Button size="sm" disabled={pending} aria-busy={pending} onClick={confirm}>{pending ? "Confirmando…" : "Confirmar venta"}</Button>

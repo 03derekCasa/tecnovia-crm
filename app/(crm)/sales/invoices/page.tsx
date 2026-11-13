@@ -53,7 +53,7 @@ export default async function InvoicesPage(
         <input id="invoice-from" name="from" type="date" defaultValue={from} className="rounded-[9px] border border-line-strong bg-white px-2 py-1.5 text-xs text-secondary" />
         <label htmlFor="invoice-to" className="text-[10px] font-bold text-secondary">hasta</label>
         <input id="invoice-to" name="to" type="date" defaultValue={to} className="rounded-[9px] border border-line-strong bg-white px-2 py-1.5 text-xs text-secondary" />
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
         {filtering && <Link href="/sales/invoices" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 
@@ -64,7 +64,7 @@ export default async function InvoicesPage(
           description={filtering ? "Prueba con otra búsqueda, otro estado u otras fechas." : "Las facturas se emiten desde un pedido confirmado."}
           action={
             filtering ? undefined : (
-              <Link href="/sales/orders?status=TO_INVOICE" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]">Ver pedidos por facturar</Link>
+              <Link href="/sales/orders?status=TO_INVOICE" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover">Ver pedidos por facturar</Link>
             )
           }
         />

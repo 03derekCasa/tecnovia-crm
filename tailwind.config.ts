@@ -44,13 +44,17 @@ const config: Config = {
           700: "#8A5A05",
         },
         // Neutral palette, named as in V2_4_UX_DESIGN_SYSTEM.md section 7.
-        ink: "#111116",
+        ink: {
+          DEFAULT: "#111116",
+          // Hover shade of ink buttons; not in the design doc, taken from existing usage.
+          hover: "#2A2A31",
+        },
         secondary: "#55545F",
         muted: "#8A8996",
         canvas: "#EFEFE4",
         panel: "#FFFFFF",
         card: "#F4F4F8",
-        hover: "#E9E8F0",
+        "surface-hover": "#E9E8F0",
         line: {
           soft: "#E3E2EC",
           strong: "#D2D1DD",

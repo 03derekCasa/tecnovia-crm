@@ -43,7 +43,7 @@ export default async function OrdersPage(props: { searchParams: Promise<{ q?: Pa
           <option value="">Todos</option>
           {STATUS_FILTERS.map((s) => <option key={s} value={s}>{filterLabel(s)}</option>)}
         </select>
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
         {filtering && <Link href="/sales/orders" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 
@@ -54,7 +54,7 @@ export default async function OrdersPage(props: { searchParams: Promise<{ q?: Pa
           description={filtering ? "Prueba con otra búsqueda o cambia el estado." : "Los pedidos se crean al confirmar la venta de un presupuesto aceptado."}
           action={
             filtering ? undefined : (
-              <Link href="/sales/quotes" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]">Ver presupuestos</Link>
+              <Link href="/sales/quotes" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover">Ver presupuestos</Link>
             )
           }
         />

@@ -60,7 +60,7 @@ export default async function SalesHomePage() {
           icon={<FileText size={20} />}
           title="Todavía no hay datos de ventas"
           description="Cuando crees presupuestos, pedidos y facturas, aquí verás tus cifras y lo que requiere tu atención."
-          action={<Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo presupuesto</Link>}
+          action={<Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><Plus size={15} /> Nuevo presupuesto</Link>}
           secondaryAction={<Link href="/sales/products" className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Productos</Link>}
         />
       </div>

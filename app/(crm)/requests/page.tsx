@@ -39,7 +39,7 @@ export default async function RequestsPage(props: { searchParams: Promise<{ stat
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-muted"><SlidersHorizontal size={13}/> Estado</span>
           <select name="status" defaultValue={status || ""} className="crm-field min-h-9 w-auto py-0 text-[11px]"><option value="">Todos</option>{STATUSES.map(s=><option key={s.value} value={s.value}>{s.label}</option>)}</select>
-          <button type="submit" className="rounded-[9px] bg-ink px-3.5 py-2 text-xs font-bold text-white hover:bg-[#2a2a31]">Aplicar</button>
+          <button type="submit" className="rounded-[9px] bg-ink px-3.5 py-2 text-xs font-bold text-white hover:bg-ink-hover">Aplicar</button>
           {filtering && <Link href="/requests" className="rounded-[9px] px-3 py-2 text-xs font-bold text-secondary hover:bg-card">Limpiar</Link>}
         </div>
       </form>

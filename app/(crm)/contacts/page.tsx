@@ -15,14 +15,14 @@ export default async function ContactsPage(props: { searchParams: Promise<{ q?: 
           <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Contactos</h2>
           <p className="mt-1 text-xs text-secondary">Busca, filtra y abre la ficha completa de cada persona.</p>
         </div>
-        <Link href="/contacts/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15}/> Nuevo contacto</Link>
+        <Link href="/contacts/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><Plus size={15}/> Nuevo contacto</Link>
       </header>
 
       <form className="crm-toolbar flex max-w-2xl items-center gap-2" role="search">
         <label htmlFor="contact-search" className="sr-only">Buscar contactos</label>
         <Search size={16} className="ml-1 text-muted" />
         <input id="contact-search" name="q" defaultValue={searchParams.q} placeholder="Nombre, email, empresa o teléfono" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-ink outline-none placeholder:text-muted" />
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Buscar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Buscar</button>
         {searching && <Link href="/contacts" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 

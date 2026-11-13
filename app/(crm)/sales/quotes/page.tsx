@@ -22,7 +22,7 @@ export default async function QuotesPage(props: { searchParams: Promise<{ q?: Pa
   const today = madridToday();
   const filtering = Boolean(q || status);
   const newButton = (
-    <Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo presupuesto</Link>
+    <Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><Plus size={15} /> Nuevo presupuesto</Link>
   );
 
   return (
@@ -45,7 +45,7 @@ export default async function QuotesPage(props: { searchParams: Promise<{ q?: Pa
           <option value="">Todos</option>
           {STATUS_FILTERS.map((s) => <option key={s} value={s}>{filterLabel(s)}</option>)}
         </select>
-        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
         {filtering && <Link href="/sales/quotes" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 
