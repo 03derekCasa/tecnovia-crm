@@ -185,6 +185,36 @@ describe("sales migration section 1: permissions, settings, numbering, catalog",
     expect(emails).toEqual(["admin@test.dev", "cost@test.dev", "pm@test.dev", "seller@test.dev"]);
   });
 
+  it("runs the catalog and salespeople views with invoker rights", async () => {
+    const { rows } = await t.db.query<{ relname: string; reloptions: string[] | null }>(
+      "select relname, reloptions from pg_class where oid in ('public.products_catalog'::regclass, 'public.salespeople'::regclass) order by relname",
+    );
+    expect(rows).toEqual([
+      { relname: "products_catalog", reloptions: ["security_invoker=on"] },
+      { relname: "salespeople", reloptions: ["security_invoker=on"] },
+    ]);
+  });
+
+  it("keeps the definer functions behind the views in the unexposed private schema", async () => {
+    const { rows } = await t.db.query<{ proname: string; schema: string; prosecdef: boolean }>(
+      `select p.proname, n.nspname as schema, p.prosecdef from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+       where p.proname in ('products_catalog', 'salespeople') order by p.proname`,
+    );
+    expect(rows).toEqual([
+      { proname: "products_catalog", schema: "private", prosecdef: true },
+      { proname: "salespeople", schema: "private", prosecdef: true },
+    ]);
+  });
+
+  it("denies anon the private schema and its catalog functions", async () => {
+    const { rows } = await t.db.query<{ usage: boolean; catalog: boolean; salespeople: boolean }>(
+      `select has_schema_privilege('anon', 'private', 'usage') as usage,
+              has_function_privilege('anon', 'private.products_catalog()', 'execute') as catalog,
+              has_function_privilege('anon', 'private.salespeople()', 'execute') as salespeople`,
+    );
+    expect(rows[0]).toEqual({ usage: false, catalog: false, salespeople: false });
+  });
+
   it("keeps document_sequences closed to authenticated users", async () => {
     expect(await count(admin, "public.document_sequences")).toBe(0);
   });
