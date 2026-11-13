@@ -20,12 +20,12 @@ export function SalesPermissionsForm({ action, initial }: { action: (formData: F
         <h3 className="crm-form-title">Permisos de ventas</h3>
         <p className="crm-form-copy">Los administradores ya tienen todos los permisos de ventas.</p>
         <div className="mt-4 space-y-3">
-          <label className="flex items-center gap-2 text-xs font-semibold text-[#111116]" htmlFor="salesEnabled">
+          <label className="flex items-center gap-2 text-xs font-semibold text-ink" htmlFor="salesEnabled">
             <input id="salesEnabled" type="checkbox" name="salesEnabled" checked={salesEnabled} onChange={(e) => setSalesEnabled(e.target.checked)} />
             Puede vender
           </label>
           {DEPENDENT.map(({ name, label }) => (
-            <label key={name} className="flex items-center gap-2 text-xs font-semibold text-[#111116]" htmlFor={name}>
+            <label key={name} className="flex items-center gap-2 text-xs font-semibold text-ink" htmlFor={name}>
               <input id={name} type="checkbox" name={name} defaultChecked={initial[name]} disabled={!salesEnabled} />
               {label}
             </label>
@@ -33,7 +33,7 @@ export function SalesPermissionsForm({ action, initial }: { action: (formData: F
           <p className="crm-help">Los demás permisos solo se aplican si &quot;Puede vender&quot; está activado.</p>
         </div>
       </section>
-      <div className="mt-6 flex justify-end border-t border-[#E3E2EC] pt-5"><SubmitButton pendingText="Guardando permisos…"><Save size={14} /> Guardar permisos</SubmitButton></div>
+      <div className="mt-6 flex justify-end border-t border-line-soft pt-5"><SubmitButton pendingText="Guardando permisos…"><Save size={14} /> Guardar permisos</SubmitButton></div>
     </form>
   );
 }

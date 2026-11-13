@@ -38,7 +38,7 @@ const KINDS: readonly CustomerKind[] = ["contact", "company"];
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="crm-card overflow-hidden rounded-2xl">
-      <div className="border-b border-[#E3E2EC] px-5 py-3.5"><h3 className="text-xs font-bold text-[#111116]">{title}</h3></div>
+      <div className="border-b border-line-soft px-5 py-3.5"><h3 className="text-xs font-bold text-ink">{title}</h3></div>
       {children}
     </section>
   );
@@ -47,8 +47,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 function Empty({ title, description }: { title: string; description: string }) {
   return (
     <div className="px-5 py-12 text-center">
-      <p className="text-xs font-bold text-[#111116]">{title}</p>
-      <p className="mt-1 text-[10px] text-[#8A8996]">{description}</p>
+      <p className="text-xs font-bold text-ink">{title}</p>
+      <p className="mt-1 text-[10px] text-muted">{description}</p>
     </div>
   );
 }
@@ -58,22 +58,24 @@ function Table({ heads, children }: { heads: string[]; children: ReactNode }) {
   return (
     <div className="overflow-x-auto">
       <table className="w-full min-w-[640px] text-left">
-        <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+        <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
           <tr>
             {heads.map((h) => (
               <th key={h} className={`px-4 py-3 first:px-5 last:px-5 ${h.startsWith(">") ? "text-right" : ""}`}>{h.replace(/^>/, "")}</th>
             ))}
           </tr>
         </thead>
-        <tbody className="divide-y divide-[#E3E2EC]">{children}</tbody>
+        <tbody className="divide-y divide-line-soft">{children}</tbody>
       </table>
     </div>
   );
 }
 
-const cell = "px-4 py-3 text-xs text-[#55545F] first:px-5 last:px-5";
+// Cells that switch text colour start from cellBox so only one text colour class applies.
+const cellBox = "px-4 py-3 text-xs first:px-5 last:px-5";
+const cell = `${cellBox} text-secondary`;
 const numberCell = `${cell} text-right tabular-nums`;
-const linkCell = "px-4 py-3 text-xs font-bold text-[#111116] first:px-5";
+const linkCell = "px-4 py-3 text-xs font-bold text-ink first:px-5";
 
 export default async function CustomerRecordPage(
   props: {
@@ -115,12 +117,12 @@ export default async function CustomerRecordPage(
               <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-brand-700">{kind === "company" ? <Building2 size={23} /> : <UserRound size={23} />}</span>
               <div>
                 <p className="crm-kicker">Ficha comercial · {kind === "company" ? "Empresa" : "Contacto"}</p>
-                <h2 className="mt-1 text-xl font-bold tracking-[-.035em] text-[#111116]">{customer.name}</h2>
-                {customer.subtitle && <p className="mt-1 text-xs text-[#55545F]">{customer.subtitle}</p>}
+                <h2 className="mt-1 text-xl font-bold tracking-[-.035em] text-ink">{customer.name}</h2>
+                {customer.subtitle && <p className="mt-1 text-xs text-secondary">{customer.subtitle}</p>}
               </div>
             </div>
             {permissions.isAdmin && (
-              <Link href={`/${kind === "company" ? "companies" : "contacts"}/${customer.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3.5 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">
+              <Link href={`/${kind === "company" ? "companies" : "contacts"}/${customer.id}`} className="inline-flex min-h-10 items-center gap-2 rounded-[10px] border border-line-strong bg-white px-3.5 text-xs font-bold text-secondary hover:bg-card">
                 Ver ficha de {kind === "company" ? "empresa" : "contacto"}
               </Link>
             )}
@@ -146,23 +148,23 @@ export default async function CustomerRecordPage(
       {tab === "resumen" && (
         <Section title="Datos del cliente">
           <dl className="grid grid-cols-1 gap-4 p-5 text-xs sm:grid-cols-2">
-            <div className="flex gap-3"><Mail size={15} className="mt-0.5 text-[#8A8996]" /><div><dt className="text-[10px] text-[#8A8996]">Email</dt><dd className="font-medium text-[#55545F]">{customer.email || "—"}</dd></div></div>
-            <div className="flex gap-3"><Phone size={15} className="mt-0.5 text-[#8A8996]" /><div><dt className="text-[10px] text-[#8A8996]">Teléfono</dt><dd className="font-medium text-[#55545F]">{customer.phone || "—"}</dd></div></div>
+            <div className="flex gap-3"><Mail size={15} className="mt-0.5 text-muted" /><div><dt className="text-[10px] text-muted">Email</dt><dd className="font-medium text-secondary">{customer.email || "—"}</dd></div></div>
+            <div className="flex gap-3"><Phone size={15} className="mt-0.5 text-muted" /><div><dt className="text-[10px] text-muted">Teléfono</dt><dd className="font-medium text-secondary">{customer.phone || "—"}</dd></div></div>
             {kind === "company" ? (
               <>
-                <div><dt className="text-[10px] text-[#8A8996]">NIF</dt><dd className="font-medium text-[#55545F]">{customer.taxId || "—"}</dd></div>
-                <div><dt className="text-[10px] text-[#8A8996]">Contactos incluidos</dt><dd className="font-medium text-[#55545F]">{customer.contactCount}</dd></div>
+                <div><dt className="text-[10px] text-muted">NIF</dt><dd className="font-medium text-secondary">{customer.taxId || "—"}</dd></div>
+                <div><dt className="text-[10px] text-muted">Contactos incluidos</dt><dd className="font-medium text-secondary">{customer.contactCount}</dd></div>
               </>
             ) : (
               <div>
-                <dt className="text-[10px] text-[#8A8996]">Empresa</dt>
-                <dd className="font-medium text-[#55545F]">
+                <dt className="text-[10px] text-muted">Empresa</dt>
+                <dd className="font-medium text-secondary">
                   {customer.company ? <Link href={`/sales/customers/company/${customer.company.id}`} className="hover:underline">{customer.company.name}</Link> : "—"}
                 </dd>
               </div>
             )}
           </dl>
-          <p className="border-t border-[#E3E2EC] px-5 py-3 text-[10px] text-[#8A8996]">
+          <p className="border-t border-line-soft px-5 py-3 text-[10px] text-muted">
             {kind === "company" ? "Las cifras incluyen los documentos de la empresa y los de sus contactos." : "Las cifras incluyen solo los documentos de este contacto."}
           </p>
         </Section>
@@ -242,9 +244,9 @@ export default async function CustomerRecordPage(
                   <tr key={invoice.id} className="crm-table-row">
                     <td className={linkCell}><Link href={`/sales/invoices/${invoice.id}`} className="hover:underline">{invoice.number}</Link></td>
                     <td className={`${cell} tabular-nums`}>{formatDocumentDate(invoice.issue_date)}</td>
-                    <td className={`${cell} tabular-nums ${status === "OVERDUE" ? "font-bold text-clay-700" : ""}`}>{formatDocumentDate(invoice.due_date)}</td>
+                    <td className={`${cellBox} tabular-nums ${status === "OVERDUE" ? "font-bold text-clay-700" : "text-secondary"}`}>{formatDocumentDate(invoice.due_date)}</td>
                     <td className={numberCell}>{formatMoney(invoice.total, invoice.currency)}</td>
-                    <td className={`${numberCell} ${pending > 0 ? "font-bold text-[#111116]" : "text-[#8A8996]"}`}>{formatMoney(pending, invoice.currency)}</td>
+                    <td className={`${cellBox} text-right tabular-nums ${pending > 0 ? "font-bold text-ink" : "text-muted"}`}>{formatMoney(pending, invoice.currency)}</td>
                     <td className={cell}><StatusBadge status={status} label={INVOICE_STATUS_LABELS[status]} /></td>
                   </tr>
                 );
@@ -264,13 +266,13 @@ export default async function CustomerRecordPage(
                 const voided = Boolean(payment.voided_at);
                 return (
                   <tr key={payment.id} className="crm-table-row">
-                    <td className={`${cell} tabular-nums ${voided ? "text-[#8A8996] line-through" : ""}`}>{formatDocumentDate(payment.payment_date)}</td>
+                    <td className={`${cellBox} tabular-nums ${voided ? "text-muted line-through" : "text-secondary"}`}>{formatDocumentDate(payment.payment_date)}</td>
                     <td className={linkCell}><Link href={`/sales/invoices/${payment.invoice.id}`} className="hover:underline">{payment.invoice.number}</Link></td>
-                    <td className={`${cell} ${voided ? "text-[#8A8996] line-through" : ""}`}>{PAYMENT_METHOD_LABELS[payment.payment_method]}</td>
+                    <td className={`${cellBox} ${voided ? "text-muted line-through" : "text-secondary"}`}>{PAYMENT_METHOD_LABELS[payment.payment_method]}</td>
                     <td className={numberCell}>
                       <span className="inline-flex items-center gap-2">
                         {voided && <StatusBadge status="CANCELLED" label="Anulado" />}
-                        <span className={`font-bold ${voided ? "text-[#8A8996] line-through" : "text-[#111116]"}`}>{formatMoney(payment.amount, payment.invoice.currency)}</span>
+                        <span className={`font-bold ${voided ? "text-muted line-through" : "text-ink"}`}>{formatMoney(payment.amount, payment.invoice.currency)}</span>
                       </span>
                     </td>
                   </tr>
@@ -286,11 +288,11 @@ export default async function CustomerRecordPage(
           {notes.length === 0 ? (
             <Empty title="Sin notas" description="Las notas internas del cliente y de sus oportunidades aparecerán aquí." />
           ) : (
-            <ul className="divide-y divide-[#E3E2EC]">
+            <ul className="divide-y divide-line-soft">
               {notes.map((note, index) => (
                 <li key={index} className="px-5 py-4">
-                  <p className="text-[10px] font-bold text-[#8A8996]">{note.href ? <Link href={note.href} className="hover:underline">{note.source}</Link> : note.source}</p>
-                  <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-[#55545F]">{note.text}</p>
+                  <p className="text-[10px] font-bold text-muted">{note.href ? <Link href={note.href} className="hover:underline">{note.source}</Link> : note.source}</p>
+                  <p className="mt-1 whitespace-pre-wrap text-xs leading-5 text-secondary">{note.text}</p>
                 </li>
               ))}
             </ul>

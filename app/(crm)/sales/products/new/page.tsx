@@ -13,8 +13,8 @@ export default async function NewProductPage() {
       <Breadcrumbs items={[{ label: "Productos", href: "/sales/products" }, { label: "Nuevo producto" }]} />
       <header>
         <p className="crm-kicker">Catálogo</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Nuevo producto</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Define precio, IVA y stock para poder añadirlo a presupuestos.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Nuevo producto</h2>
+        <p className="mt-1 text-xs text-secondary">Define precio, IVA y stock para poder añadirlo a presupuestos.</p>
       </header>
       <ProductForm categories={categories} defaultTaxRate={settings.default_tax_rate} />
     </div>

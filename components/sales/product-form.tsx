@@ -124,7 +124,7 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
               </div>
               {errors.categoryId && <p className="crm-error">{errors.categoryId}</p>}
               {newCategory !== null && (
-                <div className="mt-2 flex flex-wrap items-start gap-2 rounded-xl bg-[#F4F4F8] p-3">
+                <div className="mt-2 flex flex-wrap items-start gap-2 rounded-xl bg-card p-3">
                   <div className="min-w-[200px] flex-1">
                     <label className="sr-only" htmlFor="new-category-name">Nombre de la nueva categoría</label>
                     <input
@@ -171,8 +171,8 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
           <h3 className="crm-form-title">Stock</h3>
           <p className="crm-form-copy">Desactiva el control de stock para servicios o productos bajo pedido.</p>
           <div className="mt-4 space-y-4">
-            <label className="flex items-center gap-2 text-xs font-semibold text-[#111116]">
-              <input type="checkbox" name="trackStock" defaultChecked={product?.track_stock ?? true} className="h-4 w-4 rounded border-[#D2D1DD]" />
+            <label className="flex items-center gap-2 text-xs font-semibold text-ink">
+              <input type="checkbox" name="trackStock" defaultChecked={product?.track_stock ?? true} className="h-4 w-4 rounded border-line-strong" />
               Controlar stock
             </label>
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -182,8 +182,8 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
           </div>
         </section>
 
-        <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-[#E3E2EC] pt-5">
-          <Link href="/sales/products" className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
+        <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-line-soft pt-5">
+          <Link href="/sales/products" className="inline-flex min-h-10 items-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Cancelar</Link>
           <SubmitButton pending={isPending} pendingText={product ? "Guardando…" : "Creando producto…"}>{product ? "Guardar cambios" : "Crear producto"}</SubmitButton>
         </div>
       </form>
@@ -192,11 +192,11 @@ export function ProductForm({ product, categories: initialCategories, defaultTax
         <section className="rounded-2xl border border-clay-100 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="text-xs font-bold text-[#111116]">Zona de peligro</h3>
-              <p className="mt-1 flex items-center gap-2 text-xs text-[#55545F]">
+              <h3 className="text-xs font-bold text-ink">Zona de peligro</h3>
+              <p className="mt-1 flex items-center gap-2 text-xs text-secondary">
                 Estado actual: <StatusBadge status={product.active ? "ACTIVE" : "INACTIVE"} label={product.active ? "Activo" : "Inactivo"} />
               </p>
-              <p className="mt-1 text-xs text-[#55545F]">Los productos no se eliminan: se desactivan y dejan de ofrecerse en nuevos documentos.</p>
+              <p className="mt-1 text-xs text-secondary">Los productos no se eliminan: se desactivan y dejan de ofrecerse en nuevos documentos.</p>
             </div>
             <ConfirmDialog
               trigger={<Button type="button" variant={product.active ? "danger" : "secondary"}>{product.active ? "Desactivar producto" : "Reactivar producto"}</Button>}

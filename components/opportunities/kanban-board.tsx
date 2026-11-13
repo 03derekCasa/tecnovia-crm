@@ -18,7 +18,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 
 const STAGES = [
-  { id: "NEW", label: "Nueva", tint: "bg-[#111116]", bar: "bg-[#111116]" },
+  { id: "NEW", label: "Nueva", tint: "bg-ink", bar: "bg-ink" },
   { id: "QUALIFIED", label: "Cualificada", tint: "bg-brand-500", bar: "bg-brand-500" },
   { id: "PROPOSITION", label: "Propuesta", tint: "bg-attention-500", bar: "bg-attention-500" },
   { id: "WON", label: "Ganada", tint: "bg-success-700", bar: "bg-success-700" },
@@ -131,16 +131,16 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
   return (
     <div className="space-y-4">
       <div className="crm-card flex flex-col gap-3 rounded-2xl p-3 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-[#F4F4F8] px-3 lg:max-w-xl">
-          <Search size={15} className="text-[#8A8996]" />
+        <div className="flex min-w-0 flex-1 items-center gap-2 rounded-xl bg-card px-3 lg:max-w-xl">
+          <Search size={15} className="text-muted" />
           <input
             value={query}
             onChange={e => setQuery(e.target.value)}
             placeholder="Buscar oportunidad, empresa, contacto o nota…"
-            className="min-w-0 flex-1 bg-transparent py-2.5 text-xs outline-none placeholder:text-[#8A8996]"
+            className="min-w-0 flex-1 bg-transparent py-2.5 text-xs outline-none placeholder:text-muted"
           />
         </div>
-        <div className="flex items-center gap-2 text-[10px] text-[#8A8996]">
+        <div className="flex items-center gap-2 text-[10px] text-muted">
           <Sparkles size={13} className="text-brand-600" />
           Arrastra para mover · Haz clic para abrir el detalle completo
         </div>
@@ -158,7 +158,7 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                 onDragOver={e => e.preventDefault()}
                 onDrop={() => draggingId && move(draggingId, stage.id)}
                 className={clsx(
-                  "min-h-[560px] rounded-2xl border border-[#D2D1DD] bg-[#F4F4F8] p-2.5 transition-colors",
+                  "min-h-[560px] rounded-2xl border border-line-strong bg-card p-2.5 transition-colors",
                   draggingId && "hover:border-brand-200 hover:bg-brand-50/30"
                 )}
               >
@@ -167,14 +167,14 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                     <div>
                       <div className="flex items-center gap-2">
                         <span className={clsx("h-2 w-2 rounded-full", stage.tint)} />
-                        <h3 className="text-xs font-bold text-[#111116]">{stage.label}</h3>
-                        <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-[#55545F]">{stageItems.length}</span>
+                        <h3 className="text-xs font-bold text-ink">{stage.label}</h3>
+                        <span className="rounded-full bg-white px-2 py-0.5 text-[9px] font-bold text-secondary">{stageItems.length}</span>
                       </div>
-                      <p className="mt-1.5 text-[10px] text-[#8A8996]">Ingresos esperados</p>
+                      <p className="mt-1.5 text-[10px] text-muted">Ingresos esperados</p>
                     </div>
-                    <p className="text-[11px] font-bold text-[#55545F]">{formatMoney(stageTotal)}</p>
+                    <p className="text-[11px] font-bold text-secondary">{formatMoney(stageTotal)}</p>
                   </div>
-                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#E3E2EC]">
+                  <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-line-soft">
                     <div
                       className={clsx("h-full rounded-full", stage.bar)}
                       style={{ width: `${Math.min(100, Math.max(14, stageItems.length * 18))}%` }}
@@ -209,7 +209,7 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                         }, 180);
                       }}
                       className={clsx(
-                        "group rounded-xl border border-[#D2D1DD] bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,.03)] transition-all hover:-translate-y-0.5 hover:border-[#D2D1DD] hover:shadow-soft",
+                        "group rounded-xl border border-line-strong bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,.03)] transition-all hover:-translate-y-0.5 hover:border-line-strong hover:shadow-soft",
                         item.request_id ? "cursor-pointer focus:outline-none focus:ring-2 focus:ring-brand-200" : "cursor-grab",
                         draggingId === item.id && "opacity-50",
                         (saving === item.id || deleting === item.id) && "animate-pulse"
@@ -217,8 +217,8 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                     >
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
-                          <h4 className="truncate text-xs font-bold text-[#111116]">{item.title}</h4>
-                          <p className="mt-1 text-sm font-bold tracking-[-.02em] text-[#55545F]">{formatMoney(item.value, item.currency)}</p>
+                          <h4 className="truncate text-xs font-bold text-ink">{item.title}</h4>
+                          <p className="mt-1 text-sm font-bold tracking-[-.02em] text-secondary">{formatMoney(item.value, item.currency)}</p>
                         </div>
                         <div className="flex shrink-0 items-center gap-1">
                           <span onClick={event => event.stopPropagation()} onMouseDown={event => event.stopPropagation()}>
@@ -234,31 +234,31 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                                   disabled={deleting === item.id}
                                   title="Eliminar oportunidad"
                                   aria-label={`Eliminar ${item.title}`}
-                                  className="grid h-7 w-7 place-items-center rounded-lg text-[#8A8996] transition hover:bg-clay-50 hover:text-clay-700 disabled:opacity-50"
+                                  className="grid h-7 w-7 place-items-center rounded-lg text-muted transition hover:bg-clay-50 hover:text-clay-700 disabled:opacity-50"
                                 >
                                   <Trash2 size={13} />
                                 </button>
                               }
                             />
                           </span>
-                          <GripVertical size={15} className="text-[#8A8996] transition-colors group-hover:text-[#55545F]" />
+                          <GripVertical size={15} className="text-muted transition-colors group-hover:text-secondary" />
                         </div>
                       </div>
 
-                      <div className="mt-3 space-y-1.5 text-[10px] text-[#55545F]">
+                      <div className="mt-3 space-y-1.5 text-[10px] text-secondary">
                         <p className="flex items-center gap-1.5">
-                          <Building2 size={11} className="text-[#8A8996]" />
+                          <Building2 size={11} className="text-muted" />
                           {item.companies?.name || "Sin empresa"}
                         </p>
                         <p className="flex items-center gap-1.5">
-                          <UserRound size={11} className="text-[#8A8996]" />
+                          <UserRound size={11} className="text-muted" />
                           {item.contacts
                             ? `${item.contacts.first_name || ""} ${item.contacts.last_name || ""}`.trim() || item.contacts.email
                             : "Sin contacto"}
                         </p>
                         {item.expected_close_date && (
                           <p className="flex items-center gap-1.5">
-                            <CalendarDays size={11} className="text-[#8A8996]" />
+                            <CalendarDays size={11} className="text-muted" />
                             Cierre {new Date(item.expected_close_date).toLocaleDateString("es-ES")}
                           </p>
                         )}
@@ -269,16 +269,16 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                         )}
                       </div>
 
-                      <div className="mt-3 flex items-center justify-between border-t border-[#E3E2EC] pt-2.5">
+                      <div className="mt-3 flex items-center justify-between border-t border-line-soft pt-2.5">
                         <div className="flex items-center gap-2">
-                          <span className="rounded-full bg-[#F4F4F8] px-2 py-1 text-[9px] font-bold text-[#55545F]">{item.probability}% prob.</span>
+                          <span className="rounded-full bg-card px-2 py-1 text-[9px] font-bold text-secondary">{item.probability}% prob.</span>
                           {item.request_id && (
                             <span className="inline-flex items-center gap-1 text-[9px] font-bold text-brand-600 opacity-70 transition group-hover:opacity-100">
                               Abrir <ArrowUpRight size={10} />
                             </span>
                           )}
                         </div>
-                        <span className="grid h-6 w-6 place-items-center rounded-lg bg-[#111116] text-[8px] font-bold text-white">
+                        <span className="grid h-6 w-6 place-items-center rounded-lg bg-ink text-[8px] font-bold text-white">
                           {(item.owner?.first_name?.[0] || item.owner?.email?.[0] || "T").toUpperCase()}
                         </span>
                       </div>
@@ -286,7 +286,7 @@ export function KanbanBoard({ initialItems }: { initialItems: Opportunity[] }) {
                   ))}
 
                   {stageItems.length === 0 && (
-                    <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-[#D2D1DD] bg-white px-4 text-center text-[10px] text-[#8A8996]">
+                    <div className="grid min-h-28 place-items-center rounded-xl border border-dashed border-line-strong bg-white px-4 text-center text-[10px] text-muted">
                       Suelta una oportunidad aquí
                     </div>
                   )}

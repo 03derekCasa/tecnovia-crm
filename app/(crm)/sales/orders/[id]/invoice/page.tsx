@@ -30,8 +30,8 @@ export default async function NewInvoiceFromOrderPage(props: { params: Promise<{
       />
       <header>
         <p className="crm-kicker">Facturación</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Nueva factura del pedido {order.number}</h2>
-        <p className="mt-1 text-xs text-[#55545F]">{order.customer_name || "—"} · Factura todo lo pendiente o solo una parte de cada línea.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Nueva factura del pedido {order.number}</h2>
+        <p className="mt-1 text-xs text-secondary">{order.customer_name || "—"} · Factura todo lo pendiente o solo una parte de cada línea.</p>
       </header>
       <InvoiceFromOrderForm
         orderId={order.id}

@@ -12,27 +12,27 @@ export default async function MyProfilePage() {
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
-      <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Mis datos</h2><p className="mt-1 text-xs text-[#55545F]">Consulta tus datos laborales, mantén actualizada tu información personal y configura tu firma.</p></div>
+      <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Mis datos</h2><p className="mt-1 text-xs text-secondary">Consulta tus datos laborales, mantén actualizada tu información personal y configura tu firma.</p></div>
       <EntryTabs entry="my-profile" />
 
       <section className="crm-card rounded-2xl p-5 sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-4">
-            {profile.avatar_url ? <img src={profile.avatar_url} alt={`Foto de ${fullName}`} className="h-14 w-14 rounded-2xl object-cover ring-1 ring-[#E3E2EC]"/> : <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-sm font-black text-brand-700">{(profile.first_name?.[0] || profile.email?.[0] || "U").toUpperCase()}</span>}
-            <div><h3 className="text-lg font-bold tracking-[-.03em] text-[#111116]">{fullName}</h3><p className="mt-1 text-xs text-[#55545F]">{profile.job_title || "Empleado"}{profile.department ? ` · ${profile.department}` : ""}</p></div>
+            {profile.avatar_url ? <img src={profile.avatar_url} alt={`Foto de ${fullName}`} className="h-14 w-14 rounded-2xl object-cover ring-1 ring-line-soft"/> : <span className="grid h-14 w-14 place-items-center rounded-2xl bg-brand-50 text-sm font-black text-brand-700">{(profile.first_name?.[0] || profile.email?.[0] || "U").toUpperCase()}</span>}
+            <div><h3 className="text-lg font-bold tracking-[-.03em] text-ink">{fullName}</h3><p className="mt-1 text-xs text-secondary">{profile.job_title || "Empleado"}{profile.department ? ` · ${profile.department}` : ""}</p></div>
           </div>
-          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-[#F4F4F8] px-2.5 py-1 text-[9px] font-bold text-[#55545F]">{profile.role === "ADMIN" ? <ShieldCheck size={11}/> : <UserRound size={11}/>} {profile.role === "ADMIN" ? "Administrador" : "Empleado"}</span>
+          <span className="inline-flex w-fit items-center gap-1.5 rounded-full bg-card px-2.5 py-1 text-[9px] font-bold text-secondary">{profile.role === "ADMIN" ? <ShieldCheck size={11}/> : <UserRound size={11}/>} {profile.role === "ADMIN" ? "Administrador" : "Empleado"}</span>
         </div>
       </section>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-[.7fr_1.3fr]">
         <section className="crm-card rounded-2xl p-5">
-          <div className="flex items-center gap-2"><BriefcaseBusiness size={15} className="text-brand-700"/><h3 className="text-xs font-bold text-[#111116]">Datos laborales</h3></div>
+          <div className="flex items-center gap-2"><BriefcaseBusiness size={15} className="text-brand-700"/><h3 className="text-xs font-bold text-ink">Datos laborales</h3></div>
           <dl className="mt-4 space-y-3 text-xs">
-            <div><dt className="text-[10px] text-[#8A8996]">Email corporativo</dt><dd className="font-semibold text-[#55545F]">{profile.email}</dd></div>
-            <div><dt className="text-[10px] text-[#8A8996]">Puesto</dt><dd className="font-semibold text-[#55545F]">{profile.job_title || "—"}</dd></div>
-            <div><dt className="text-[10px] text-[#8A8996]">Departamento</dt><dd className="font-semibold text-[#55545F]">{profile.department || "—"}</dd></div>
-            <div><dt className="text-[10px] text-[#8A8996]">Fecha de alta</dt><dd className="font-semibold text-[#55545F]">{profile.start_date || "—"}</dd></div>
+            <div><dt className="text-[10px] text-muted">Email corporativo</dt><dd className="font-semibold text-secondary">{profile.email}</dd></div>
+            <div><dt className="text-[10px] text-muted">Puesto</dt><dd className="font-semibold text-secondary">{profile.job_title || "—"}</dd></div>
+            <div><dt className="text-[10px] text-muted">Departamento</dt><dd className="font-semibold text-secondary">{profile.department || "—"}</dd></div>
+            <div><dt className="text-[10px] text-muted">Fecha de alta</dt><dd className="font-semibold text-secondary">{profile.start_date || "—"}</dd></div>
           </dl>
         </section>
 
@@ -48,7 +48,7 @@ export default async function MyProfilePage() {
             <div><label className="crm-label" htmlFor="me-postalCode">Código postal</label><input id="me-postalCode" name="postalCode" defaultValue={profile.postal_code || ""} className="crm-field"/></div>
             <div><label className="crm-label" htmlFor="me-country">País</label><input id="me-country" name="country" defaultValue={profile.country || ""} className="crm-field"/></div>
           </div>
-          <div className="mt-6 border-t border-[#E3E2EC] pt-5"><SubmitButton pendingText="Guardando tus datos…"><Save size={14}/> Guardar mis datos</SubmitButton></div>
+          <div className="mt-6 border-t border-line-soft pt-5"><SubmitButton pendingText="Guardando tus datos…"><Save size={14}/> Guardar mis datos</SubmitButton></div>
         </form>
       </div>
 

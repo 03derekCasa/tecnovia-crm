@@ -11,7 +11,7 @@ const ICONS: Record<(typeof PRIORITY_LEVELS)[number], typeof CircleAlert> = {
   LOW: CircleAlert,
 };
 
-const TONE_COLORS = { clay: "text-clay-600", attention: "text-attention-600", neutral: "text-[#8A8996]" };
+const TONE_COLORS = { clay: "text-clay-600", attention: "text-attention-600", neutral: "text-muted" };
 
 export function PriorityLabel({ level }: { level: ResolvedPriority["priority"] }) {
   const { label, tone } = PRIORITY_DISPLAY[level];
@@ -28,8 +28,8 @@ export function PriorityRow({ priority }: { priority: ResolvedPriority }) {
   return (
     <li className="py-3">
       <PriorityLabel level={priority.priority} />
-      <p className="mt-1 text-xs font-bold text-[#111116]">{priority.title}</p>
-      <p className="text-xs text-[#55545F]">{priority.description}</p>
+      <p className="mt-1 text-xs font-bold text-ink">{priority.title}</p>
+      <p className="text-xs text-secondary">{priority.description}</p>
       {isInternalPath(priority.url) && priority.entity_type && (
         <Link href={priority.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
           {ENTITY_LINK_LABEL[priority.entity_type]}

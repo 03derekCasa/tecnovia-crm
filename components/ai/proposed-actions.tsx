@@ -20,29 +20,29 @@ function ActionForm({ action, today }: { action: ProposalView; today: string }) 
 
 /** The briefing's proposed actions: pending ones can be edited and approved or dismissed; decided ones show the outcome. */
 export function ProposedActions({ actions, today }: { actions: ProposalView[]; today: string }) {
-  if (actions.length === 0) return <p className="py-4 text-center text-xs text-[#8A8996]">Este briefing no propone acciones.</p>;
+  if (actions.length === 0) return <p className="py-4 text-center text-xs text-muted">Este briefing no propone acciones.</p>;
   // Pending actions first; the sort is stable, so each group keeps its order.
   const ordered = [...actions].sort((a, b) => Number(b.status === "PROPOSED") - Number(a.status === "PROPOSED"));
   return (
-    <ul className="divide-y divide-[#E3E2EC]">
+    <ul className="divide-y divide-line-soft">
       {ordered.map((action) => {
         const Icon = ACTION_ICON[action.type];
         const pending = action.status === "PROPOSED";
         return (
           <li key={action.id} className="py-4">
             <div className="flex flex-wrap items-start gap-3">
-              <Icon size={16} className={`mt-0.5 shrink-0 ${pending ? "text-brand-700" : "text-[#8A8996]"}`} aria-hidden="true" />
+              <Icon size={16} className={`mt-0.5 shrink-0 ${pending ? "text-brand-700" : "text-muted"}`} aria-hidden="true" />
               <div className="min-w-0 flex-1">
-                <p className="text-[10px] font-bold uppercase tracking-wide text-[#8A8996]">{ACTION_TYPE_LABEL[action.type]}</p>
-                <p className="text-xs font-bold text-[#111116]">{action.title}</p>
-                <p className="text-xs text-[#55545F]">{action.reason}</p>
+                <p className="text-[10px] font-bold uppercase tracking-wide text-muted">{ACTION_TYPE_LABEL[action.type]}</p>
+                <p className="text-xs font-bold text-ink">{action.title}</p>
+                <p className="text-xs text-secondary">{action.reason}</p>
                 {isInternalPath(action.url) && action.entity_type && (
                   <Link href={action.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
                     {ENTITY_LINK_LABEL[action.entity_type]}
                   </Link>
                 )}
                 {!pending && (
-                  <p className="mt-1 text-[11px] text-[#8A8996]">
+                  <p className="mt-1 text-[11px] text-muted">
                     {decisionLabel(action, action.decided_by_name)}
                     {action.status === "DISMISSED" && action.result?.reason ? ` · Motivo: ${action.result.reason}` : ""}
                   </p>

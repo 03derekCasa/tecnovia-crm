@@ -19,7 +19,7 @@ export function GenerateBriefingButton({ hasToday }: { hasToday: boolean }) {
       onClick={generate}
       disabled={pending}
       aria-busy={pending}
-      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-[#111116] px-4 text-xs font-bold text-white hover:bg-[#2a2a31] disabled:opacity-60"
+      className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover disabled:opacity-60"
     >
       {pending ? "Generando briefing..." : hasToday ? "Actualizar briefing" : "Generar briefing"}
     </button>

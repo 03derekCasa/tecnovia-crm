@@ -89,18 +89,18 @@ export function SignaturePad({
   return (
     <div className="space-y-3">
       {existingImageUrl && !hasInk && (
-        <div className="rounded-xl border border-[#E3E2EC] bg-[#F4F4F8] p-3">
-          <p className="mb-2 text-[9px] font-bold uppercase tracking-[.08em] text-[#8A8996]">Firma guardada</p>
+        <div className="rounded-xl border border-line-soft bg-card p-3">
+          <p className="mb-2 text-[9px] font-bold uppercase tracking-[.08em] text-muted">Firma guardada</p>
           <div className="flex min-h-24 items-center justify-center rounded-lg bg-white p-3">
             <img src={existingImageUrl} alt="Firma guardada" className="max-h-20 max-w-full object-contain" />
           </div>
         </div>
       )}
 
-      <div className="overflow-hidden rounded-xl border border-[#D2D1DD] bg-white">
-        <div className="flex items-center justify-between border-b border-[#E3E2EC] bg-[#F4F4F8] px-3 py-2">
-          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-[#55545F]"><PenLine size={12}/> Firma aquí</span>
-          <button type="button" onClick={clear} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[9px] font-bold text-[#55545F] hover:bg-white hover:text-[#111116]"><Eraser size={11}/> Limpiar</button>
+      <div className="overflow-hidden rounded-xl border border-line-strong bg-white">
+        <div className="flex items-center justify-between border-b border-line-soft bg-card px-3 py-2">
+          <span className="inline-flex items-center gap-1.5 text-[10px] font-bold text-secondary"><PenLine size={12}/> Firma aquí</span>
+          <button type="button" onClick={clear} className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-[9px] font-bold text-secondary hover:bg-white hover:text-ink"><Eraser size={11}/> Limpiar</button>
         </div>
         <canvas
           ref={canvasRef}

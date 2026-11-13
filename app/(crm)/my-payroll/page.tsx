@@ -14,7 +14,7 @@ export default async function MyPayrollPage() {
 
   return (
     <div className="space-y-5">
-      <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Mis nóminas</h2><p className="mt-1 text-xs text-[#55545F]">Consulta tus recibos publicados y firma la recepción de cada nómina con tu firma guardada.</p></div>
+      <div><p className="crm-kicker">Mi espacio</p><h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Mis nóminas</h2><p className="mt-1 text-xs text-secondary">Consulta tus recibos publicados y firma la recepción de cada nómina con tu firma guardada.</p></div>
       <EntryTabs entry="my-profile" />
       <div className="inline-flex items-center gap-2 rounded-xl bg-brand-50 px-3 py-2 text-[10px] font-semibold text-brand-700"><LockKeyhole size={13}/> Acceso privado: solo tú y los administradores autorizados pueden consultar estas nóminas.</div>
 
@@ -32,18 +32,18 @@ export default async function MyPayrollPage() {
       ) : (
         <div className="crm-card overflow-hidden rounded-2xl">
           <div className="overflow-x-auto"><table className="w-full min-w-[940px] text-left">
-            <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]"><tr><th className="px-5 py-3">Periodo</th><th className="px-4 py-3">Bruto</th><th className="px-4 py-3">Neto</th><th className="px-4 py-3">Firma</th><th className="px-5 py-3 text-right">Documento</th></tr></thead>
-            <tbody className="divide-y divide-[#E3E2EC]">{payrolls.map((p:any)=><tr key={p.id} className="crm-table-row">
-              <td className="px-5 py-3.5"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700"><WalletCards size={15}/></span><div><p className="text-xs font-bold text-[#111116]">{MONTHS[p.period_month-1]} {p.period_year}</p><p className="text-[10px] text-[#8A8996]">Nómina mensual</p></div></div></td>
-              <td className="px-4 py-3.5 text-xs text-[#55545F]">{new Intl.NumberFormat("es-ES",{style:"currency",currency:p.currency||"EUR"}).format(Number(p.gross_amount||0))}</td>
-              <td className="px-4 py-3.5 text-xs font-bold text-[#111116]">{new Intl.NumberFormat("es-ES",{style:"currency",currency:p.currency||"EUR"}).format(Number(p.net_amount||0))}</td>
-              <td className="px-4 py-3.5">{p.signed_at ? <div className="flex flex-col items-start gap-1.5"><div className="inline-flex items-center gap-2 rounded-xl bg-success-50 px-2.5 py-1.5 text-[9px] font-bold text-success-700"><CheckCircle2 size={11}/> Firmada {new Date(p.signed_at).toLocaleDateString("es-ES")}</div>{p.signature_signed_url && <a href={p.signature_signed_url} target="_blank" rel="noreferrer" className="text-[9px] font-bold text-[#55545F] underline hover:text-[#111116]">Ver firma utilizada</a>}</div> : hasSignature ? <form action={signPayrollAction.bind(null,p.id)}><SubmitButton pendingText="Firmando…" className="min-h-9 px-3"><PenLine size={11}/> Firmar recepción</SubmitButton></form> : <Link href="/me#firma" className="inline-flex items-center gap-1.5 rounded-lg bg-attention-50 px-2.5 py-1.5 text-[9px] font-bold text-attention-700"><PenLine size={11}/> Añadir firma</Link>}</td>
-              <td className="px-5 py-3.5 text-right">{p.signed_url?<a href={p.signed_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-[#F4F4F8] px-2.5 py-1.5 text-[10px] font-bold text-[#55545F] hover:bg-brand-50 hover:text-brand-700"><ExternalLink size={12}/> Abrir PDF</a>:<span className="text-[10px] text-[#8A8996]">Sin archivo</span>}</td>
+            <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted"><tr><th className="px-5 py-3">Periodo</th><th className="px-4 py-3">Bruto</th><th className="px-4 py-3">Neto</th><th className="px-4 py-3">Firma</th><th className="px-5 py-3 text-right">Documento</th></tr></thead>
+            <tbody className="divide-y divide-line-soft">{payrolls.map((p:any)=><tr key={p.id} className="crm-table-row">
+              <td className="px-5 py-3.5"><div className="flex items-center gap-3"><span className="grid h-9 w-9 place-items-center rounded-xl bg-brand-50 text-brand-700"><WalletCards size={15}/></span><div><p className="text-xs font-bold text-ink">{MONTHS[p.period_month-1]} {p.period_year}</p><p className="text-[10px] text-muted">Nómina mensual</p></div></div></td>
+              <td className="px-4 py-3.5 text-xs text-secondary">{new Intl.NumberFormat("es-ES",{style:"currency",currency:p.currency||"EUR"}).format(Number(p.gross_amount||0))}</td>
+              <td className="px-4 py-3.5 text-xs font-bold text-ink">{new Intl.NumberFormat("es-ES",{style:"currency",currency:p.currency||"EUR"}).format(Number(p.net_amount||0))}</td>
+              <td className="px-4 py-3.5">{p.signed_at ? <div className="flex flex-col items-start gap-1.5"><div className="inline-flex items-center gap-2 rounded-xl bg-success-50 px-2.5 py-1.5 text-[9px] font-bold text-success-700"><CheckCircle2 size={11}/> Firmada {new Date(p.signed_at).toLocaleDateString("es-ES")}</div>{p.signature_signed_url && <a href={p.signature_signed_url} target="_blank" rel="noreferrer" className="text-[9px] font-bold text-secondary underline hover:text-ink">Ver firma utilizada</a>}</div> : hasSignature ? <form action={signPayrollAction.bind(null,p.id)}><SubmitButton pendingText="Firmando…" className="min-h-9 px-3"><PenLine size={11}/> Firmar recepción</SubmitButton></form> : <Link href="/me#firma" className="inline-flex items-center gap-1.5 rounded-lg bg-attention-50 px-2.5 py-1.5 text-[9px] font-bold text-attention-700"><PenLine size={11}/> Añadir firma</Link>}</td>
+              <td className="px-5 py-3.5 text-right">{p.signed_url?<a href={p.signed_url} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg bg-card px-2.5 py-1.5 text-[10px] font-bold text-secondary hover:bg-brand-50 hover:text-brand-700"><ExternalLink size={12}/> Abrir PDF</a>:<span className="text-[10px] text-muted">Sin archivo</span>}</td>
             </tr>)}</tbody>
           </table></div>
         </div>
       )}
-      <p className="text-[9px] leading-4 text-[#8A8996]">La firma registra usuario, fecha/hora y una copia de la firma personal utilizada. No sustituye una firma electrónica cualificada cuando legalmente sea necesaria.</p>
+      <p className="text-[9px] leading-4 text-muted">La firma registra usuario, fecha/hora y una copia de la firma personal utilizada. No sustituye una firma electrónica cualificada cuando legalmente sea necesaria.</p>
     </div>
   );
 }

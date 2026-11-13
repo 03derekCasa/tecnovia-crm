@@ -19,7 +19,7 @@ export const suffixPadding = (suffix: string) => (suffix ? { paddingRight: `${1.
 
 /** Unit shown inside the right edge of a numeric field ("€", "%"). */
 export function InputSuffix({ suffix }: { suffix: string }) {
-  return suffix ? <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-[#8A8996]">{suffix}</span> : null;
+  return suffix ? <span className="pointer-events-none absolute inset-y-0 right-3 flex items-center text-xs text-muted">{suffix}</span> : null;
 }
 
 /** Text input for money, quantities and percentages. Shows numbers with the Spanish decimal comma. */

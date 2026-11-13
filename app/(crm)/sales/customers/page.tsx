@@ -20,17 +20,17 @@ export default async function CustomersPage(props: { searchParams: Promise<{ q?:
     <div className="space-y-5">
       <header>
         <p className="crm-kicker">Ventas</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Clientes</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Contactos y empresas con su actividad comercial. Los que ya han comprado aparecen primero.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Clientes</h2>
+        <p className="mt-1 text-xs text-secondary">Contactos y empresas con su actividad comercial. Los que ya han comprado aparecen primero.</p>
       </header>
       <EntryTabs entry="catalog" />
 
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search">
         <label htmlFor="customer-search" className="sr-only">Buscar clientes</label>
-        <Search size={16} className="ml-1 text-[#8A8996]" />
-        <input id="customer-search" name="q" defaultValue={q} placeholder="Nombre, email o NIF" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-[#111116] outline-none placeholder:text-[#8A8996]" />
-        <button className="rounded-[9px] bg-[#111116] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Buscar</button>
-        {q && <Link href="/sales/customers" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-[#55545F] hover:bg-[#F4F4F8]">Limpiar</Link>}
+        <Search size={16} className="ml-1 text-muted" />
+        <input id="customer-search" name="q" defaultValue={q} placeholder="Nombre, email o NIF" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-ink outline-none placeholder:text-muted" />
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Buscar</button>
+        {q && <Link href="/sales/customers" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 
       {customers.length === 0 ? (
@@ -41,12 +41,12 @@ export default async function CustomersPage(props: { searchParams: Promise<{ q?:
         />
       ) : (
         <div className="crm-card overflow-hidden rounded-2xl">
-          <div className="border-b border-[#E3E2EC] px-5 py-3.5">
-            <p className="text-[10px] font-bold text-[#55545F]">{customers.length} resultado{customers.length === 1 ? "" : "s"}</p>
+          <div className="border-b border-line-soft px-5 py-3.5">
+            <p className="text-[10px] font-bold text-secondary">{customers.length} resultado{customers.length === 1 ? "" : "s"}</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[720px] text-left">
-              <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+              <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
                 <tr>
                   <th className="px-5 py-3">Cliente</th>
                   <th className="px-4 py-3">Tipo</th>
@@ -55,17 +55,17 @@ export default async function CustomersPage(props: { searchParams: Promise<{ q?:
                   {canManageInvoices && <th className="px-5 py-3 text-right">Pendiente de cobro</th>}
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3E2EC]">
+              <tbody className="divide-y divide-line-soft">
                 {customers.map((c) => (
                   <tr key={`${c.kind}:${c.id}`} className="crm-table-row">
-                    <td className="px-5 py-3.5 text-xs font-bold text-[#111116]"><Link href={`/sales/customers/${c.kind}/${c.id}`} className="hover:underline">{c.name}</Link></td>
-                    <td className="px-4 py-3.5 text-xs text-[#55545F]">
+                    <td className="px-5 py-3.5 text-xs font-bold text-ink"><Link href={`/sales/customers/${c.kind}/${c.id}`} className="hover:underline">{c.name}</Link></td>
+                    <td className="px-4 py-3.5 text-xs text-secondary">
                       <span className="inline-flex items-center gap-1.5">{c.kind === "company" ? <Building2 size={13} /> : <UserRound size={13} />}{c.kind === "company" ? "Empresa" : "Contacto"}</span>
                     </td>
-                    <td className="px-4 py-3.5 text-xs text-[#55545F]">{c.meta || "—"}</td>
-                    <td className="px-4 py-3.5 text-right text-xs tabular-nums text-[#55545F]">{formatMoney(c.totalSold)}</td>
+                    <td className="px-4 py-3.5 text-xs text-secondary">{c.meta || "—"}</td>
+                    <td className="px-4 py-3.5 text-right text-xs tabular-nums text-secondary">{formatMoney(c.totalSold)}</td>
                     {canManageInvoices && (
-                      <td className={`px-5 py-3.5 text-right text-xs tabular-nums ${Number(c.pending) > 0 ? "font-bold text-[#111116]" : "text-[#8A8996]"}`}>{formatMoney(c.pending)}</td>
+                      <td className={`px-5 py-3.5 text-right text-xs tabular-nums ${Number(c.pending) > 0 ? "font-bold text-ink" : "text-muted"}`}>{formatMoney(c.pending)}</td>
                     )}
                   </tr>
                 ))}

@@ -4,8 +4,8 @@ import { toInputDecimal } from "@/lib/sales/money";
 import { PENDING_STATUS_OPTIONS, type PendingFilters } from "@/lib/sales/pending";
 import type { SearchResult } from "@/lib/services/sales/search";
 
-const inputClass = "rounded-[9px] border border-[#D2D1DD] bg-white px-2 py-1.5 text-xs text-[#55545F]";
-const labelClass = "text-[10px] font-bold text-[#55545F]";
+const inputClass = "rounded-[9px] border border-line-strong bg-white px-2 py-1.5 text-xs text-secondary";
+const labelClass = "text-[10px] font-bold text-secondary";
 
 /** GET form: every filter lives in the URL so it survives a refresh. Only admins choose the salesperson. */
 export function PendingFiltersBar({
@@ -54,8 +54,8 @@ export function PendingFiltersBar({
         <label htmlFor="pending-max" className={labelClass}>Importe máx.</label>
         <input id="pending-max" name="maxAmount" inputMode="decimal" defaultValue={toInputDecimal(filters.maxAmount)} className={`${inputClass} w-24`} />
       </div>
-      <button className="rounded-[9px] bg-[#111116] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
-      {filtering && <Link href="/sales/pending" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-[#55545F] hover:bg-[#F4F4F8]">Limpiar</Link>}
+      <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-ink-hover">Filtrar</button>
+      {filtering && <Link href="/sales/pending" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
     </form>
     {filters.status && <p className="crm-help">Los grupos que no admiten ese estado aparecen vacíos.</p>}
     </div>

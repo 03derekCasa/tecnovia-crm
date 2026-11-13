@@ -45,8 +45,8 @@ export default async function NewQuotePage(props: { searchParams: Promise<{ oppo
       <Breadcrumbs items={[{ label: "Presupuestos", href: "/sales/quotes" }, { label: "Nuevo presupuesto" }]} />
       <header>
         <p className="crm-kicker">Ventas</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Nuevo presupuesto</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Se guarda como borrador; podrás editarlo hasta marcarlo como enviado.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Nuevo presupuesto</h2>
+        <p className="mt-1 text-xs text-secondary">Se guarda como borrador; podrás editarlo hasta marcarlo como enviado.</p>
       </header>
       <QuoteForm
         initial={initial}

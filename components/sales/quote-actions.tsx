@@ -19,7 +19,7 @@ type Props = {
 };
 
 const linkClass = "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] px-3 text-xs font-semibold transition-all";
-const secondaryLink = `${linkClass} border border-[#D2D1DD] bg-white text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]`;
+const secondaryLink = `${linkClass} border border-line-strong bg-white text-secondary hover:bg-card hover:text-ink`;
 
 export function QuoteActions({ quoteId, status, order, pastValidity }: Props) {
   const router = useRouter();
@@ -44,7 +44,7 @@ export function QuoteActions({ quoteId, status, order, pastValidity }: Props) {
               Marcar como enviado
             </Button>
             {sendBlocked && (
-              <p id="quote-send-help" className="text-xs font-semibold text-[#55545F]">Actualiza «Válido hasta» antes de enviarlo.</p>
+              <p id="quote-send-help" className="text-xs font-semibold text-secondary">Actualiza «Válido hasta» antes de enviarlo.</p>
             )}
           </>
         )}
@@ -57,7 +57,7 @@ export function QuoteActions({ quoteId, status, order, pastValidity }: Props) {
           </>
         )}
         {order ? (
-          <Link href={`/sales/orders/${order.id}`} className={`${linkClass} bg-[#111116] text-white hover:bg-[#2a2a31]`}>Ver pedido {order.number}</Link>
+          <Link href={`/sales/orders/${order.id}`} className={`${linkClass} bg-ink text-white hover:bg-ink-hover`}>Ver pedido {order.number}</Link>
         ) : (
           status === "ACCEPTED" && (
             <Button size="sm" disabled={pending} aria-busy={pending} onClick={confirm}>{pending ? "Confirmando…" : "Confirmar venta"}</Button>
@@ -71,8 +71,8 @@ export function QuoteActions({ quoteId, status, order, pastValidity }: Props) {
         <section className="rounded-2xl border border-clay-100 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="text-xs font-bold text-[#111116]">Zona de peligro</h3>
-              <p className="mt-1 text-xs text-[#55545F]">Un presupuesto cancelado no se puede reabrir ni convertir en pedido.</p>
+              <h3 className="text-xs font-bold text-ink">Zona de peligro</h3>
+              <p className="mt-1 text-xs text-secondary">Un presupuesto cancelado no se puede reabrir ni convertir en pedido.</p>
             </div>
             <ConfirmDialog
               trigger={<Button type="button" variant="danger" disabled={pending}>Cancelar presupuesto</Button>}

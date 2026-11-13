@@ -108,7 +108,7 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
         {errors.lines && <p className="crm-error mt-3">{errors.lines}</p>}
         <div className="mt-4 overflow-x-auto">
           <table className="w-full min-w-[560px] sm:min-w-0 text-left">
-            <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+            <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
               <tr>
                 <th className="px-4 py-3">Descripción</th>
                 <th className="px-3 py-3 text-right">Pendiente</th>
@@ -118,16 +118,16 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
                 <th className="px-4 py-3 text-right">Total</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-[#E3E2EC]">
+            <tbody className="divide-y divide-line-soft">
               {lines.map((line, index) => {
                 const id = `invoice-line-${line.id}`;
                 const error = errors[`lines.${index}.quantity`];
                 return (
                   <tr key={line.id} className="align-top">
-                    <td className="px-4 py-3 text-xs text-[#111116]">{line.description}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.remaining)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatMoney(line.unitPrice, currency)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.taxRate)} %</td>
+                    <td className="px-4 py-3 text-xs text-ink">{line.description}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.remaining)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatMoney(line.unitPrice, currency)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.taxRate)} %</td>
                     <td className="px-2 py-2">
                       <label htmlFor={id} className="sr-only">Cantidad a facturar de {line.description}</label>
                       <input
@@ -143,7 +143,7 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
                       />
                       {error && <p id={`${id}-error`} className="crm-error text-right">{error}</p>}
                     </td>
-                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-[#111116]" aria-live="polite">
+                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-ink" aria-live="polite">
                       {formatMoney(computeLine(lineInput(line)).total, currency)}
                     </td>
                   </tr>
@@ -179,8 +179,8 @@ export function InvoiceFromOrderForm({ orderId, currency, lines: initialLines, i
         </div>
       </section>
 
-      <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-[#E3E2EC] pt-5">
-        <Link href={`/sales/orders/${orderId}`} className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
+      <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-line-soft pt-5">
+        <Link href={`/sales/orders/${orderId}`} className="inline-flex min-h-10 items-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Cancelar</Link>
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {pending && <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />}
           {pending ? "Emitiendo…" : "Emitir factura"}

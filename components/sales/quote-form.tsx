@@ -172,7 +172,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
             />
             {quickCreate && (
               <div
-                className="mt-2 space-y-3 rounded-xl bg-[#F4F4F8] p-3"
+                className="mt-2 space-y-3 rounded-xl bg-card p-3"
                 role="group"
                 aria-label="Crear cliente"
                 // The panel lives inside the quote <form>: Enter creates the customer instead of saving the quote.
@@ -182,7 +182,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
                   void createCustomer();
                 }}
               >
-                <fieldset className="flex flex-wrap gap-4 text-xs font-semibold text-[#111116]">
+                <fieldset className="flex flex-wrap gap-4 text-xs font-semibold text-ink">
                   <legend className="sr-only">Tipo de cliente</legend>
                   {(["contact", "company"] as const).map((kind) => (
                     <label key={kind} className="flex items-center gap-2">
@@ -238,12 +238,12 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
               {initial.opportunity ? (
                 <Link
                   href={initial.opportunity.request_id ? `/requests/${initial.opportunity.request_id}` : "/opportunities"}
-                  className="inline-flex items-center gap-1.5 text-xs font-bold text-[#111116] hover:underline"
+                  className="inline-flex items-center gap-1.5 text-xs font-bold text-ink hover:underline"
                 >
                   {initial.opportunity.title} <ExternalLink size={12} aria-hidden="true" />
                 </Link>
               ) : (
-                <p className="text-xs text-[#55545F]">Vinculada</p>
+                <p className="text-xs text-secondary">Vinculada</p>
               )}
             </div>
           )}
@@ -296,7 +296,7 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
           ) : (
             <div>
               <p className="crm-label">Vendedor</p>
-              <p className="crm-field bg-[#F4F4F8] text-[#55545F]">{salespersonName}</p>
+              <p className="crm-field bg-card text-secondary">{salespersonName}</p>
               <p className="crm-help">Solo un administrador puede asignar otro comercial.</p>
             </div>
           )}
@@ -323,8 +323,8 @@ export function QuoteForm({ quoteId, initial, isAdmin, salespersonName, currency
         </div>
       </section>
 
-      <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-[#E3E2EC] pt-5">
-        <Link href={cancelHref} className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
+      <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-line-soft pt-5">
+        <Link href={cancelHref} className="inline-flex min-h-10 items-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Cancelar</Link>
         <Button type="submit" disabled={pending} aria-busy={pending}>
           {pending && <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />}
           {pending ? "Guardando…" : "Guardar presupuesto"}

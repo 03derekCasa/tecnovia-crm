@@ -126,7 +126,7 @@ export function RemoteSearchSelect({
       <label htmlFor={id} className={`crm-label ${required ? "crm-label-required" : ""}`}>{label}</label>
       <input type="hidden" name={name} value={selected?.value ?? ""} required={required} />
       <div className="relative">
-        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[#8A8996]" />
+        <Search size={14} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted" />
         <input
           id={id}
           role="combobox"
@@ -154,11 +154,11 @@ export function RemoteSearchSelect({
           className="crm-field"
           style={{ paddingLeft: "2.35rem" }}
         />
-        {loading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-[#8A8996]" />}
+        {loading && <Loader2 size={14} className="absolute right-3 top-1/2 -translate-y-1/2 animate-spin text-muted" />}
       </div>
       {error && <p className="crm-error">{error}</p>}
       {expanded && (
-        <div onMouseDown={e => e.preventDefault()} className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-[#D2D1DD] bg-white p-1 shadow-xl">
+        <div onMouseDown={e => e.preventDefault()} className="absolute z-40 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-line-strong bg-white p-1 shadow-xl">
           <div id={listId} role="listbox" aria-label={label}>
             {results.map((option, i) => (
               <button
@@ -169,10 +169,10 @@ export function RemoteSearchSelect({
                 type="button"
                 onMouseEnter={() => setActive(i)}
                 onClick={() => choose(option)}
-                className={`w-full rounded-lg px-3 py-2 text-left hover:bg-[#F4F4F8] ${i === active ? "bg-[#F4F4F8]" : ""}`}
+                className={`w-full rounded-lg px-3 py-2 text-left hover:bg-card ${i === active ? "bg-card" : ""}`}
               >
-                <span className="block text-[11px] font-bold text-[#111116]">{option.label}</span>
-                {option.meta && <span className="mt-0.5 block text-[9px] text-[#8A8996]">{option.meta}</span>}
+                <span className="block text-[11px] font-bold text-ink">{option.label}</span>
+                {option.meta && <span className="mt-0.5 block text-[9px] text-muted">{option.meta}</span>}
               </button>
             ))}
             {canCreate && (
@@ -184,15 +184,15 @@ export function RemoteSearchSelect({
                 disabled={creating || !current}
                 onMouseEnter={() => setActive(results.length)}
                 onClick={() => void create()}
-                className={`mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-[#E3E2EC] px-3 py-2 text-[10px] font-bold text-[#111116] hover:bg-brand-50 ${active === results.length ? "bg-brand-50" : ""}`}
+                className={`mt-1 flex w-full items-center gap-1.5 rounded-lg border-t border-line-soft px-3 py-2 text-[10px] font-bold text-ink hover:bg-brand-50 ${active === results.length ? "bg-brand-50" : ""}`}
               >
                 <Plus size={12} /> {createLabel} “{trimmed}”
               </button>
             )}
           </div>
-          {loading && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">Buscando…</p>}
-          {current?.failed && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">No se pudo buscar. Inténtalo de nuevo.</p>}
-          {current && !current.failed && results.length === 0 && <p role="status" className="px-3 py-2 text-[10px] text-[#8A8996]">Sin resultados</p>}
+          {loading && <p role="status" className="px-3 py-2 text-[10px] text-muted">Buscando…</p>}
+          {current?.failed && <p role="status" className="px-3 py-2 text-[10px] text-muted">No se pudo buscar. Inténtalo de nuevo.</p>}
+          {current && !current.failed && results.length === 0 && <p role="status" className="px-3 py-2 text-[10px] text-muted">Sin resultados</p>}
         </div>
       )}
     </div>
