@@ -58,7 +58,7 @@ const SALES: GroupDef = {
   key: "sales",
   label: "Ventas",
   entries: [
-    single("sales-overview", "Resumen", "sales", "/sales", { exact: true }),
+    single("sales-overview", "Resumen de ventas", "sales", "/sales", { exact: true }),
     single("quotes", "Presupuestos", "quotes", "/sales/quotes"),
     single("orders", "Pedidos", "orders", "/sales/orders"),
     {

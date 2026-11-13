@@ -2,19 +2,18 @@
 
 import { revalidatePath } from "next/cache";
 import { createAbsence, reviewAbsence, ReviewError, answerCoverage, offerCoverage } from "@/lib/services/hr";
+import { validateAbsenceInput } from "@/lib/hr/absence-input";
 
 export async function createAbsenceAction(formData: FormData) {
   const startDate = String(formData.get("startDate") || "");
   const endDate = String(formData.get("endDate") || "");
-  if (!startDate || !endDate) return { success: false, message: "Indica las fechas." };
+  const type = String(formData.get("type") || "OTHER");
+  const reason = String(formData.get("reason") || "") || undefined;
+  const invalid = validateAbsenceInput({ type, startDate, endDate, reason });
+  if (invalid) return { success: false, message: invalid };
 
   try {
-    await createAbsence({
-      type: String(formData.get("type") || "OTHER"),
-      startDate,
-      endDate,
-      reason: String(formData.get("reason") || "") || undefined,
-    });
+    await createAbsence({ type, startDate, endDate, reason });
     revalidatePath("/calendar");
     revalidatePath("/dashboard");
     return { success: true, message: "Solicitud de ausencia enviada correctamente." };
