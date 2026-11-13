@@ -43,10 +43,19 @@ const config: Config = {
           600: "#C9840F",
           700: "#8A5A05",
         },
+        // Neutral palette, named as in V2_4_UX_DESIGN_SYSTEM.md section 7.
         ink: "#111116",
+        secondary: "#55545F",
+        muted: "#8A8996",
         canvas: "#EFEFE4",
         panel: "#FFFFFF",
         card: "#F4F4F8",
+        hover: "#E9E8F0",
+        line: {
+          soft: "#E3E2EC",
+          strong: "#D2D1DD",
+        },
+        hatch: "#CFCEDB",
       },
       boxShadow: {
         soft: "0 10px 30px rgba(17, 17, 22, 0.06)",

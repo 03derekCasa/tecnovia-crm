@@ -22,7 +22,7 @@ export default async function QuotesPage(props: { searchParams: Promise<{ q?: Pa
   const today = madridToday();
   const filtering = Boolean(q || status);
   const newButton = (
-    <Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-[#111116] px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo presupuesto</Link>
+    <Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo presupuesto</Link>
   );
 
   return (
@@ -30,23 +30,23 @@ export default async function QuotesPage(props: { searchParams: Promise<{ q?: Pa
       <header className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="crm-kicker">Ventas</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Presupuestos</h2>
-          <p className="mt-1 text-xs text-[#55545F]">Ofertas a clientes, de borrador a venta confirmada.</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Presupuestos</h2>
+          <p className="mt-1 text-xs text-secondary">Ofertas a clientes, de borrador a venta confirmada.</p>
         </div>
         {newButton}
       </header>
 
       <form className="crm-toolbar flex flex-wrap items-center gap-2" role="search">
         <label htmlFor="quote-search" className="sr-only">Buscar presupuestos</label>
-        <Search size={16} className="ml-1 text-[#8A8996]" />
-        <input id="quote-search" name="q" defaultValue={q} placeholder="Número o cliente" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-[#111116] outline-none placeholder:text-[#8A8996]" />
+        <Search size={16} className="ml-1 text-muted" />
+        <input id="quote-search" name="q" defaultValue={q} placeholder="Número o cliente" className="min-w-0 flex-1 bg-transparent px-1 py-1.5 text-xs text-ink outline-none placeholder:text-muted" />
         <label htmlFor="quote-status" className="sr-only">Estado</label>
-        <select id="quote-status" name="status" defaultValue={status ?? ""} className="rounded-[9px] border border-[#D2D1DD] bg-white px-2 py-2 text-xs text-[#55545F]">
+        <select id="quote-status" name="status" defaultValue={status ?? ""} className="rounded-[9px] border border-line-strong bg-white px-2 py-2 text-xs text-secondary">
           <option value="">Todos</option>
           {STATUS_FILTERS.map((s) => <option key={s} value={s}>{filterLabel(s)}</option>)}
         </select>
-        <button className="rounded-[9px] bg-[#111116] px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
-        {filtering && <Link href="/sales/quotes" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-[#55545F] hover:bg-[#F4F4F8]">Limpiar</Link>}
+        <button className="rounded-[9px] bg-ink px-3 py-2 text-[10px] font-bold text-white hover:bg-[#2a2a31]">Filtrar</button>
+        {filtering && <Link href="/sales/quotes" className="rounded-[9px] px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">Limpiar</Link>}
       </form>
 
       {quotes.length === 0 ? (
@@ -58,12 +58,12 @@ export default async function QuotesPage(props: { searchParams: Promise<{ q?: Pa
         />
       ) : (
         <div className="crm-card overflow-hidden rounded-2xl">
-          <div className="border-b border-[#E3E2EC] px-5 py-3.5">
-            <p className="text-[10px] font-bold text-[#55545F]">{quotes.length} resultado{quotes.length === 1 ? "" : "s"}</p>
+          <div className="border-b border-line-soft px-5 py-3.5">
+            <p className="text-[10px] font-bold text-secondary">{quotes.length} resultado{quotes.length === 1 ? "" : "s"}</p>
           </div>
           <div className="overflow-x-auto">
             <table className="w-full min-w-[860px] text-left">
-              <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+              <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
                 <tr>
                   <th className="px-5 py-3">Número</th>
                   <th className="px-4 py-3">Cliente</th>
@@ -74,17 +74,17 @@ export default async function QuotesPage(props: { searchParams: Promise<{ q?: Pa
                   <th className="px-5 py-3">Estado</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3E2EC]">
+              <tbody className="divide-y divide-line-soft">
                 {quotes.map((quote) => {
                   const effective = effectiveQuoteStatus(quote, today);
                   return (
                     <tr key={quote.id} className="crm-table-row">
-                      <td className="px-5 py-3.5 text-xs font-bold text-[#111116]"><Link href={`/sales/quotes/${quote.id}`} className="hover:underline">{quote.number}</Link></td>
-                      <td className="px-4 py-3.5 text-xs text-[#111116]">{quote.customer_name || "—"}</td>
-                      <td className="px-4 py-3.5 text-xs tabular-nums text-[#55545F]">{formatDocumentDate(quote.quote_date)}</td>
-                      <td className="px-4 py-3.5 text-xs tabular-nums text-[#55545F]">{formatDocumentDate(quote.valid_until)}</td>
-                      <td className="px-4 py-3.5 text-xs text-[#55545F]">{quote.salesperson_name || "—"}</td>
-                      <td className="px-4 py-3.5 text-right text-xs font-bold tabular-nums text-[#111116]">{formatMoney(quote.total, quote.currency)}</td>
+                      <td className="px-5 py-3.5 text-xs font-bold text-ink"><Link href={`/sales/quotes/${quote.id}`} className="hover:underline">{quote.number}</Link></td>
+                      <td className="px-4 py-3.5 text-xs text-ink">{quote.customer_name || "—"}</td>
+                      <td className="px-4 py-3.5 text-xs tabular-nums text-secondary">{formatDocumentDate(quote.quote_date)}</td>
+                      <td className="px-4 py-3.5 text-xs tabular-nums text-secondary">{formatDocumentDate(quote.valid_until)}</td>
+                      <td className="px-4 py-3.5 text-xs text-secondary">{quote.salesperson_name || "—"}</td>
+                      <td className="px-4 py-3.5 text-right text-xs font-bold tabular-nums text-ink">{formatMoney(quote.total, quote.currency)}</td>
                       <td className="px-5 py-3.5"><StatusBadge status={effective} label={QUOTE_STATUS_LABELS[effective]} /></td>
                     </tr>
                   );

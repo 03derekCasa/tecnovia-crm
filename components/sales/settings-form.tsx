@@ -20,7 +20,7 @@ type FieldProps = {
   maxLength?: number;
 };
 
-const logoPreview = "mb-2 h-12 w-auto max-w-[200px] rounded-lg border border-[#E3E2EC] bg-white object-contain p-1";
+const logoPreview = "mb-2 h-12 w-auto max-w-[200px] rounded-lg border border-line-soft bg-white object-contain p-1";
 
 function Field({ name, label, defaultValue, error, disabled, required, help, inputMode, maxLength }: FieldProps) {
   const id = `settings-${name}`;

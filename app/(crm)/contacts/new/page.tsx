@@ -20,8 +20,8 @@ export default async function NewContactPage() {
 
       <header>
         <p className="crm-kicker">Nuevo registro</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Crear contacto</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Añade la información esencial. Podrás completar o modificar la ficha después.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Crear contacto</h2>
+        <p className="mt-1 text-xs text-secondary">Añade la información esencial. Podrás completar o modificar la ficha después.</p>
       </header>
 
       <form action={createContactAction} className="crm-card rounded-2xl p-5 sm:p-7">
@@ -85,8 +85,8 @@ export default async function NewContactPage() {
           </div>
         </section>
 
-        <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-[#E3E2EC] pt-5">
-          <Link href="/contacts" className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
+        <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-line-soft pt-5">
+          <Link href="/contacts" className="inline-flex min-h-10 items-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Cancelar</Link>
           <SubmitButton pendingText="Creando contacto…"><UserPlus size={14}/> Crear contacto</SubmitButton>
         </div>
       </form>

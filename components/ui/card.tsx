@@ -19,7 +19,7 @@ export function StatCard({
   accent?: "neutral" | "blue" | "cyan" | "green" | "amber";
 }) {
   const accents = {
-    neutral: "bg-[#F4F4F8] text-[#55545F]",
+    neutral: "bg-card text-secondary",
     blue: "bg-brand-50 text-brand-700",
     cyan: "bg-brand-50 text-brand-700",
     green: "bg-success-50 text-success-700",
@@ -29,9 +29,9 @@ export function StatCard({
     <Card className="p-4 sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold text-[#55545F]">{label}</p>
-          <p className="mt-2 text-2xl font-bold tracking-[-.04em] text-[#111116] sm:text-[28px]">{value}</p>
-          {hint && <p className="mt-1 text-[10px] text-[#8A8996]">{hint}</p>}
+          <p className="text-[11px] font-semibold text-secondary">{label}</p>
+          <p className="mt-2 text-2xl font-bold tracking-[-.04em] text-ink sm:text-[28px]">{value}</p>
+          {hint && <p className="mt-1 text-[10px] text-muted">{hint}</p>}
         </div>
         {icon && <span className={clsx("grid h-9 w-9 place-items-center rounded-xl", accents[accent])}>{icon}</span>}
       </div>

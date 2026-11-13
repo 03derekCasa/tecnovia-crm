@@ -19,8 +19,8 @@ export default async function EditContactPage(props: { params: Promise<{ id: str
       <Breadcrumbs items={[{ label: "Contactos", href: "/contacts" }, { label: displayName, href: `/contacts/${params.id}` }, { label: "Editar" }]} />
       <div>
         <p className="crm-kicker">Ficha editable</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Editar contacto</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Actualiza sus datos sin perder el historial asociado.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Editar contacto</h2>
+        <p className="mt-1 text-xs text-secondary">Actualiza sus datos sin perder el historial asociado.</p>
       </div>
 
       <form action={updateContactAction.bind(null, params.id)} className="crm-card rounded-2xl p-5 sm:p-6">
@@ -67,9 +67,9 @@ export default async function EditContactPage(props: { params: Promise<{ id: str
           <div className="mt-4 max-w-2xl"><label className="crm-label" htmlFor="edit-notes">Notas</label><textarea id="edit-notes" name="notes" rows={5} defaultValue={contact.notes || ""} className="crm-field" /><p className="crm-help">Añade contexto, acuerdos o próximos pasos. No se muestra al contacto.</p></div>
         </section>
 
-        <div className="mt-7 flex flex-wrap items-center gap-2 border-t border-[#E3E2EC] pt-5">
+        <div className="mt-7 flex flex-wrap items-center gap-2 border-t border-line-soft pt-5">
           <SubmitButton pendingText="Guardando cambios…"><Save size={14}/> Guardar contacto</SubmitButton>
-          <Link href={`/contacts/${params.id}`} className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-semibold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
+          <Link href={`/contacts/${params.id}`} className="inline-flex min-h-10 items-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-semibold text-secondary hover:bg-card">Cancelar</Link>
         </div>
       </form>
     </div>

@@ -7,7 +7,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { useSalesMutation } from "@/components/sales/use-sales-mutation";
 
 const secondaryLink =
-  "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3 text-xs font-semibold text-[#55545F] transition-all hover:bg-[#F4F4F8] hover:text-[#111116]";
+  "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-white px-3 text-xs font-semibold text-secondary transition-all hover:bg-card hover:text-ink";
 
 type Props = {
   invoiceId: string;
@@ -32,8 +32,8 @@ export function InvoiceActions({ invoiceId, number, isAdmin, cancelled, hasActiv
         <section className="rounded-2xl border border-clay-100 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="text-xs font-bold text-[#111116]">Zona de peligro</h3>
-              <p id="cancel-invoice-help" className="mt-1 text-xs text-[#55545F]">
+              <h3 className="text-xs font-bold text-ink">Zona de peligro</h3>
+              <p id="cancel-invoice-help" className="mt-1 text-xs text-secondary">
                 {hasActivePayments
                   ? "No se puede cancelar una factura con pagos registrados. Anula antes sus pagos."
                   : "Una factura cancelada no se puede reabrir. Lo facturado vuelve a quedar pendiente en el pedido."}

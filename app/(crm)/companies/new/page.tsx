@@ -10,8 +10,8 @@ export default function NewCompanyPage() {
       <Breadcrumbs items={[{ label: "Empresas", href: "/companies" }, { label: "Nueva empresa" }]} />
       <header>
         <p className="crm-kicker">Nueva cuenta</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Crear empresa</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Registra la cuenta y después asocia contactos, solicitudes y oportunidades.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Crear empresa</h2>
+        <p className="mt-1 text-xs text-secondary">Registra la cuenta y después asocia contactos, solicitudes y oportunidades.</p>
       </header>
 
       <form action={createCompanyAction} className="crm-card rounded-2xl p-5 sm:p-7">
@@ -57,8 +57,8 @@ export default function NewCompanyPage() {
           <div className="mt-4"><label className="crm-label" htmlFor="notes">Notas internas</label><textarea id="notes" name="notes" rows={5} className="crm-field" placeholder="Contexto comercial, acuerdos o próximos pasos…" /></div>
         </section>
 
-        <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-[#E3E2EC] pt-5">
-          <Link href="/companies" className="inline-flex min-h-10 items-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Cancelar</Link>
+        <div className="mt-7 flex flex-wrap justify-end gap-2 border-t border-line-soft pt-5">
+          <Link href="/companies" className="inline-flex min-h-10 items-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Cancelar</Link>
           <SubmitButton pendingText="Creando empresa…"><Building2 size={14}/> Crear empresa</SubmitButton>
         </div>
       </form>

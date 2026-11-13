@@ -62,15 +62,15 @@ export default async function QuotePage(
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="crm-kicker">Presupuesto</p>
-          <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-[#111116]">
+          <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-ink">
             {quote.number} <StatusBadge status={status} label={QUOTE_STATUS_LABELS[status]} />
           </h2>
-          <p className="mt-1 text-xs text-[#55545F]">
+          <p className="mt-1 text-xs text-secondary">
             {quote.customer_name || "—"} · {formatDocumentDate(quote.quote_date)} · Válido hasta {formatDocumentDate(quote.valid_until)}
             {quote.salesperson && <> · {quote.salesperson.name}</>}
           </p>
         </div>
-        <p className="text-2xl font-bold tabular-nums tracking-[-.03em] text-[#111116]">{formatMoney(quote.total, quote.currency)}</p>
+        <p className="text-2xl font-bold tabular-nums tracking-[-.03em] text-ink">{formatMoney(quote.total, quote.currency)}</p>
       </header>
 
       <DocumentChain items={chain} />
@@ -99,19 +99,19 @@ export default async function QuotePage(
               {quote.notes && (
                 <div>
                   <h3 className="crm-form-title">Notas</h3>
-                  <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{quote.notes}</p>
+                  <p className="mt-2 whitespace-pre-line text-xs text-secondary">{quote.notes}</p>
                 </div>
               )}
               {quote.terms && (
                 <div>
                   <h3 className="crm-form-title">Condiciones</h3>
-                  <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{quote.terms}</p>
+                  <p className="mt-2 whitespace-pre-line text-xs text-secondary">{quote.terms}</p>
                 </div>
               )}
               {quote.cancel_reason && (
                 <div>
                   <h3 className="crm-form-title">Motivo de cancelación</h3>
-                  <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{quote.cancel_reason}</p>
+                  <p className="mt-2 whitespace-pre-line text-xs text-secondary">{quote.cancel_reason}</p>
                 </div>
               )}
             </section>

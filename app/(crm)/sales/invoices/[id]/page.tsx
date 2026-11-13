@@ -42,10 +42,10 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="crm-kicker">Factura</p>
-          <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-[#111116]">
+          <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-ink">
             {invoice.number} <StatusBadge status={status} label={statusLabel} />
           </h2>
-          <p className="mt-1 text-xs text-[#55545F]">
+          <p className="mt-1 text-xs text-secondary">
             {invoice.customer_name || "—"}
             {invoice.customer_tax_id && <> · {invoice.customer_tax_id}</>}
             {" · "}Emitida el {formatDocumentDate(invoice.issue_date)} · Vence el {formatDocumentDate(invoice.due_date)}
@@ -78,11 +78,11 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
       <section className="crm-card rounded-2xl p-5 sm:p-7">
         <h3 className="crm-form-title">Pagos</h3>
         {invoice.payments.length === 0 ? (
-          <p className="mt-2 text-xs text-[#8A8996]">Todavía no hay pagos registrados.</p>
+          <p className="mt-2 text-xs text-muted">Todavía no hay pagos registrados.</p>
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="w-full min-w-[680px] text-left">
-              <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+              <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
                 <tr>
                   <th className="px-4 py-3">Fecha</th>
                   <th className="px-3 py-3">Método</th>
@@ -91,24 +91,24 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   <th className="px-4 py-3"><span className="sr-only">Estado y acciones</span></th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3E2EC]">
+              <tbody className="divide-y divide-line-soft">
                 {invoice.payments.map((payment) => {
                   const voided = Boolean(payment.voided_at);
                   const amount = formatMoney(payment.amount, currency);
                   return (
                     <tr key={payment.id} className="align-top">
-                      <td className={`px-4 py-3 text-xs tabular-nums ${voided ? "text-[#8A8996] line-through" : "text-[#55545F]"}`}>{formatDocumentDate(payment.payment_date)}</td>
-                      <td className={`px-3 py-3 text-xs ${voided ? "text-[#8A8996] line-through" : "text-[#55545F]"}`}>{PAYMENT_METHOD_LABELS[payment.payment_method]}</td>
-                      <td className={`px-3 py-3 text-xs ${voided ? "text-[#8A8996] line-through" : "text-[#55545F]"}`}>
+                      <td className={`px-4 py-3 text-xs tabular-nums ${voided ? "text-muted line-through" : "text-secondary"}`}>{formatDocumentDate(payment.payment_date)}</td>
+                      <td className={`px-3 py-3 text-xs ${voided ? "text-muted line-through" : "text-secondary"}`}>{PAYMENT_METHOD_LABELS[payment.payment_method]}</td>
+                      <td className={`px-3 py-3 text-xs ${voided ? "text-muted line-through" : "text-secondary"}`}>
                         {payment.reference || "—"}
-                        {payment.notes && <span className="mt-0.5 block whitespace-pre-line text-[10px] text-[#8A8996]">{payment.notes}</span>}
+                        {payment.notes && <span className="mt-0.5 block whitespace-pre-line text-[10px] text-muted">{payment.notes}</span>}
                       </td>
-                      <td className={`px-3 py-3 text-right text-xs font-bold tabular-nums ${voided ? "text-[#8A8996] line-through" : "text-[#111116]"}`}>{amount}</td>
+                      <td className={`px-3 py-3 text-right text-xs font-bold tabular-nums ${voided ? "text-muted line-through" : "text-ink"}`}>{amount}</td>
                       <td className="px-4 py-3 text-right">
                         {voided ? (
                           <div className="flex flex-col items-end gap-1">
                             <StatusBadge status="CANCELLED" label="Anulado" />
-                            {payment.void_reason && <span className="text-[10px] text-[#55545F]">{payment.void_reason}</span>}
+                            {payment.void_reason && <span className="text-[10px] text-secondary">{payment.void_reason}</span>}
                           </div>
                         ) : (
                           permissions.isAdmin && <VoidPaymentButton invoiceId={invoice.id} paymentId={payment.id} label={amount} />
@@ -123,7 +123,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         )}
 
         {(invoice.status === "PAID" || cancelled) && (
-          <p role="status" className="mt-5 flex items-center gap-2 rounded-xl bg-[#F4F4F8] px-3 py-2 text-xs font-semibold text-[#55545F]">
+          <p role="status" className="mt-5 flex items-center gap-2 rounded-xl bg-card px-3 py-2 text-xs font-semibold text-secondary">
             <Banknote size={14} aria-hidden="true" />
             {cancelled ? "La factura está cancelada: no admite pagos." : "La factura está pagada por completo: no queda importe pendiente."}
           </p>
@@ -140,7 +140,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         <div className="mt-4 space-y-5">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[680px] text-left">
-              <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+              <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
                 <tr>
                   <th className="px-4 py-3">Descripción</th>
                   <th className="px-3 py-3 text-right">Cantidad</th>
@@ -150,15 +150,15 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
                   <th className="px-4 py-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3E2EC]">
+              <tbody className="divide-y divide-line-soft">
                 {invoice.lines.map((line) => (
                   <tr key={line.id}>
-                    <td className="px-4 py-3 text-xs text-[#111116]">{line.description}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.quantity)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatMoney(line.unit_price, currency)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.discount_percent)} %</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.tax_rate)} %</td>
-                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-[#111116]">{formatMoney(line.line_total, currency)}</td>
+                    <td className="px-4 py-3 text-xs text-ink">{line.description}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.quantity)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatMoney(line.unit_price, currency)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.discount_percent)} %</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.tax_rate)} %</td>
+                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-ink">{formatMoney(line.line_total, currency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -173,13 +173,13 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           {invoice.notes && (
             <div>
               <h3 className="crm-form-title">Notas</h3>
-              <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{invoice.notes}</p>
+              <p className="mt-2 whitespace-pre-line text-xs text-secondary">{invoice.notes}</p>
             </div>
           )}
           {invoice.cancel_reason && (
             <div>
               <h3 className="crm-form-title">Motivo de cancelación</h3>
-              <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{invoice.cancel_reason}</p>
+              <p className="mt-2 whitespace-pre-line text-xs text-secondary">{invoice.cancel_reason}</p>
             </div>
           )}
         </section>

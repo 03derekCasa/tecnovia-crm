@@ -1,5 +1,5 @@
 export function Skeleton({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-md bg-[#E3E2EC] ${className}`} />;
+  return <div className={`animate-pulse rounded-md bg-line-soft ${className}`} />;
 }
 
 export function TableSkeleton({ rows = 5 }: { rows?: number }) {

@@ -31,46 +31,46 @@ export async function BriefingCard() {
     <Card className="p-5">
       <div className="flex items-center gap-2">
         <AiAgentIcon size={16} className="text-brand-700" />
-        <h3 className="text-sm font-bold text-[#111116]">Briefing IA de hoy</h3>
-        {latest && isToday && <span className="ml-auto text-[10px] text-[#8A8996]">{madridTime(latest.generated_at)}</span>}
+        <h3 className="text-sm font-bold text-ink">Briefing IA de hoy</h3>
+        {latest && isToday && <span className="ml-auto text-[10px] text-muted">{madridTime(latest.generated_at)}</span>}
       </div>
 
       {unavailable ? (
-        <p className="mt-4 text-xs text-[#55545F]">El briefing IA no está disponible ahora mismo.</p>
+        <p className="mt-4 text-xs text-secondary">El briefing IA no está disponible ahora mismo.</p>
       ) : (
         <>
           {latest ? (
             <div className="mt-3">
-              {!isToday && <p className="mb-2 text-[10px] text-[#8A8996]">{lastGeneratedLabel(latest.generated_at, madridToday())}</p>}
-              <p className="text-xs font-bold text-[#111116]">{latest.headline}</p>
+              {!isToday && <p className="mb-2 text-[10px] text-muted">{lastGeneratedLabel(latest.generated_at, madridToday())}</p>}
+              <p className="text-xs font-bold text-ink">{latest.headline}</p>
               {latest.priorities.length > 0 && (
-                <ul className="mt-1 divide-y divide-[#E3E2EC]">
+                <ul className="mt-1 divide-y divide-line-soft">
                   {latest.priorities.slice(0, TOP_PRIORITIES).map((p, i) => (
                     <PriorityRow key={i} priority={p} />
                   ))}
                 </ul>
               )}
               {latest.wins.length > 0 && (
-                <p className="mt-3 flex items-center gap-2 text-xs text-[#55545F]">
+                <p className="mt-3 flex items-center gap-2 text-xs text-secondary">
                   <CheckCircle2 size={15} className="text-success-700" aria-hidden="true" />
                   {latest.wins.length} {latest.wins.length === 1 ? "noticia positiva" : "noticias positivas"}
                 </p>
               )}
               {latest.changes.length > 0 && (
-                <p className="mt-2 flex items-center gap-2 text-xs text-[#55545F]">
+                <p className="mt-2 flex items-center gap-2 text-xs text-secondary">
                   <GitCompareArrows size={15} className="text-brand-700" aria-hidden="true" />
                   {changesLabel(latest.changes.length)}
                 </p>
               )}
               {proposed > 0 && (
-                <p className="mt-2 flex items-center gap-2 text-xs text-[#55545F]">
+                <p className="mt-2 flex items-center gap-2 text-xs text-secondary">
                   <ListChecks size={15} className="text-brand-700" aria-hidden="true" />
                   {proposedActionsLabel(proposed)}
                 </p>
               )}
             </div>
           ) : (
-            <p className="mt-4 text-xs text-[#55545F]">Todavía no hay ningún briefing. Genera el primero para ver tus prioridades del día.</p>
+            <p className="mt-4 text-xs text-secondary">Todavía no hay ningún briefing. Genera el primero para ver tus prioridades del día.</p>
           )}
           {failedAfterLatest && (
             <p role="status" className="mt-3 text-xs text-clay-600">
@@ -80,7 +80,7 @@ export async function BriefingCard() {
           <div className="mt-4 flex flex-wrap items-center gap-2">
             <GenerateBriefingButton hasToday={isToday} />
             {latest && (
-              <Link href="/sales/ai-briefing" className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">
+              <Link href="/sales/ai-briefing" className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">
                 Ver completo
               </Link>
             )}

@@ -36,10 +36,10 @@ export function BarChart({
           return (
             <g key={d.label}>
               <rect x={x} y={y} width={barWidth} height={height} rx={3} className="fill-brand-600" />
-              <text x={i * slot + slot / 2} y={y - 4} textAnchor="middle" fontSize={10} fontWeight={700} className="fill-[#111116]">
+              <text x={i * slot + slot / 2} y={y - 4} textAnchor="middle" fontSize={10} fontWeight={700} className="fill-ink">
                 {valueFormatter(d.value)}
               </text>
-              <text x={i * slot + slot / 2} y={HEIGHT - 6} textAnchor="middle" fontSize={10} className="fill-[#55545F]">
+              <text x={i * slot + slot / 2} y={HEIGHT - 6} textAnchor="middle" fontSize={10} className="fill-secondary">
                 {d.label}
               </text>
             </g>
@@ -65,13 +65,13 @@ export function RankList({
         <li key={`${item.label}-${index}`}>
           <div className="flex items-baseline justify-between gap-3 text-xs">
             {item.href ? (
-              <Link href={item.href} className="min-w-0 truncate font-semibold text-[#111116] hover:underline">{item.label}</Link>
+              <Link href={item.href} className="min-w-0 truncate font-semibold text-ink hover:underline">{item.label}</Link>
             ) : (
-              <span className="min-w-0 truncate font-semibold text-[#111116]">{item.label}</span>
+              <span className="min-w-0 truncate font-semibold text-ink">{item.label}</span>
             )}
-            <span className="shrink-0 font-bold text-[#55545F]">{valueFormatter(item.value)}</span>
+            <span className="shrink-0 font-bold text-secondary">{valueFormatter(item.value)}</span>
           </div>
-          <div className="mt-1 h-2 overflow-hidden rounded-full bg-[#F4F4F8]" aria-hidden="true">
+          <div className="mt-1 h-2 overflow-hidden rounded-full bg-card" aria-hidden="true">
             <div className="h-full rounded-full bg-brand-600" style={{ width: `${max > 0 ? (item.value / max) * 100 : 0}%` }} />
           </div>
         </li>

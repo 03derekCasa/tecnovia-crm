@@ -35,11 +35,11 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
     return (
       <div className="space-y-5">
         {lines.length === 0 ? (
-          <p className="rounded-xl border border-dashed border-[#D2D1DD] px-4 py-6 text-center text-xs text-[#8A8996]">Este presupuesto todavía no tiene líneas.</p>
+          <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-xs text-muted">Este presupuesto todavía no tiene líneas.</p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left">
-              <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+              <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
                 <tr>
                   <th className="px-4 py-3">Descripción</th>
                   <th className="px-3 py-3 text-right">Cantidad</th>
@@ -49,17 +49,17 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
                   <th className="px-4 py-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3E2EC]">
+              <tbody className="divide-y divide-line-soft">
                 {lines.map((line) => {
                   const input = lineInputOf(line);
                   return (
                     <tr key={line.key}>
-                      <td className="px-4 py-3 text-xs text-[#111116]">{line.description}</td>
-                      <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(input.quantity)}</td>
-                      <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatMoney(input.unitPrice, currency)}</td>
-                      <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(input.discountPercent)} %</td>
-                      <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(input.taxRate)} %</td>
-                      <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-[#111116]">{formatMoney(computeLine(input).total, currency)}</td>
+                      <td className="px-4 py-3 text-xs text-ink">{line.description}</td>
+                      <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(input.quantity)}</td>
+                      <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatMoney(input.unitPrice, currency)}</td>
+                      <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(input.discountPercent)} %</td>
+                      <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(input.taxRate)} %</td>
+                      <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-ink">{formatMoney(computeLine(input).total, currency)}</td>
                     </tr>
                   );
                 })}
@@ -76,7 +76,7 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
     <div className="space-y-4">
       {errors.lines && <p className="crm-error">{errors.lines}</p>}
       {lines.length === 0 && (
-        <p className="rounded-xl border border-dashed border-[#D2D1DD] px-4 py-6 text-center text-xs text-[#8A8996]">
+        <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-xs text-muted">
           Añade productos o líneas libres. Puedes guardar el borrador sin líneas, pero necesitas al menos una para enviarlo.
         </p>
       )}
@@ -85,7 +85,7 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
           const error = (field: string) => errors[`lines.${index}.${field}`];
           const fieldId = (field: string) => `line-${line.key}-${field}`;
           return (
-            <li key={line.key} className="rounded-xl border border-[#E3E2EC] bg-white p-4">
+            <li key={line.key} className="rounded-xl border border-line-soft bg-white p-4">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <p className="crm-kicker">Línea {index + 1}</p>
                 <div className="flex gap-1">
@@ -156,7 +156,7 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
                 ))}
                 <div className="col-span-2 md:col-span-1">
                   <p className="crm-label">Total línea</p>
-                  <p className="flex min-h-10 items-center justify-end text-sm font-bold tabular-nums text-[#111116]" aria-live="polite">
+                  <p className="flex min-h-10 items-center justify-end text-sm font-bold tabular-nums text-ink" aria-live="polite">
                     {formatMoney(computeLine(lineInputOf(line)).total, currency)}
                   </p>
                 </div>

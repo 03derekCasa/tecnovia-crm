@@ -26,10 +26,10 @@ export function Modal({ icon, title, onClose, children }: { icon: ReactNode; tit
 
   return (
     <div className="fixed inset-0 z-[70] flex items-center justify-center bg-ink/30 p-4 backdrop-blur-sm" role="dialog" aria-modal="true" aria-labelledby={titleId}>
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-[#D2D1DD] bg-panel p-5 shadow-2xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-2xl border border-line-strong bg-panel p-5 shadow-2xl">
         <div className="flex items-start justify-between gap-4">
           {icon}
-          <button ref={closeRef} onClick={onClose} className="rounded-lg p-1.5 text-[#8A8996] hover:bg-card hover:text-ink" aria-label="Cerrar"><X size={16} /></button>
+          <button ref={closeRef} onClick={onClose} className="rounded-lg p-1.5 text-muted hover:bg-card hover:text-ink" aria-label="Cerrar"><X size={16} /></button>
         </div>
         <h3 id={titleId} className="mt-4 text-base font-bold text-ink">{title}</h3>
         {children}

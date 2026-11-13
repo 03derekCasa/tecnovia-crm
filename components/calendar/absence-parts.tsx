@@ -36,7 +36,7 @@ export function TypeIcon({ type, size = 11 }: { type: string; size?: number }) {
 export function AbsenceChip({ absence, userId }: { absence: CalendarAbsence; userId: string }) {
   const pending = absence.status === "PENDING";
   return (
-    <span className={clsx("flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold", pending ? "bg-attention-50 text-attention-700" : "bg-panel text-[#55545F] ring-1 ring-[#E3E2EC]")}>
+    <span className={clsx("flex items-center gap-1 rounded-md px-1.5 py-1 text-[11px] font-semibold", pending ? "bg-attention-50 text-attention-700" : "bg-panel text-secondary ring-1 ring-line-soft")}>
       <TypeIcon type={absence.type} />
       <span className="truncate">{personLabel(absence.employee, absence.employee_id === userId)}</span>
       {pending && <Clock size={11} className="ml-auto shrink-0" aria-label="Pendiente" />}
@@ -54,11 +54,11 @@ export function AbsenceRow({ absence, userId, canOffer, isAdmin, onReview }: {
   const days = workingDays(absence.start_date, absence.end_date);
   const fmt = (iso: string) => format(new Date(iso + "T00:00:00"), "dd/MM/yyyy");
   return (
-    <li className="rounded-xl border border-[#D2D1DD] p-3">
+    <li className="rounded-xl border border-line-strong p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <p className="flex items-center gap-1.5 text-xs font-bold text-ink"><TypeIcon type={absence.type} size={13} /><span className="truncate">{personLabel(absence.employee, absence.employee_id === userId)}</span></p>
-          <p className="mt-1 text-[11px] text-[#55545F]">{ABSENCE_TYPE_LABELS[absence.type] ?? absence.type} · {fmt(absence.start_date)} → {fmt(absence.end_date)} · {days} {days === 1 ? "día laborable" : "días laborables"}</p>
+          <p className="mt-1 text-[11px] text-secondary">{ABSENCE_TYPE_LABELS[absence.type] ?? absence.type} · {fmt(absence.start_date)} → {fmt(absence.end_date)} · {days} {days === 1 ? "día laborable" : "días laborables"}</p>
         </div>
         <StatusBadge status={absence.status} />
       </div>

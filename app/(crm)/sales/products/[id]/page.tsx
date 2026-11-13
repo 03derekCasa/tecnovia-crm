@@ -16,8 +16,8 @@ export default async function EditProductPage(props: { params: Promise<{ id: str
       <Breadcrumbs items={[{ label: "Productos", href: "/sales/products" }, { label: product.name }]} />
       <header>
         <p className="crm-kicker">Catálogo</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Editar producto</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Los cambios no afectan a documentos ya emitidos.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Editar producto</h2>
+        <p className="mt-1 text-xs text-secondary">Los cambios no afectan a documentos ya emitidos.</p>
       </header>
       <ProductForm product={product} categories={categories} defaultTaxRate={settings.default_tax_rate} />
     </div>

@@ -65,7 +65,7 @@ export function ConfirmDialog({
             ? <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-50 text-brand-700"><Check size={18} /></span>
             : <span className="grid h-10 w-10 place-items-center rounded-xl bg-clay-50 text-clay-700"><AlertTriangle size={18} /></span>}
         >
-          <p className="mt-1.5 text-xs leading-5 text-[#55545F]">{description}</p>
+          <p className="mt-1.5 text-xs leading-5 text-secondary">{description}</p>
           {reasonLabel && (
             <div className="mt-4">
               <label htmlFor={reasonId} className={`crm-label${reasonRequired ? " crm-label-required" : ""}`}>{reasonLabel}</label>

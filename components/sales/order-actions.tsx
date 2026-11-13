@@ -46,15 +46,15 @@ export function OrderActions({ orderId, status, deliveredAt, canManageInvoices, 
           </Button>
         ))}
         {!cancelled && canManageInvoices && hasRemaining && (
-          <Link href={`/sales/orders/${orderId}/invoice`} className={`${linkClass} bg-[#111116] text-white hover:bg-[#2a2a31]`}>
+          <Link href={`/sales/orders/${orderId}/invoice`} className={`${linkClass} bg-ink text-white hover:bg-[#2a2a31]`}>
             <FilePlus2 size={14} /> Crear factura
           </Link>
         )}
         {!hasRemaining && (
-          <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-[#55545F]">
+          <p className="flex flex-wrap items-center gap-x-2 text-xs font-semibold text-secondary">
             Pedido totalmente facturado
             {invoices?.map((invoice) => (
-              <Link key={invoice.id} href={`/sales/invoices/${invoice.id}`} className="font-bold text-[#111116] hover:underline">{invoice.number}</Link>
+              <Link key={invoice.id} href={`/sales/invoices/${invoice.id}`} className="font-bold text-ink hover:underline">{invoice.number}</Link>
             ))}
           </p>
         )}
@@ -64,8 +64,8 @@ export function OrderActions({ orderId, status, deliveredAt, canManageInvoices, 
         <section className="rounded-2xl border border-clay-100 bg-white p-5">
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <h3 className="text-xs font-bold text-[#111116]">Zona de peligro</h3>
-              <p className="mt-1 text-xs text-[#55545F]">Un pedido cancelado no se puede reabrir ni facturar.</p>
+              <h3 className="text-xs font-bold text-ink">Zona de peligro</h3>
+              <p className="mt-1 text-xs text-secondary">Un pedido cancelado no se puede reabrir ni facturar.</p>
             </div>
             <ConfirmDialog
               trigger={<Button type="button" variant="danger" disabled={pending}>Cancelar pedido</Button>}

@@ -19,7 +19,7 @@ export default async function AttendancePage() {
       <div className="space-y-5">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand-600">Jornada</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Horarios y fichajes</h2>
+          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Horarios y fichajes</h2>
         </div>
         <section className="rounded-2xl border border-attention-100 bg-attention-50 p-5">
           <div className="flex items-start gap-3">
@@ -44,10 +44,10 @@ export default async function AttendancePage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand-600">Jornada</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Horarios y fichajes</h2>
-          <p className="mt-1 text-xs text-[#55545F]">Registra tu entrada y salida. Las vacaciones y permisos se gestionan desde el calendario.</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Horarios y fichajes</h2>
+          <p className="mt-1 text-xs text-secondary">Registra tu entrada y salida. Las vacaciones y permisos se gestionan desde el calendario.</p>
         </div>
-        <Link href="/calendar" className="inline-flex w-fit items-center gap-2 rounded-xl border border-[#D2D1DD] bg-white px-3 py-2 text-[10px] font-bold text-[#55545F] hover:bg-[#F4F4F8]">
+        <Link href="/calendar" className="inline-flex w-fit items-center gap-2 rounded-xl border border-line-strong bg-white px-3 py-2 text-[10px] font-bold text-secondary hover:bg-card">
           <CalendarDays size={13}/> Pedir vacaciones / permiso
         </Link>
       </div>
@@ -57,8 +57,8 @@ export default async function AttendancePage() {
           <div className="flex items-center gap-4">
             <span className="grid h-12 w-12 place-items-center rounded-2xl bg-brand-50 text-brand-600"><Clock3 size={21}/></span>
             <div>
-              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-[#8A8996]">Hoy · {format(new Date(), "dd MMM yyyy", { locale: es })}</p>
-              <p className="mt-1 text-sm font-bold text-[#111116]">
+              <p className="text-[10px] font-bold uppercase tracking-[.12em] text-muted">Hoy · {format(new Date(), "dd MMM yyyy", { locale: es })}</p>
+              <p className="mt-1 text-sm font-bold text-ink">
                 {!ownToday ? "Jornada todavía no iniciada" : ownToday.clock_out ? `Jornada cerrada · ${time(ownToday.clock_in)}–${time(ownToday.clock_out)}` : `Entrada registrada a las ${time(ownToday.clock_in)}`}
               </p>
             </div>
@@ -73,16 +73,16 @@ export default async function AttendancePage() {
 
       {isAdmin && (
         <section className="crm-card overflow-hidden rounded-2xl">
-          <div className="flex items-center gap-2 border-b border-[#E3E2EC] px-5 py-4"><UsersRound size={15} className="text-brand-700"/><h3 className="text-sm font-bold text-[#111116]">Fichajes de hoy</h3></div>
-          {data.todayRecords.length === 0 ? <div className="p-4"><EmptyState icon={<Clock3 size={20}/>} title="Todavía no hay fichajes hoy" description="Las entradas y salidas del equipo aparecerán aquí a medida que se registren."/></div> : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]"><tr><th className="px-5 py-3">Empleado</th><th className="px-4 py-3">Puesto</th><th className="px-4 py-3">Entrada</th><th className="px-4 py-3">Salida</th><th className="px-5 py-3">Estado</th></tr></thead><tbody className="divide-y divide-[#E3E2EC]">
-            {data.todayRecords.map((r: any) => <tr key={r.id} className="crm-table-row"><td className="px-5 py-3.5 text-xs font-bold text-[#111116]">{[r.employee?.first_name,r.employee?.last_name].filter(Boolean).join(" ") || r.employee?.email}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{r.employee?.job_title || "—"}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{time(r.clock_in)}</td><td className="px-4 py-3.5 text-xs text-[#55545F]">{time(r.clock_out)}</td><td className="px-5 py-3.5"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-bold ${r.clock_out ? "crm-status-neutral" : "crm-status-brand"}`}><span aria-hidden="true">{r.clock_out ? "✓" : "●"}</span>{r.clock_out ? "Finalizado" : "Trabajando"}</span></td></tr>)}
+          <div className="flex items-center gap-2 border-b border-line-soft px-5 py-4"><UsersRound size={15} className="text-brand-700"/><h3 className="text-sm font-bold text-ink">Fichajes de hoy</h3></div>
+          {data.todayRecords.length === 0 ? <div className="p-4"><EmptyState icon={<Clock3 size={20}/>} title="Todavía no hay fichajes hoy" description="Las entradas y salidas del equipo aparecerán aquí a medida que se registren."/></div> : <div className="overflow-x-auto"><table className="w-full min-w-[720px] text-left"><thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted"><tr><th className="px-5 py-3">Empleado</th><th className="px-4 py-3">Puesto</th><th className="px-4 py-3">Entrada</th><th className="px-4 py-3">Salida</th><th className="px-5 py-3">Estado</th></tr></thead><tbody className="divide-y divide-line-soft">
+            {data.todayRecords.map((r: any) => <tr key={r.id} className="crm-table-row"><td className="px-5 py-3.5 text-xs font-bold text-ink">{[r.employee?.first_name,r.employee?.last_name].filter(Boolean).join(" ") || r.employee?.email}</td><td className="px-4 py-3.5 text-xs text-secondary">{r.employee?.job_title || "—"}</td><td className="px-4 py-3.5 text-xs text-secondary">{time(r.clock_in)}</td><td className="px-4 py-3.5 text-xs text-secondary">{time(r.clock_out)}</td><td className="px-5 py-3.5"><span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[9px] font-bold ${r.clock_out ? "crm-status-neutral" : "crm-status-brand"}`}><span aria-hidden="true">{r.clock_out ? "✓" : "●"}</span>{r.clock_out ? "Finalizado" : "Trabajando"}</span></td></tr>)}
           </tbody></table></div>}
         </section>
       )}
 
       <section className="crm-card overflow-hidden rounded-2xl">
-        <div className="border-b border-[#E3E2EC] px-5 py-4"><h3 className="text-sm font-bold text-[#111116]">Historial reciente</h3></div>
-        {data.records.length === 0 ? <div className="p-4"><EmptyState icon={<History size={20}/>} title="Aún no hay historial de fichajes" description="Después del primer fichaje podrás consultar aquí las entradas y salidas recientes."/></div> : <div className="divide-y divide-[#E3E2EC]">{data.records.slice(0, 20).map((r:any)=><div key={r.id} className="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-[#F4F4F8]"><div><p className="text-xs font-semibold text-[#111116]">{format(new Date(`${r.work_date}T00:00:00`), "dd/MM/yyyy")}</p>{isAdmin && r.employee && <p className="text-[10px] text-[#8A8996]">{[r.employee.first_name,r.employee.last_name].filter(Boolean).join(" ") || r.employee.email}</p>}</div><p className="text-xs text-[#55545F]">{time(r.clock_in)} → {time(r.clock_out)}</p></div>)}</div>}
+        <div className="border-b border-line-soft px-5 py-4"><h3 className="text-sm font-bold text-ink">Historial reciente</h3></div>
+        {data.records.length === 0 ? <div className="p-4"><EmptyState icon={<History size={20}/>} title="Aún no hay historial de fichajes" description="Después del primer fichaje podrás consultar aquí las entradas y salidas recientes."/></div> : <div className="divide-y divide-line-soft">{data.records.slice(0, 20).map((r:any)=><div key={r.id} className="flex items-center justify-between gap-4 px-5 py-3.5 transition hover:bg-card"><div><p className="text-xs font-semibold text-ink">{format(new Date(`${r.work_date}T00:00:00`), "dd/MM/yyyy")}</p>{isAdmin && r.employee && <p className="text-[10px] text-muted">{[r.employee.first_name,r.employee.last_name].filter(Boolean).join(" ") || r.employee.email}</p>}</div><p className="text-xs text-secondary">{time(r.clock_in)} → {time(r.clock_out)}</p></div>)}</div>}
       </section>
     </div>
   );

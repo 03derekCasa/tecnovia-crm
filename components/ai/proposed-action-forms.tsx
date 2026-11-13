@@ -94,7 +94,7 @@ export function NoteForm({ id, noteText }: { id: string; noteText: string }) {
   );
 }
 
-const linkButton = "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] border border-[#D2D1DD] bg-white px-3 text-xs font-semibold text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]";
+const linkButton = "inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-white px-3 text-xs font-semibold text-secondary hover:bg-card hover:text-ink";
 
 export function EmailForm({ id, recipient, draft }: { id: string; recipient: string | null; draft: { subject: string; body: string } | null }) {
   const { pending, run } = useSalesMutation();
@@ -144,7 +144,7 @@ export function EmailForm({ id, recipient, draft }: { id: string; recipient: str
 
   return (
     <form onSubmit={onSubmit} className="mt-3 space-y-3">
-      <p className="text-[11px] text-[#55545F]">{recipient ? `Para: ${recipient}` : "Sin correo del cliente: añade el destinatario en tu correo."}</p>
+      <p className="text-[11px] text-secondary">{recipient ? `Para: ${recipient}` : "Sin correo del cliente: añade el destinatario en tu correo."}</p>
       <Field id={id} name="subject" label="Asunto" required errors={errors}>
         {(props) => <input {...props} required maxLength={200} value={subject} onChange={(e) => setSubject(e.target.value)} disabled={pending} className="crm-field" />}
       </Field>

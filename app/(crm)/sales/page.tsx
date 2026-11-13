@@ -23,19 +23,19 @@ const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one :
 const SEVERITY_STYLES: Record<AttentionItem["severity"], { icon: typeof CircleAlert; color: string }> = {
   clay: { icon: AlertTriangle, color: "text-clay-600" },
   attention: { icon: Clock3, color: "text-attention-600" },
-  neutral: { icon: CircleAlert, color: "text-[#8A8996]" },
+  neutral: { icon: CircleAlert, color: "text-muted" },
 };
 
 function ReportCard({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-bold text-[#111116]">{title}</h3>
+      <h3 className="text-sm font-bold text-ink">{title}</h3>
       <div className="mt-4">{children}</div>
     </Card>
   );
 }
 
-const NoData = ({ children = "Todavía no hay datos suficientes." }: { children?: string }) => <p className="py-6 text-center text-xs text-[#8A8996]">{children}</p>;
+const NoData = ({ children = "Todavía no hay datos suficientes." }: { children?: string }) => <p className="py-6 text-center text-xs text-muted">{children}</p>;
 
 export default async function SalesHomePage() {
   const { permissions } = await requireSalesPermission();
@@ -46,8 +46,8 @@ export default async function SalesHomePage() {
   const header = (
     <header>
       <p className="crm-kicker">Ventas</p>
-      <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Ventas</h2>
-      <p className="mt-1 text-xs text-[#55545F]">Cómo van tus ventas, qué se ha cobrado y qué necesita tu atención hoy.</p>
+      <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Ventas</h2>
+      <p className="mt-1 text-xs text-secondary">Cómo van tus ventas, qué se ha cobrado y qué necesita tu atención hoy.</p>
     </header>
   );
 
@@ -60,8 +60,8 @@ export default async function SalesHomePage() {
           icon={<FileText size={20} />}
           title="Todavía no hay datos de ventas"
           description="Cuando crees presupuestos, pedidos y facturas, aquí verás tus cifras y lo que requiere tu atención."
-          action={<Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-[#111116] px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo presupuesto</Link>}
-          secondaryAction={<Link href="/sales/products" className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-[#D2D1DD] bg-white px-4 text-xs font-bold text-[#55545F] hover:bg-[#F4F4F8]">Productos</Link>}
+          action={<Link href="/sales/quotes/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-[#2a2a31]"><Plus size={15} /> Nuevo presupuesto</Link>}
+          secondaryAction={<Link href="/sales/products" className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card">Productos</Link>}
         />
       </div>
     );
@@ -90,11 +90,11 @@ export default async function SalesHomePage() {
       {isAdmin && <BriefingCard />}
 
       <Card className="p-5">
-        <h3 className="text-sm font-bold text-[#111116]">Requiere tu atención</h3>
+        <h3 className="text-sm font-bold text-ink">Requiere tu atención</h3>
         {attention.length === 0 ? (
-          <p className="mt-4 flex items-center gap-2 text-xs text-[#55545F]"><CheckCircle2 size={15} className="text-success-700" /> Todo al día. No hay nada urgente.</p>
+          <p className="mt-4 flex items-center gap-2 text-xs text-secondary"><CheckCircle2 size={15} className="text-success-700" /> Todo al día. No hay nada urgente.</p>
         ) : (
-          <ul className="mt-3 divide-y divide-[#E3E2EC]">
+          <ul className="mt-3 divide-y divide-line-soft">
             {attention.map((item, i) => {
               const { icon: Icon, color } = SEVERITY_STYLES[item.severity];
               return (
@@ -103,10 +103,10 @@ export default async function SalesHomePage() {
                   <Link href={item.href} className="flex items-center gap-3 py-3 hover:opacity-75">
                     <Icon size={16} className={`shrink-0 ${color}`} aria-hidden="true" />
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-xs font-bold text-[#111116]">{item.label}</span>
-                      <span className="block truncate text-[10px] text-[#8A8996]">{item.detail}</span>
+                      <span className="block truncate text-xs font-bold text-ink">{item.label}</span>
+                      <span className="block truncate text-[10px] text-muted">{item.detail}</span>
                     </span>
-                    {item.amount && <span className="shrink-0 text-xs font-bold text-[#55545F]">{formatMoney(item.amount)}</span>}
+                    {item.amount && <span className="shrink-0 text-xs font-bold text-secondary">{formatMoney(item.amount)}</span>}
                   </Link>
                 </li>
               );
@@ -167,11 +167,11 @@ export default async function SalesHomePage() {
         <ReportCard title="¿Cuántos presupuestos acepto?">
           {kpis.conversion_rate > 0 ? (
             <div>
-              <p className="text-2xl font-bold tracking-[-.04em] text-[#111116]">{percent(kpis.conversion_rate)}</p>
-              <div className="mt-2 h-2 overflow-hidden rounded-full bg-[#F4F4F8]" aria-hidden="true">
+              <p className="text-2xl font-bold tracking-[-.04em] text-ink">{percent(kpis.conversion_rate)}</p>
+              <div className="mt-2 h-2 overflow-hidden rounded-full bg-card" aria-hidden="true">
                 <div className="h-full rounded-full bg-success-600" style={{ width: `${Math.min(kpis.conversion_rate, 100)}%` }} />
               </div>
-              <p className="mt-2 text-[10px] text-[#8A8996]">De los presupuestos enviados en los últimos 12 meses, esta es la parte que el cliente ha aceptado.</p>
+              <p className="mt-2 text-[10px] text-muted">De los presupuestos enviados en los últimos 12 meses, esta es la parte que el cliente ha aceptado.</p>
             </div>
           ) : (
             <NoData>Todavía no hay presupuestos aceptados en los últimos 12 meses.</NoData>

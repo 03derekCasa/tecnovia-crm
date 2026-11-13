@@ -51,17 +51,17 @@ export default async function OrderPage(
       <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <p className="crm-kicker">Pedido</p>
-          <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-[#111116]">
+          <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-ink">
             {order.number} <StatusBadge status={status} label={statusLabel} />
           </h2>
-          <p className="mt-1 text-xs text-[#55545F]">
+          <p className="mt-1 text-xs text-secondary">
             {order.customer_name || "—"} · {formatDocumentDate(order.order_date)}
             {order.salesperson && <> · {order.salesperson.name}</>}
             {" · "}
             {order.delivered_at ? `Entregado el ${formatDocumentDate(madridToday(new Date(order.delivered_at)))}` : "Pendiente de entrega"}
           </p>
         </div>
-        <p className="text-2xl font-bold tabular-nums tracking-[-.03em] text-[#111116]">{formatMoney(order.total, order.currency)}</p>
+        <p className="text-2xl font-bold tabular-nums tracking-[-.03em] text-ink">{formatMoney(order.total, order.currency)}</p>
       </header>
 
       {fullyInvoicedNotice && (
@@ -84,11 +84,11 @@ export default async function OrderPage(
       <section className="crm-card rounded-2xl p-5 sm:p-7">
         <div className="flex flex-wrap items-baseline justify-between gap-2">
           <h3 className="crm-form-title">Facturación</h3>
-          <p className="text-xs tabular-nums text-[#55545F]">
+          <p className="text-xs tabular-nums text-secondary">
             {order.invoiced_amount === null ? (
-              <><span className="font-bold text-[#111116]">{progress} %</span> del pedido facturado</>
+              <><span className="font-bold text-ink">{progress} %</span> del pedido facturado</>
             ) : (
-              <><span className="font-bold text-[#111116]">{formatMoney(order.invoiced_amount, order.currency)}</span> facturado de {formatMoney(order.total, order.currency)}</>
+              <><span className="font-bold text-ink">{formatMoney(order.invoiced_amount, order.currency)}</span> facturado de {formatMoney(order.total, order.currency)}</>
             )}
           </p>
         </div>
@@ -98,7 +98,7 @@ export default async function OrderPage(
           aria-valuemin={0}
           aria-valuemax={100}
           aria-valuenow={progress}
-          className="mt-3 h-2 overflow-hidden rounded-full bg-[#F4F4F8]"
+          className="mt-3 h-2 overflow-hidden rounded-full bg-card"
         >
           <div className="h-full rounded-full bg-success-600" style={{ width: `${progress}%` }} />
         </div>
@@ -109,7 +109,7 @@ export default async function OrderPage(
         <div className="mt-4 space-y-5">
           <div className="overflow-x-auto">
             <table className="w-full min-w-[760px] text-left">
-              <thead className="bg-[#F4F4F8] text-[9px] font-bold uppercase tracking-[.1em] text-[#8A8996]">
+              <thead className="bg-card text-[9px] font-bold uppercase tracking-[.1em] text-muted">
                 <tr>
                   <th className="px-4 py-3">Descripción</th>
                   <th className="px-3 py-3 text-right">Cantidad</th>
@@ -121,17 +121,17 @@ export default async function OrderPage(
                   <th className="px-4 py-3 text-right">Total</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#E3E2EC]">
+              <tbody className="divide-y divide-line-soft">
                 {order.lines.map((line) => (
                   <tr key={line.id}>
-                    <td className="px-4 py-3 text-xs text-[#111116]">{line.description}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.quantity)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.quantity_invoiced)}</td>
-                    <td className={`px-3 py-3 text-right text-xs tabular-nums ${line.remaining > 0 ? "font-bold text-[#111116]" : "text-[#8A8996]"}`}>{formatQuantity(line.remaining)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatMoney(line.unit_price, order.currency)}</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.discount_percent)} %</td>
-                    <td className="px-3 py-3 text-right text-xs tabular-nums text-[#55545F]">{formatQuantity(line.tax_rate)} %</td>
-                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-[#111116]">{formatMoney(line.line_total, order.currency)}</td>
+                    <td className="px-4 py-3 text-xs text-ink">{line.description}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.quantity)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.quantity_invoiced)}</td>
+                    <td className={`px-3 py-3 text-right text-xs tabular-nums ${line.remaining > 0 ? "font-bold text-ink" : "text-muted"}`}>{formatQuantity(line.remaining)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatMoney(line.unit_price, order.currency)}</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.discount_percent)} %</td>
+                    <td className="px-3 py-3 text-right text-xs tabular-nums text-secondary">{formatQuantity(line.tax_rate)} %</td>
+                    <td className="px-4 py-3 text-right text-xs font-bold tabular-nums text-ink">{formatMoney(line.line_total, order.currency)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -146,13 +146,13 @@ export default async function OrderPage(
           {order.notes && (
             <div>
               <h3 className="crm-form-title">Notas</h3>
-              <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{order.notes}</p>
+              <p className="mt-2 whitespace-pre-line text-xs text-secondary">{order.notes}</p>
             </div>
           )}
           {order.cancel_reason && (
             <div>
               <h3 className="crm-form-title">Motivo de cancelación</h3>
-              <p className="mt-2 whitespace-pre-line text-xs text-[#55545F]">{order.cancel_reason}</p>
+              <p className="mt-2 whitespace-pre-line text-xs text-secondary">{order.cancel_reason}</p>
             </div>
           )}
         </section>

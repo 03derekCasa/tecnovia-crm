@@ -54,12 +54,12 @@ export default async function CalendarPage() {
       <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[.14em] text-brand-600">Disponibilidad</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Calendario y ausencias</h2>
-          <p className="mt-1 text-xs text-[#55545F]">Solicita permisos y deja que el equipo se coordine mediante ofertas voluntarias de cobertura.</p>
+          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Calendario y ausencias</h2>
+          <p className="mt-1 text-xs text-secondary">Solicita permisos y deja que el equipo se coordine mediante ofertas voluntarias de cobertura.</p>
         </div>
         <div className="flex gap-2">
-          <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-[#55545F] shadow-sm ring-1 ring-[#E3E2EC]"><b className="text-attention-700">{pending.length}</b> pendientes</span>
-          <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-[#55545F] shadow-sm ring-1 ring-[#E3E2EC]"><b className="text-brand-600">{incomingCoverage.length}</b> ofertas de cobertura</span>
+          <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-secondary shadow-sm ring-1 ring-line-soft"><b className="text-attention-700">{pending.length}</b> pendientes</span>
+          <span className="rounded-xl bg-white px-3 py-2 text-[10px] font-semibold text-secondary shadow-sm ring-1 ring-line-soft"><b className="text-brand-600">{incomingCoverage.length}</b> ofertas de cobertura</span>
         </div>
       </div>
       <EntryTabs entry="absences" />
@@ -86,17 +86,17 @@ export default async function CalendarPage() {
 
           {!isAdmin && availableForCoverage.length > 0 && (
             <section className="crm-card rounded-2xl p-4">
-              <div className="flex items-center gap-2"><HandHeart size={15} className="text-brand-700"/><h3 className="text-xs font-bold text-[#111116]">Compañeros que necesitan cobertura</h3></div>
-              <p className="mt-1 text-[10px] leading-4 text-[#8A8996]">Si estás disponible, puedes ofrecerte. El compañero ausente decidirá si acepta tu cobertura.</p>
+              <div className="flex items-center gap-2"><HandHeart size={15} className="text-brand-700"/><h3 className="text-xs font-bold text-ink">Compañeros que necesitan cobertura</h3></div>
+              <p className="mt-1 text-[10px] leading-4 text-muted">Si estás disponible, puedes ofrecerte. El compañero ausente decidirá si acepta tu cobertura.</p>
               <div className="mt-3 space-y-2">
                 {availableForCoverage.map((a:any) => {
                   const employeeName = personLabel(a.employee);
                   return (
-                    <div key={a.id} className="rounded-xl border border-[#D2D1DD] p-3">
+                    <div key={a.id} className="rounded-xl border border-line-strong p-3">
                       <div className="flex items-start justify-between gap-3">
                         <div>
-                          <p className="text-xs font-bold text-[#111116]">{employeeName}</p>
-                          <p className="mt-1 text-[10px] text-[#55545F]">{TYPE_LABELS[a.type] || a.type} · {format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}</p>
+                          <p className="text-xs font-bold text-ink">{employeeName}</p>
+                          <p className="mt-1 text-[10px] text-secondary">{TYPE_LABELS[a.type] || a.type} · {format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}</p>
                         </div>
                         <StatusBadge status={a.status}/>
                       </div>
@@ -110,13 +110,13 @@ export default async function CalendarPage() {
 
           {incomingCoverage.length > 0 && (
             <section className="crm-card rounded-2xl p-4">
-              <div className="flex items-center gap-2"><UserCheck size={15} className="text-brand-600"/><h3 className="text-xs font-bold text-[#111116]">Ofertas recibidas</h3></div>
-              <p className="mt-1 text-[10px] text-[#8A8996]">Tus compañeros se han ofrecido para cubrir tus ausencias.</p>
+              <div className="flex items-center gap-2"><UserCheck size={15} className="text-brand-600"/><h3 className="text-xs font-bold text-ink">Ofertas recibidas</h3></div>
+              <p className="mt-1 text-[10px] text-muted">Tus compañeros se han ofrecido para cubrir tus ausencias.</p>
               <div className="mt-3 space-y-2">
-                {incomingCoverage.map((c:any)=><div key={c.id} className="rounded-xl border border-[#D2D1DD] p-3">
-                  <p className="text-xs font-bold text-[#111116]">{personLabel(c.requester)}</p>
-                  <p className="mt-1 text-[10px] text-[#55545F]">Se ofrece para {c.absences?.start_date} → {c.absences?.end_date}</p>
-                  {c.message&&<p className="mt-2 text-[10px] text-[#55545F]">“{c.message}”</p>}
+                {incomingCoverage.map((c:any)=><div key={c.id} className="rounded-xl border border-line-strong p-3">
+                  <p className="text-xs font-bold text-ink">{personLabel(c.requester)}</p>
+                  <p className="mt-1 text-[10px] text-secondary">Se ofrece para {c.absences?.start_date} → {c.absences?.end_date}</p>
+                  {c.message&&<p className="mt-2 text-[10px] text-secondary">“{c.message}”</p>}
                   <div className="mt-3 flex gap-2">
                     <form action={answerCoverageAction.bind(null,c.id,"ACCEPTED")}><button className="inline-flex items-center gap-1 rounded-lg bg-success-50 px-2.5 py-1.5 text-[9px] font-bold text-success-700"><Check size={11}/> Aceptar</button></form>
                     <form action={answerCoverageAction.bind(null,c.id,"DECLINED")}><button className="inline-flex items-center gap-1 rounded-lg bg-clay-50 px-2.5 py-1.5 text-[9px] font-bold text-clay-700"><X size={11}/> Rechazar</button></form>
@@ -128,9 +128,9 @@ export default async function CalendarPage() {
 
           {!isAdmin && outgoingCoverage.length > 0 && (
             <section className="crm-card rounded-2xl p-4">
-              <div className="flex items-center gap-2"><Send size={14} className="text-[#55545F]"/><h3 className="text-xs font-bold text-[#111116]">Mis ofertas de cobertura</h3></div>
+              <div className="flex items-center gap-2"><Send size={14} className="text-secondary"/><h3 className="text-xs font-bold text-ink">Mis ofertas de cobertura</h3></div>
               <div className="mt-3 space-y-2">
-                {outgoingCoverage.slice(0,5).map((c:any)=><div key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-[#F4F4F8] px-3 py-2"><div><p className="text-[10px] font-semibold text-[#55545F]">{c.absences?.start_date} → {c.absences?.end_date}</p><p className="text-[9px] text-[#8A8996]">Oferta enviada</p></div><StatusBadge status={c.status}/></div>)}
+                {outgoingCoverage.slice(0,5).map((c:any)=><div key={c.id} className="flex items-center justify-between gap-3 rounded-xl bg-card px-3 py-2"><div><p className="text-[10px] font-semibold text-secondary">{c.absences?.start_date} → {c.absences?.end_date}</p><p className="text-[9px] text-muted">Oferta enviada</p></div><StatusBadge status={c.status}/></div>)}
               </div>
             </section>
           )}
@@ -138,11 +138,11 @@ export default async function CalendarPage() {
       </div>
 
       <section className="crm-card overflow-hidden rounded-2xl">
-        <div className="flex items-center justify-between border-b border-[#E3E2EC] px-5 py-4"><div className="flex items-center gap-2"><Umbrella size={15} className="text-brand-600"/><h3 className="text-sm font-bold text-[#111116]">{isAdmin ? "Ausencias resueltas" : "Mis ausencias"}</h3></div></div>
-        <div className="divide-y divide-[#E3E2EC]">{listedAbsences.slice().reverse().map((a:any)=>{
+        <div className="flex items-center justify-between border-b border-line-soft px-5 py-4"><div className="flex items-center gap-2"><Umbrella size={15} className="text-brand-600"/><h3 className="text-sm font-bold text-ink">{isAdmin ? "Ausencias resueltas" : "Mis ausencias"}</h3></div></div>
+        <div className="divide-y divide-line-soft">{listedAbsences.slice().reverse().map((a:any)=>{
           const employeeName = personLabel(a.employee, a.employee_id === data.userId);
-          return <div key={a.id} className="px-5 py-4"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-[#111116]">{isAdmin ? `${employeeName} · ` : ""}{TYPE_LABELS[a.type] || a.type}</p><StatusBadge status={a.status}/></div><p className="mt-1 text-[10px] text-[#8A8996]">{format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}{a.reason ? ` · ${a.reason}` : ""}</p>{a.admin_notes && <p className="mt-1 text-[10px] text-[#55545F]"><b>{a.status === "REJECTED" ? "Motivo del rechazo:" : "Nota:"}</b> {a.admin_notes}</p>}</div>;
-        })}{listedAbsences.length===0&&<p className="px-5 py-10 text-center text-xs text-[#8A8996]">Sin ausencias registradas.</p>}</div>
+          return <div key={a.id} className="px-5 py-4"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-bold text-ink">{isAdmin ? `${employeeName} · ` : ""}{TYPE_LABELS[a.type] || a.type}</p><StatusBadge status={a.status}/></div><p className="mt-1 text-[10px] text-muted">{format(new Date(a.start_date+"T00:00:00"),"dd/MM/yyyy")} → {format(new Date(a.end_date+"T00:00:00"),"dd/MM/yyyy")}{a.reason ? ` · ${a.reason}` : ""}</p>{a.admin_notes && <p className="mt-1 text-[10px] text-secondary"><b>{a.status === "REJECTED" ? "Motivo del rechazo:" : "Nota:"}</b> {a.admin_notes}</p>}</div>;
+        })}{listedAbsences.length===0&&<p className="px-5 py-10 text-center text-xs text-muted">Sin ausencias registradas.</p>}</div>
       </section>
     </div>
   );

@@ -35,13 +35,13 @@ export function AbsenceReviewCard({ item }: { item: AbsenceReviewItem }) {
   }
 
   return (
-    <article className="rounded-xl border border-[#D2D1DD] bg-white p-4">
+    <article className="rounded-xl border border-line-strong bg-white p-4">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <p className="text-sm font-bold text-ink">{item.name}</p>
             {item.own && (
-              <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[10px] font-bold text-[#55545F]">
+              <span className="inline-flex items-center gap-1 rounded-full bg-card px-2 py-0.5 text-[10px] font-bold text-secondary">
                 <UserRound size={11} aria-hidden="true" /> Tu solicitud
               </span>
             )}
@@ -51,15 +51,15 @@ export function AbsenceReviewCard({ item }: { item: AbsenceReviewItem }) {
               </span>
             )}
           </div>
-          <p className="text-xs text-[#55545F]">
+          <p className="text-xs text-secondary">
             {item.typeLabel} · {item.startLabel} → {item.endLabel} · {item.days} {item.days === 1 ? "día laborable" : "días laborables"}
           </p>
-          {item.reason && <p className="text-xs text-[#55545F]">“{item.reason}”</p>}
-          <p className="flex items-start gap-1.5 text-[11px] text-[#55545F]">
+          {item.reason && <p className="text-xs text-secondary">“{item.reason}”</p>}
+          <p className="flex items-start gap-1.5 text-[11px] text-secondary">
             <Users size={12} className="mt-0.5 shrink-0" aria-hidden="true" />
             {item.overlapNames.length > 0 ? `También ausentes: ${item.overlapNames.join(", ")}` : "Nadie más ausente esas fechas"}
           </p>
-          <p className="flex items-center gap-1.5 text-[11px] text-[#55545F]">
+          <p className="flex items-center gap-1.5 text-[11px] text-secondary">
             <HandHeart size={12} className="shrink-0" aria-hidden="true" />
             {coverageText(item.coverage)}
           </p>

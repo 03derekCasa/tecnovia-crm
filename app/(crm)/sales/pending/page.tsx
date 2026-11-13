@@ -46,8 +46,8 @@ export default async function PendingPage(props: { searchParams: Promise<Record<
     <div className="space-y-5">
       <header>
         <p className="crm-kicker">Ventas</p>
-        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Pendientes</h2>
-        <p className="mt-1 text-xs text-[#55545F]">Qué tienes que hacer hoy: enviar, preparar, entregar, facturar y cobrar.</p>
+        <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Pendientes</h2>
+        <p className="mt-1 text-xs text-secondary">Qué tienes que hacer hoy: enviar, preparar, entregar, facturar y cobrar.</p>
       </header>
 
       <PendingFiltersBar
@@ -58,8 +58,8 @@ export default async function PendingPage(props: { searchParams: Promise<Record<
 
       <nav aria-label="Secciones" className="flex flex-wrap gap-2">
         {sections.map((s) => (
-          <a key={s.key} href={`#${s.key}`} className="rounded-full border border-[#D2D1DD] bg-white px-3 py-1.5 text-[10px] font-bold text-[#55545F] hover:bg-[#F4F4F8]">
-            {s.title} <span className="ml-1 tabular-nums text-[#111116]">{work[s.key].count}</span>
+          <a key={s.key} href={`#${s.key}`} className="rounded-full border border-line-strong bg-white px-3 py-1.5 text-[10px] font-bold text-secondary hover:bg-card">
+            {s.title} <span className="ml-1 tabular-nums text-ink">{work[s.key].count}</span>
           </a>
         ))}
       </nav>
@@ -71,30 +71,30 @@ export default async function PendingPage(props: { searchParams: Promise<Record<
         return (
           <Card key={s.key} className="overflow-hidden">
             <section id={s.key} aria-labelledby={`${s.key}-title`} className="scroll-mt-20">
-              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-[#E3E2EC] px-5 py-3.5">
-                <h3 id={`${s.key}-title`} className="text-sm font-bold text-[#111116]">
-                  {s.title} <span className="ml-1 text-xs tabular-nums text-[#8A8996]">{group.count}</span>
+              <div className="flex flex-wrap items-baseline justify-between gap-2 border-b border-line-soft px-5 py-3.5">
+                <h3 id={`${s.key}-title`} className="text-sm font-bold text-ink">
+                  {s.title} <span className="ml-1 text-xs tabular-nums text-muted">{group.count}</span>
                 </h3>
-                {group.count > 0 && !tasks && <p className="text-xs font-bold tabular-nums text-[#111116]">{formatMoney(group.total)}</p>}
+                {group.count > 0 && !tasks && <p className="text-xs font-bold tabular-nums text-ink">{formatMoney(group.total)}</p>}
               </div>
               {group.count === 0 ? (
-                <p className="px-5 py-6 text-center text-xs text-[#8A8996]">Nada pendiente aquí</p>
+                <p className="px-5 py-6 text-center text-xs text-muted">Nada pendiente aquí</p>
               ) : (
-                <ul className="divide-y divide-[#E3E2EC]">
+                <ul className="divide-y divide-line-soft">
                   {group.items.map((item) => (
                     <li key={item.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3">
                       <div className="min-w-0 flex-1">
-                        <Link href={item.href} className="text-xs font-bold text-[#111116] hover:underline">{item.title}</Link>
-                        <p className="truncate text-[11px] text-[#55545F]">{[item.customer, item.detail].filter(Boolean).join(" · ")}</p>
+                        <Link href={item.href} className="text-xs font-bold text-ink hover:underline">{item.title}</Link>
+                        <p className="truncate text-[11px] text-secondary">{[item.customer, item.detail].filter(Boolean).join(" · ")}</p>
                       </div>
                       {item.status && <StatusBadge status={item.status} label={STATUS_LABELS[item.status]} />}
-                      {tasks ? <CompleteTaskButton taskId={item.id} /> : <p className="w-24 text-right text-xs tabular-nums text-[#111116]">{formatMoney(item.amount)}</p>}
+                      {tasks ? <CompleteTaskButton taskId={item.id} /> : <p className="w-24 text-right text-xs tabular-nums text-ink">{formatMoney(item.amount)}</p>}
                       {item.hint && <Link href={item.href} className="w-36 text-right text-[11px] font-bold text-brand-700 hover:underline">{item.hint}</Link>}
                     </li>
                   ))}
                 </ul>
               )}
-              {hidden > 0 && <p className="border-t border-[#E3E2EC] px-5 py-2.5 text-[11px] text-[#8A8996]">y {hidden} más sin mostrar</p>}
+              {hidden > 0 && <p className="border-t border-line-soft px-5 py-2.5 text-[11px] text-muted">y {hidden} más sin mostrar</p>}
             </section>
           </Card>
         );

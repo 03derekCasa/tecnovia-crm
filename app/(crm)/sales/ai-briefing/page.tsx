@@ -20,13 +20,13 @@ const percent = (n: number) => `${new Intl.NumberFormat("es-ES", { maximumFracti
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <Card className="p-5">
-      <h3 className="text-sm font-bold text-[#111116]">{title}</h3>
+      <h3 className="text-sm font-bold text-ink">{title}</h3>
       <div className="mt-3">{children}</div>
     </Card>
   );
 }
 
-const NoData = ({ children = "No hay nada que mostrar en este briefing." }: { children?: string }) => <p className="py-4 text-center text-xs text-[#8A8996]">{children}</p>;
+const NoData = ({ children = "No hay nada que mostrar en este briefing." }: { children?: string }) => <p className="py-4 text-center text-xs text-muted">{children}</p>;
 
 async function loadActions(briefingId: string): Promise<ProposalView[] | null> {
   try {
@@ -40,11 +40,11 @@ async function loadActions(briefingId: string): Promise<ProposalView[] | null> {
 function LinkedItems({ items, empty }: { items: BriefingContent["opportunities"]; empty?: string }) {
   if (items.length === 0) return <NoData>{empty}</NoData>;
   return (
-    <ul className="divide-y divide-[#E3E2EC]">
+    <ul className="divide-y divide-line-soft">
       {items.map((o, i) => (
         <li key={i} className="py-3">
-          <p className="text-xs font-bold text-[#111116]">{o.title}</p>
-          <p className="text-xs text-[#55545F]">{o.description}</p>
+          <p className="text-xs font-bold text-ink">{o.title}</p>
+          <p className="text-xs text-secondary">{o.description}</p>
           {isInternalPath(o.url) && o.entity_type && (
             <Link href={o.url} className="mt-1 inline-block text-xs font-bold text-brand-700 hover:underline">
               {ENTITY_LINK_LABEL[o.entity_type]}
@@ -72,12 +72,12 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
       <header className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="crm-kicker">Ventas</p>
-          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-[#111116]">Briefing IA</h2>
-          <p className="mt-1 text-xs text-[#55545F]">
+          <h2 className="mt-1 text-2xl font-bold tracking-[-.04em] text-ink">Briefing IA</h2>
+          <p className="mt-1 text-xs text-secondary">
             {briefing ? `Briefing del ${formatDocumentDate(briefing.briefing_date)}.` : "Resumen diario de ventas generado por IA."}
           </p>
           {briefing && (
-            <p className="mt-1 text-[10px] text-[#8A8996]">
+            <p className="mt-1 text-[10px] text-muted">
               Generado a las {madridTime(briefing.generated_at)}
               {briefing.model ? ` · Modelo ${briefing.model}` : ""}
             </p>
@@ -86,7 +86,7 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
         {!overview.unavailable && <GenerateBriefingButton hasToday={overview.isToday} />}
       </header>
 
-      {overview.unavailable && <p className="text-xs text-[#55545F]">El briefing IA no está disponible ahora mismo.</p>}
+      {overview.unavailable && <p className="text-xs text-secondary">El briefing IA no está disponible ahora mismo.</p>}
 
       {!briefing && !overview.unavailable && (
         <Card className="p-5">
@@ -97,8 +97,8 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
       {briefing && m && (
         <>
           <Section title="Resumen">
-            <p className="text-sm font-bold text-[#111116]">{briefing.headline}</p>
-            <p className="mt-1 text-xs text-[#55545F]">{briefing.summary}</p>
+            <p className="text-sm font-bold text-ink">{briefing.headline}</p>
+            <p className="mt-1 text-xs text-secondary">{briefing.summary}</p>
           </Section>
 
           <section aria-label="Métricas" className="grid grid-cols-2 gap-3 xl:grid-cols-4">
@@ -116,7 +116,7 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
             {briefing.priorities.length === 0 ? (
               <NoData />
             ) : (
-              <ul className="divide-y divide-[#E3E2EC]">
+              <ul className="divide-y divide-line-soft">
                 {briefing.priorities.map((p, i) => (
                   <PriorityRow key={i} priority={p} />
                 ))}
@@ -136,12 +136,12 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
             {briefing.risks.length === 0 ? (
               <NoData />
             ) : (
-              <ul className="divide-y divide-[#E3E2EC]">
+              <ul className="divide-y divide-line-soft">
                 {briefing.risks.map((r, i) => (
                   <li key={i} className="py-3">
                     <PriorityLabel level={r.severity} />
-                    <p className="mt-1 text-xs font-bold text-[#111116]">{r.title}</p>
-                    <p className="text-xs text-[#55545F]">{r.description}</p>
+                    <p className="mt-1 text-xs font-bold text-ink">{r.title}</p>
+                    <p className="text-xs text-secondary">{r.description}</p>
                   </li>
                 ))}
               </ul>
@@ -156,13 +156,13 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
             {briefing.wins.length === 0 ? (
               <NoData />
             ) : (
-              <ul className="divide-y divide-[#E3E2EC]">
+              <ul className="divide-y divide-line-soft">
                 {briefing.wins.map((w, i) => (
                   <li key={i} className="flex items-start gap-3 py-3">
                     <CheckCircle2 size={16} className="mt-0.5 shrink-0 text-success-700" aria-hidden="true" />
                     <span>
-                      <span className="block text-xs font-bold text-[#111116]">{w.title}</span>
-                      <span className="block text-xs text-[#55545F]">{w.description}</span>
+                      <span className="block text-xs font-bold text-ink">{w.title}</span>
+                      <span className="block text-xs text-secondary">{w.description}</span>
                     </span>
                   </li>
                 ))}
@@ -176,7 +176,7 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
         {history.length === 0 ? (
           <NoData>Todavía no hay briefings de los últimos 7 días.</NoData>
         ) : (
-          <ul className="divide-y divide-[#E3E2EC]">
+          <ul className="divide-y divide-line-soft">
             {history.map((h) => (
               <li key={h.briefing_date}>
                 <Link
@@ -184,8 +184,8 @@ export default async function AiBriefingPage(props: { searchParams: Promise<{ da
                   aria-current={h.briefing_date === briefing?.briefing_date ? "page" : undefined}
                   className="flex items-center gap-3 py-3 hover:opacity-75 aria-[current=page]:font-bold"
                 >
-                  <span className="w-24 shrink-0 text-xs font-bold text-[#111116]">{dayLabel(h.briefing_date, today)}</span>
-                  <span className="min-w-0 flex-1 truncate text-xs text-[#55545F]">{h.headline}</span>
+                  <span className="w-24 shrink-0 text-xs font-bold text-ink">{dayLabel(h.briefing_date, today)}</span>
+                  <span className="min-w-0 flex-1 truncate text-xs text-secondary">{h.headline}</span>
                 </Link>
               </li>
             ))}

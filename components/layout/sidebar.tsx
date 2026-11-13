@@ -115,8 +115,8 @@ function Brand({ expanded = true }: { expanded?: boolean }) {
     <Link href="/dashboard" className="flex h-12 items-center gap-3 px-3">
       <Image src="/brand/tecnovia-mark.png" alt="Tecnovia" width={36} height={36} className="h-9 w-9 shrink-0 rounded-[12px] shadow-sm" />
       <span className={clsx("sidebar-copy min-w-0", expanded && "sidebar-copy-force")}> 
-        <span className="block truncate text-sm font-bold tracking-[-0.02em] text-[#111116]">Tecnovia</span>
-        <span className="block truncate text-[9px] font-bold uppercase tracking-[.18em] text-[#8A8996]">Workspace</span>
+        <span className="block truncate text-sm font-bold tracking-[-0.02em] text-ink">Tecnovia</span>
+        <span className="block truncate text-[9px] font-bold uppercase tracking-[.18em] text-muted">Workspace</span>
       </span>
     </Link>
   );
@@ -140,13 +140,13 @@ function NavContent({ nav, pathname, open, onToggle, role, pendingCounts, onClos
                   onClick={() => onToggle(group.key)}
                   aria-expanded={expanded}
                   aria-controls={listId}
-                  className={clsx("sidebar-group-header group text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996] hover:text-[#111116]", mobile && "sidebar-group-header-force")}
+                  className={clsx("sidebar-group-header group text-[9px] font-bold uppercase tracking-[.17em] text-muted hover:text-ink", mobile && "sidebar-group-header-force")}
                 >
                   <span className={clsx("sidebar-section-label", mobile && "sidebar-copy-force")}>{group.label}</span>
                   <ChevronDown size={13} strokeWidth={2} className={clsx("sidebar-section-label shrink-0 transition-transform", mobile && "sidebar-copy-force", !expanded && "-rotate-90")} aria-hidden="true" />
                 </button>
               ) : (
-                <p className={clsx("sidebar-section-label px-3 pb-2 text-[9px] font-bold uppercase tracking-[.17em] text-[#8A8996]", mobile && "sidebar-copy-force")}>{group.label}</p>
+                <p className={clsx("sidebar-section-label px-3 pb-2 text-[9px] font-bold uppercase tracking-[.17em] text-muted", mobile && "sidebar-copy-force")}>{group.label}</p>
               )}
               <div id={listId} hidden={!expanded} className="mb-2 space-y-1">
                 {group.entries.map((entry) => {
@@ -163,15 +163,15 @@ function NavContent({ nav, pathname, open, onToggle, role, pendingCounts, onClos
                       className={clsx(
                         "sidebar-link group flex h-10 items-center gap-3 rounded-xl px-3 text-[12px] font-semibold transition-all",
                         isActive
-                          ? "bg-[#111116] text-white shadow-sm"
-                          : "text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]"
+                          ? "bg-ink text-white shadow-sm"
+                          : "text-secondary hover:bg-card hover:text-ink"
                       )}
                     >
                       <span className="relative shrink-0">
                         <Icon
                           size={17}
                           strokeWidth={1.9}
-                          className={clsx(isActive ? "text-brand-300" : "text-[#8A8996] group-hover:text-[#55545F]")}
+                          className={clsx(isActive ? "text-brand-300" : "text-muted group-hover:text-secondary")}
                         />
                         {pending > 0 && <span aria-hidden="true" className={clsx("absolute -right-1 -top-1 h-2 w-2 rounded-full bg-attention-500 ring-2", isActive ? "ring-ink" : "ring-white", mobile ? "hidden" : "sidebar-dot")} />}
                       </span>
@@ -189,14 +189,14 @@ function NavContent({ nav, pathname, open, onToggle, role, pendingCounts, onClos
         })}
       </nav>
 
-      <div className="border-t border-[#E3E2EC] p-2">
+      <div className="border-t border-line-soft p-2">
         <Link
           href="/settings"
           onClick={onClose}
           title={mobile ? undefined : "Configuración"}
           className={clsx(
             "sidebar-link flex h-10 items-center gap-3 rounded-xl px-3 text-[12px] font-semibold transition-colors",
-            pathname.startsWith("/settings") ? "bg-[#F4F4F8] text-[#111116]" : "text-[#55545F] hover:bg-[#F4F4F8] hover:text-[#111116]"
+            pathname.startsWith("/settings") ? "bg-card text-ink" : "text-secondary hover:bg-card hover:text-ink"
           )}
         >
           <Settings size={17} strokeWidth={1.9} className="shrink-0" />
@@ -225,7 +225,7 @@ export function Sidebar({ role, salesPermissions, pendingCounts, open = false, o
     <>
       {/* Desktop: reserva solo 72px. El panel se expande por encima del contenido al acercar el ratón. */}
       <aside className="sidebar-desktop relative hidden w-[72px] shrink-0 md:block">
-        <div className="sidebar-panel absolute inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r border-[#E3E2EC] bg-white shadow-[8px_0_24px_rgba(17,17,22,0)] transition-[width,box-shadow] duration-200 ease-out hover:w-[244px] hover:shadow-[10px_0_34px_rgba(17,17,22,.08)] has-[:focus-visible]:w-[244px] has-[:focus-visible]:shadow-[10px_0_34px_rgba(17,17,22,.08)]">
+        <div className="sidebar-panel absolute inset-y-0 left-0 z-40 flex w-[72px] flex-col overflow-hidden border-r border-line-soft bg-white shadow-[8px_0_24px_rgba(17,17,22,0)] transition-[width,box-shadow] duration-200 ease-out hover:w-[244px] hover:shadow-[10px_0_34px_rgba(17,17,22,.08)] has-[:focus-visible]:w-[244px] has-[:focus-visible]:shadow-[10px_0_34px_rgba(17,17,22,.08)]">
           <div className="px-1.5 pt-3"><Brand expanded={false} /></div>
           <NavContent {...navProps} />
         </div>
@@ -234,7 +234,7 @@ export function Sidebar({ role, salesPermissions, pendingCounts, open = false, o
       {/* Mobile */}
       <div className={clsx("fixed inset-0 z-50 md:hidden", open ? "" : "pointer-events-none")}>
         <button
-          className={clsx("absolute inset-0 bg-[#111116]/25 backdrop-blur-[2px] transition-opacity", open ? "opacity-100" : "opacity-0")}
+          className={clsx("absolute inset-0 bg-ink/25 backdrop-blur-[2px] transition-opacity", open ? "opacity-100" : "opacity-0")}
           onClick={onClose}
           aria-label="Cerrar menú"
         />
@@ -246,7 +246,7 @@ export function Sidebar({ role, salesPermissions, pendingCounts, open = false, o
         >
           <div className="flex items-center justify-between px-1.5 pt-3">
             <Brand />
-            <button onClick={onClose} aria-label="Cerrar menú" className="mr-2 rounded-lg p-2 text-[#8A8996] hover:bg-[#F4F4F8] hover:text-[#111116]">
+            <button onClick={onClose} aria-label="Cerrar menú" className="mr-2 rounded-lg p-2 text-muted hover:bg-card hover:text-ink">
               <X size={18} />
             </button>
           </div>
