@@ -4,6 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Plus, CheckCircle2, AlertCircle } from "lucide-react";
 import { ABSENCE_TYPE_LABELS } from "@/lib/hr/absence-labels";
+import { workingDays } from "@/lib/hr/absence-review";
+import { ABSENCE_REASON_MAX, END_BEFORE_START_MESSAGE } from "@/lib/hr/absence-input";
 import { createAbsenceAction } from "@/app/(crm)/calendar/actions";
 
 const field = "h-10 w-full rounded-xl border border-[#D2D1DD] bg-white px-3 text-xs text-[#55545F] outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100";
@@ -14,6 +16,11 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
   const router = useRouter();
   const [pending, setPending] = useState(false);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [startDate, setStartDate] = useState("");
+  const [endDate, setEndDate] = useState("");
+  const bothDates = Boolean(startDate && endDate);
+  const rangeError = bothDates && endDate < startDate ? END_BEFORE_START_MESSAGE : null;
+  const days = bothDates && !rangeError ? workingDays(startDate, endDate) : null;
 
   async function submit(formData: FormData) {
     setFeedback(null);
@@ -22,6 +29,8 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
       const result = await createAbsenceAction(formData);
       if (result.success) {
         formRef.current?.reset();
+        setStartDate("");
+        setEndDate("");
         setFeedback({ type: "success", message: result.message });
         router.refresh();
       } else {
@@ -47,12 +56,15 @@ export function AbsenceRequestForm({ openByDefault = false }: { openByDefault?: 
           </select>
         </div>
 
-        <div><label className="crm-label crm-label-required" htmlFor="absence-start">Desde</label><input id="absence-start" type="date" name="startDate" required className={field} disabled={pending}/></div>
-        <div><label className="crm-label crm-label-required" htmlFor="absence-end">Hasta</label><input id="absence-end" type="date" name="endDate" required className={field} disabled={pending}/></div>
+        <div><label className="crm-label crm-label-required" htmlFor="absence-start">Desde</label><input id="absence-start" type="date" name="startDate" required value={startDate} onChange={(e) => setStartDate(e.target.value)} className={field} disabled={pending}/></div>
+        <div><label className="crm-label crm-label-required" htmlFor="absence-end">Hasta</label><input id="absence-end" type="date" name="endDate" required min={startDate || undefined} value={endDate} onChange={(e) => setEndDate(e.target.value)} className={field} disabled={pending}/></div>
+        {rangeError && <p className="crm-error">{rangeError}</p>}
+        {days !== null && days > 0 && <p className="text-[10px] font-semibold text-[#55545F]">{days === 1 ? "1 día laborable" : `${days} días laborables`}</p>}
+        {days === 0 && <p className="text-[10px] font-semibold text-attention-700">Estas fechas no incluyen días laborables</p>}
 
         <div>
           <label className="crm-label" htmlFor="absence-reason">Motivo</label>
-          <textarea id="absence-reason" name="reason" rows={3} disabled={pending} className="w-full rounded-xl border border-[#D2D1DD] px-3 py-2 text-xs outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"/>
+          <textarea id="absence-reason" name="reason" rows={3} maxLength={ABSENCE_REASON_MAX} disabled={pending} className="w-full rounded-xl border border-[#D2D1DD] px-3 py-2 text-xs outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100"/>
         </div>
 
         <div className="rounded-xl border border-brand-100 bg-brand-50/60 px-3 py-2.5 text-[10px] leading-4 text-brand-800">
