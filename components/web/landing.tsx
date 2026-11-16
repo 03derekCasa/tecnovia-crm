@@ -5,13 +5,15 @@ import { bebasFont, interFont } from "@/lib/web/fonts";
 import type { MediaResolver } from "@/lib/web/media";
 import { PALETTES, paletteCssVars, type PaletteKey } from "@/lib/web/palettes";
 import type { TemplateKey } from "@/lib/web/templates";
+import { CampaignTemplate } from "./templates/campaign";
 import { ProductTemplate } from "./templates/product";
 import { ServicesTemplate } from "./templates/services";
 import type { TemplateProps } from "./templates/shared/types";
 
-export const TEMPLATE_RENDERERS: Partial<Record<TemplateKey, (props: TemplateProps) => JSX.Element>> = {
+export const TEMPLATE_RENDERERS: Record<TemplateKey, (props: TemplateProps) => JSX.Element> = {
   services: ServicesTemplate,
   product: ProductTemplate,
+  campaign: CampaignTemplate,
 };
 
 // next/font variable classes each template needs (--web-font-sans, --web-font-display) and its base font stack.
@@ -35,7 +37,6 @@ type LandingProps = {
 // Focus ring: `primary` on light sections; dark sections override --web-focus with `onPrimary`.
 export function Landing({ document, template, palette, resolveMedia, companyName }: LandingProps) {
   const Template = TEMPLATE_RENDERERS[template];
-  if (!Template) throw new Error(`Template "${template}" has no renderer`);
   const anchors = sectionAnchors(document.sections);
   const sections = document.sections
     .filter((section) => !section.hidden)

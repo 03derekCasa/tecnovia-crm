@@ -5,6 +5,11 @@ import type { MediaResolver } from "@/lib/web/media";
 // Same breakpoint as the templates' md: (768px).
 const MOBILE_QUERY = "(max-width: 767px)";
 
+// Whether an image field will render, for layouts that change around a missing image.
+export function hasImage(image: ImageField, resolveMedia: MediaResolver): boolean {
+  return resolveMedia(image.media, "desktop") !== null;
+}
+
 // Cover-fitted image inside a frame the template sizes (ratio, radius). Nothing when the media cannot be resolved.
 export function WebImage({
   image,

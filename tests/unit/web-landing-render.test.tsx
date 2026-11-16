@@ -215,8 +215,137 @@ describe("Landing (product)", () => {
   });
 });
 
+describe("Landing (campaign)", () => {
+  const campaignHtml = (doc = demoDocument("campaign", "Tu empresa"), palette: PaletteKey = "corporate_blue") =>
+    render(doc, palette, "campaign");
+
+  it("renders the campaign demo with one h1", () => {
+    const html = campaignHtml();
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain("Tu empresa en movimiento");
+    expect(html.match(/<main[\s>]/g)).toHaveLength(1);
+    for (const id of ["header", "hero", "value", "cards", "gallery", "schedule", "testimonials", "form", "faq", "footer"]) {
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(rootTag(html)).toContain("bebas-var");
+    // Display tier: Bebas Neue 48/64/96 px at line-height 0.9, uppercase, and only on the h1.
+    const h1 = html.match(/<h1 class="([^"]*)"/)?.[1]?.split(" ") ?? [];
+    for (const cls of [
+      "font-[family-name:var(--web-font-display)]",
+      "text-[48px]",
+      "md:text-[64px]",
+      "lg:text-[96px]",
+      "leading-[0.9]",
+      "uppercase",
+    ]) {
+      expect(h1, cls).toContain(cls);
+    }
+    expect(html.match(/\buppercase\b/g)).toHaveLength(1);
+    expect(html.match(/var\(--web-font-display\)/g)).toHaveLength(1);
+  });
+
+  it("puts the headline on a solid primaryStrong band, never straight on the photo", () => {
+    const html = campaignHtml();
+    const hero = html.slice(html.indexOf('id="hero"'), html.indexOf('id="value"'));
+    const band = hero.match(/<div class="([^"]*)"[^>]*>(?:(?!<div).)*<h1/)?.[1]?.split(" ") ?? [];
+    expect(band).toContain("bg-[var(--web-primary-strong)]");
+    expect(band).toContain("text-[var(--web-on-primary)]");
+    expect(band).toContain("[--web-focus:var(--web-on-primary)]");
+    expect(hero).not.toMatch(/gradient/);
+    // On-image CTA: surface pill with a text label; the secondary one is an onPrimary outline.
+    expect(hero).toMatch(/<a href="#form" class="[^"]*bg-\[var\(--web-surface\)\][^"]*text-\[var\(--web-text\)\]/);
+    expect(hero).toMatch(/<a href="#schedule" class="[^"]*border-\[var\(--web-on-primary\)\]/);
+  });
+
+  it("uses a picture element with a mobile source when mobileMedia is set", () => {
+    const html = campaignHtml();
+    const hero = html.slice(html.indexOf('id="hero"'), html.indexOf('id="value"'));
+    expect(hero).toContain(
+      '<picture><source media="(max-width: 767px)" srcSet="/web-demo/campaign-hero-mobile.svg"/><img src="/web-demo/campaign-hero.svg"',
+    );
+    expect(hero).toContain('loading="eager"');
+    const doc = withSection(demoDocument("campaign", "Tu empresa"), "hero", (s) => {
+      s.image.mobileMedia = null;
+    });
+    const plain = campaignHtml(doc);
+    expect(plain.slice(plain.indexOf('id="hero"'), plain.indexOf('id="value"'))).not.toContain("<picture>");
+  });
+
+  it("campaign sources contain no hex literals", () => {
+    for (const key of Object.keys(PALETTES) as PaletteKey[]) {
+      expect(withoutRootStyle(campaignHtml(undefined, key))).not.toMatch(HEX);
+    }
+    const files = sourceFiles(join(process.cwd(), "components/web/templates/campaign"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(readFileSync(file, "utf8"), file).not.toMatch(HEX);
+  });
+
+  it("keeps cards flat and zero-radius", () => {
+    const html = campaignHtml();
+    const cards = html.slice(html.indexOf('id="cards"'), html.indexOf('id="gallery"'));
+    expect(cards).toContain('src="/web-demo/campaign-tile-1.svg"');
+    expect(cards).not.toMatch(/rounded-|shadow-/);
+  });
+
+  it("mixes one full-width gallery tile with a 2-up row", () => {
+    const doc = demoDocument("campaign", "Tu empresa");
+    const html = campaignHtml(doc);
+    const gallery = html.slice(html.indexOf('id="gallery"'), html.indexOf('id="schedule"'));
+    const tiles = [...gallery.matchAll(/<li class="([^"]*)"/g)].map((m) => (m[1] ?? "").split(" "));
+    expect(tiles).toHaveLength(3);
+    expect(tiles.map((t) => t.includes("md:col-span-2"))).toEqual([true, false, false]);
+    // A half tile left alone at the end takes the full width.
+    const two = withSection(demoDocument("campaign", "Tu empresa"), "gallery", (s) => {
+      s.items = s.items.slice(0, 2);
+    });
+    const html2 = campaignHtml(two);
+    const gallery2 = html2.slice(html2.indexOf('id="gallery"'), html2.indexOf('id="schedule"'));
+    const tiles2 = [...gallery2.matchAll(/<li class="([^"]*)"/g)].map((m) => (m[1] ?? "").split(" "));
+    expect(tiles2.map((t) => t.includes("md:col-span-2"))).toEqual([true, true]);
+  });
+
+  it("adapts the layout when an image cannot be shown", () => {
+    let doc = withSection(demoDocument("campaign", "Tu empresa"), "hero", (s) => {
+      s.image.media = null;
+    });
+    doc = withSection(doc, "cards", (s) => {
+      s.items[0]!.link = { label: "Ver charlas", href: "#schedule" };
+      s.items[1]!.link = { label: "Ver talleres", href: "#schedule" };
+      s.items[1]!.image!.media = null;
+    });
+    const html = campaignHtml(doc);
+    const hero = html.slice(html.indexOf('id="hero"'), html.indexOf('id="value"'));
+    expect(hero).not.toContain("<img");
+    // Without a photo the band stays in flow instead of overlapping the header.
+    expect(hero).not.toContain("-mt-12");
+    expect(hero).toContain("<h1");
+    const cards = html.slice(html.indexOf('id="cards"'), html.indexOf('id="gallery"'));
+    // With a photo the link is the on-image surface pill; without one, a primary text link.
+    expect(cards).toMatch(/<a href="#schedule" class="[^"]*bg-\[var\(--web-surface\)\][^"]*">Ver charlas<\/a>/);
+    expect(cards).toMatch(/<a href="#schedule" class="[^"]*text-\[var\(--web-primary\)\][^"]*">Ver talleres<\/a>/);
+  });
+
+  it("renders the schedule as a hairline list", () => {
+    const html = campaignHtml();
+    const schedule = html.slice(html.indexOf('id="schedule"'), html.indexOf('id="testimonials"'));
+    expect(schedule).toMatch(/<ol class="[^"]*border-t border-\[var\(--web-border\)\]/);
+    expect(schedule.match(/<li class="[^"]*border-b border-\[var\(--web-border\)\]/g)).toHaveLength(4);
+    expect(schedule).toContain("09:30");
+  });
+
+  it("renders the registration form disabled with the shared fields", () => {
+    const html = campaignHtml();
+    const form = html.slice(html.indexOf('id="form"'), html.indexOf('id="faq"'));
+    for (const label of ["Nombre", "Apellidos", "Email", "Teléfono (opcional)", "Empresa (opcional)", "Mensaje"]) {
+      expect(form).toContain(`>${label}</label>`);
+    }
+    expect(form).toMatch(/<fieldset[^>]*disabled/);
+    expect(form).toContain("Inscribirme");
+  });
+});
+
 describe("shared site header", () => {
-  it.each(["services", "product"] as const)("%s renders the shared header markup", (template) => {
+  it.each(["services", "product", "campaign"] as const)("%s renders the shared header markup", (template) => {
     const html = render(demoDocument(template, "Tu empresa"), "corporate_blue", template);
     const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
     const doc = demoDocument(template, "Tu empresa");
@@ -307,11 +436,16 @@ describe("demo route", () => {
     expect(html).toContain('data-palette="creative_pulse"');
   });
 
-  it("returns notFound for unknown keys and unregistered templates", async () => {
+  it("renders every template", async () => {
+    for (const key of TEMPLATE_KEYS) {
+      expect(TEMPLATE_RENDERERS[key], key).toBeTypeOf("function");
+      const html = renderToStaticMarkup(await page(key, "corporate_blue"));
+      expect(html).toContain(`data-template="${key}"`);
+    }
+  });
+
+  it("returns notFound for unknown keys", async () => {
     await expect(page("nope", "corporate_blue")).rejects.toThrow("NEXT_NOT_FOUND");
     await expect(page("services", "nope")).rejects.toThrow("NEXT_NOT_FOUND");
-    for (const key of TEMPLATE_KEYS.filter((k) => !TEMPLATE_RENDERERS[k])) {
-      await expect(page(key, "corporate_blue")).rejects.toThrow("NEXT_NOT_FOUND");
-    }
   });
 });
