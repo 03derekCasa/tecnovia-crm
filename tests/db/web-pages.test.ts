@@ -196,6 +196,16 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
     });
   });
 
+  it("lets web editors without sales flags read the company trade name, not plain employees", async () => {
+    await withRollback(t.db, async () => {
+      await t.db.exec("update public.company_settings set trade_name = 'Acme Reformas'");
+      const read = (userId: string) =>
+        t.as(userId, async (tx) => (await tx.query<{ trade_name: string }>("select trade_name from public.company_settings")).rows);
+      expect(await read(editor)).toEqual([{ trade_name: "Acme Reformas" }]);
+      expect(await read(employee)).toEqual([]);
+    });
+  });
+
   it("is idempotent when the migration runs again", async () => {
     await t.db.exec(fs.readFileSync(MIGRATION, "utf8"));
     const { rows } = await t.db.query<{ n: number }>("select count(*)::int as n from public.web_pages");

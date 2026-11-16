@@ -15,8 +15,8 @@ export default async function DraftLandingPage({ params }: { params: Promise<{ i
       template={page.template}
       palette={page.palette}
       resolveMedia={demoMediaResolver}
-      // Web-only users cannot read company_settings (see getCompanyName); the public name keeps the consent text whole.
-      companyName={companyName || page.public_name}
+      // Neutral wording until the trade name is configured, so the consent text stays whole.
+      companyName={companyName || "la empresa"}
     />
   );
 }

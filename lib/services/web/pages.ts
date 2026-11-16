@@ -77,10 +77,7 @@ export async function createWebPage(input: CreateWebPageData): Promise<string> {
   return data as string;
 }
 
-/**
- * Company trade name shown in the wizard and passed to the landing. company_settings is readable only by sellers
- * (RLS, migration 0008), so web-only users get an empty name.
- */
+/** Company trade name shown in the wizard and passed to the landing (readable by web editors, migration 0016). */
 export async function getCompanyName(): Promise<string> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase.from("company_settings").select("trade_name").eq("id", true).maybeSingle();

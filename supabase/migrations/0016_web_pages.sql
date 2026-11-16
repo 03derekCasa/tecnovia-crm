@@ -197,6 +197,11 @@ grant select on public.web_pages, public.web_page_revisions, public.web_page_eve
 grant select on public.web_page_revisions to anon;
 grant select (status, published_revision_id) on public.web_pages to anon;
 
+-- Web editors need the company trade name (wizard "Empresa", landing consent text) even without sales flags.
+drop policy if exists "company_settings_select_web" on public.company_settings;
+create policy "company_settings_select_web" on public.company_settings
+  for select to authenticated using (public.can_manage_web());
+
 -- ---------------------------------------------------------------------
 -- 4) Functions
 -- ---------------------------------------------------------------------

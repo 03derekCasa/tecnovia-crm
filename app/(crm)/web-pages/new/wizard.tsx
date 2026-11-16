@@ -95,7 +95,7 @@ export function CreateWebPageWizard({ companyName }: { companyName: string }) {
             <TextField id="campaign" label="Campaña" value={details.campaign} maxLength={80} errors={errors.campaign} onChange={(v) => setField("campaign", v)} />
             <div>
               <label htmlFor="company" className="crm-label">Empresa</label>
-              <input id="company" readOnly value={companyName} placeholder="Sin nombre comercial configurado" className="crm-field" />
+              <input id="company" readOnly value={companyName} className="crm-field" />
             </div>
             <TextField id="slug" label="Dirección provisional" required value={details.slug} maxLength={60} help={`/p/${details.slug || "tu-landing"}`} errors={errors.slug} onChange={(v) => { setSlugEdited(true); setField("slug", v); }} />
             <div className="sm:col-span-2">
