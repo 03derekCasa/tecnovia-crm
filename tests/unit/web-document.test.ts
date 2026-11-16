@@ -100,7 +100,46 @@ describe("web document", () => {
     const doc = demoDocument("services", "Tu empresa");
     const [header, hero, ...rest] = doc.sections;
     const swapped = [hero!, header!, ...rest];
-    expect(checkSections("services", withSections(doc, swapped)).length).toBeGreaterThan(0);
+    const issues = checkSections("services", withSections(doc, swapped));
+    expect(issues).toContain('La sección "Cabecera" está fuera de su posición fija.');
+    expect(issues).toContain('La sección "Portada" está fuera de su posición fija.');
+  });
+
+  it("rejects a non-duplicable section that appears twice", () => {
+    const doc = demoDocument("product", "Tu empresa");
+    const value = doc.sections.find((s) => s.type === "value")!;
+    const sections = [...doc.sections];
+    sections.splice(3, 0, { ...value, id: crypto.randomUUID() });
+    expect(checkSections("product", withSections(doc, sections))).toContain(
+      'Solo puede haber una sección "Propuesta de valor".',
+    );
+  });
+
+  it("allows a duplicable section to appear twice", () => {
+    const doc = demoDocument("services", "Tu empresa");
+    const cards = doc.sections.find((s) => s.type === "cards")!;
+    const sections = [...doc.sections];
+    sections.splice(3, 0, { ...cards, id: crypto.randomUUID() });
+    expect(checkSections("services", withSections(doc, sections))).toEqual([]);
+  });
+
+  it("rejects duplicate section ids", () => {
+    const doc = demoDocument("services", "Tu empresa");
+    const cards = doc.sections.find((s) => s.type === "cards")!;
+    const sections = [...doc.sections];
+    sections.splice(3, 0, { ...cards });
+    const parsed = webDocumentSchema.safeParse(withSections(doc, sections));
+    expect(parsed.success).toBe(false);
+    expect(parsed.error?.issues.map((i) => i.message)).toContain("Hay secciones con el mismo identificador.");
+  });
+
+  it("demo documents validate with a long public name", () => {
+    for (const key of TEMPLATE_KEYS) {
+      const doc = demoDocument(key, "a".repeat(80));
+      const parsed = webDocumentSchema.safeParse(doc);
+      expect(parsed.success, `${key}: ${JSON.stringify(parsed.error?.issues)}`).toBe(true);
+      expect(checkSections(key, doc)).toEqual([]);
+    }
   });
 
   it("rejects links to anchors that do not exist", () => {

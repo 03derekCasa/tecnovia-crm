@@ -246,7 +246,13 @@ export const webDocumentSchema = z.object({
       "URL no válida",
     ),
   }),
-  sections: z.array(sectionSchema).max(40),
+  sections: z
+    .array(sectionSchema)
+    .max(40)
+    .refine(
+      (sections) => new Set(sections.map((s) => s.id)).size === sections.length,
+      "Hay secciones con el mismo identificador.",
+    ),
 });
 
 export type MediaRef = z.infer<typeof mediaRefSchema>;

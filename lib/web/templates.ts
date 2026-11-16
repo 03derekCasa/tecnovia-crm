@@ -132,7 +132,8 @@ export function checkSections(template: TemplateKey, doc: WebDocument): string[]
   for (const r of def.sections) {
     const matches = sections.filter((s) => s.type === r.type);
     if (r.required && matches.length === 0) issues.push(`Falta la sección obligatoria "${r.label}".`);
-    if (r.single && matches.length > 1) issues.push(`Solo puede haber una sección "${r.label}".`);
+    // Single sections are never duplicable, so this also covers `single`.
+    if (!r.duplicable && matches.length > 1) issues.push(`Solo puede haber una sección "${r.label}".`);
     if (r.required && matches.some((s) => s.hidden)) issues.push(`La sección "${r.label}" no se puede ocultar.`);
   }
 
