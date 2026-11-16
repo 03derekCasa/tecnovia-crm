@@ -5,18 +5,22 @@ import { bebasFont, interFont } from "@/lib/web/fonts";
 import type { MediaResolver } from "@/lib/web/media";
 import { PALETTES, paletteCssVars, type PaletteKey } from "@/lib/web/palettes";
 import type { TemplateKey } from "@/lib/web/templates";
+import { ProductTemplate } from "./templates/product";
 import { ServicesTemplate } from "./templates/services";
 import type { TemplateProps } from "./templates/shared/types";
 
 export const TEMPLATE_RENDERERS: Partial<Record<TemplateKey, (props: TemplateProps) => JSX.Element>> = {
   services: ServicesTemplate,
+  product: ProductTemplate,
 };
 
-// next/font variable classes each template needs (--web-font-sans, --web-font-display).
+// next/font variable classes each template needs (--web-font-sans, --web-font-display) and its base font stack.
+const SANS = "font-[family-name:var(--web-font-sans)]";
 const TEMPLATE_FONTS: Record<TemplateKey, string> = {
-  services: interFont.variable,
-  product: interFont.variable,
-  campaign: clsx(interFont.variable, bebasFont.variable),
+  services: clsx(interFont.variable, SANS),
+  // system-ui first, Inter as the fallback (spec section 5).
+  product: clsx(interFont.variable, "font-[family-name:system-ui,var(--web-font-sans),sans-serif]"),
+  campaign: clsx(interFont.variable, bebasFont.variable, SANS),
 };
 
 type LandingProps = {
@@ -43,7 +47,7 @@ export function Landing({ document, template, palette, resolveMedia, companyName
       style={paletteCssVars(PALETTES[palette]) as CSSProperties}
       className={clsx(
         TEMPLATE_FONTS[template],
-        "min-h-screen bg-[var(--web-background)] font-[family-name:var(--web-font-sans)] text-[var(--web-text)] antialiased",
+        "min-h-screen bg-[var(--web-background)] text-[var(--web-text)] antialiased",
         // Self-contained ring: does not depend on the CRM global :focus-visible rule.
         "[--web-focus:var(--web-primary)] [&_:focus-visible]:outline [&_:focus-visible]:outline-2",
         "[&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[var(--web-focus)]",

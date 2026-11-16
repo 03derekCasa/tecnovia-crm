@@ -159,6 +159,62 @@ describe("Landing (services)", () => {
   });
 });
 
+describe("Landing (product)", () => {
+  it("renders the product demo with one h1", () => {
+    const html = render(demoDocument("product", "Tu empresa"), "corporate_blue", "product");
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).toContain("Tu empresa. Diseñado para durar.");
+    expect(html).toContain('src="/web-demo/product-hero.svg"');
+    expect(html).toContain('loading="eager"');
+    for (const id of ["header", "hero", "value", "cards", "gallery", "steps", "plans", "faq", "cta", "footer"]) {
+      expect(html).toContain(`id="${id}"`);
+    }
+    expect(html.match(/<main[\s>]/g)).toHaveLength(1);
+    expect(html).toContain('href="mailto:info@example.com"');
+    expect(rootTag(html)).toContain("font-[family-name:system-ui,var(--web-font-sans),sans-serif]");
+  });
+
+  it("product sources contain no hex literals", () => {
+    for (const key of Object.keys(PALETTES) as PaletteKey[]) {
+      const html = render(demoDocument("product", "Tu empresa"), key, "product");
+      expect(withoutRootStyle(html)).not.toMatch(HEX);
+    }
+    const files = sourceFiles(join(process.cwd(), "components/web/templates/product"));
+    expect(files.length).toBeGreaterThan(0);
+    for (const file of files) expect(readFileSync(file, "utf8"), file).not.toMatch(HEX);
+  });
+
+  it("plans section can be absent", () => {
+    const doc = demoDocument("product", "Tu empresa");
+    doc.sections = doc.sections.filter((s) => s.type !== "plans");
+    const html = render(doc, "corporate_blue", "product");
+    expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    expect(html).not.toContain('id="plans"');
+    expect(html).not.toContain("Elige tu plan");
+    expect(html).not.toContain('href="#plans"');
+    expect(html).toContain('id="faq"');
+  });
+
+  it("marks the featured plan with text, not colour alone", () => {
+    const html = render(demoDocument("product", "Tu empresa"), "corporate_blue", "product");
+    const plans = html.slice(html.indexOf('id="plans"'), html.indexOf('id="faq"'));
+    expect(plans.match(/Recomendado/g)).toHaveLength(1);
+    expect(plans).toContain("Profesional");
+  });
+
+  it("never stacks two tiles of the same tone", () => {
+    const doc = demoDocument("product", "Tu empresa");
+    // Move the final CTA (dark) right after the value tile (dark).
+    const cta = doc.sections.find((s) => s.type === "cta")!;
+    doc.sections = doc.sections.filter((s) => s !== cta);
+    doc.sections.splice(3, 0, cta);
+    const html = render(doc, "corporate_blue", "product");
+    const tones = [...html.matchAll(/data-tone="([a-z]+)"/g)].map((m) => m[1]);
+    expect(tones).toHaveLength(doc.sections.length - 1); // every section but the header
+    for (let i = 1; i < tones.length; i++) expect(tones[i], `tile ${i}`).not.toBe(tones[i - 1]);
+  });
+});
+
 // Every source file under a directory, recursively.
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
@@ -193,7 +249,7 @@ describe("web component sources", () => {
       expect(code, file).not.toMatch(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i);
       expect(code, file).not.toMatch(COLOR_UTILITY);
     }
-    expect(allowed).toBeLessThanOrEqual(1);
+    expect(allowed).toBe(1);
   });
 
   it("catches the colour patterns it is meant to ban", () => {

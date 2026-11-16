@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { ImageField } from "@/lib/web/document";
 import type { MediaResolver } from "@/lib/web/media";
 
@@ -9,11 +10,13 @@ export function WebImage({
   image,
   resolveMedia,
   className,
+  style,
   eager = false,
 }: {
   image: ImageField;
   resolveMedia: MediaResolver;
   className?: string;
+  style?: CSSProperties;
   eager?: boolean;
 }) {
   const desktop = resolveMedia(image.media, "desktop");
@@ -29,7 +32,7 @@ export function WebImage({
     />
   );
   return (
-    <div className={className}>
+    <div className={className} style={style}>
       {mobile && mobile !== desktop ? (
         <picture>
           <source media={MOBILE_QUERY} srcSet={mobile} />
