@@ -157,6 +157,16 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
     expect(rows[0]!.n).toBe(0);
   });
 
+  it("defaults event details to an empty object", async () => {
+    await withRollback(t.db, async () => {
+      const { rows } = await t.db.query<{ details: unknown }>(
+        `insert into public.web_page_events (page_id, action)
+         select id, 'archive' from public.web_pages where slug = 'pagina-editor' returning details`,
+      );
+      expect(rows[0]!.details).toEqual({});
+    });
+  });
+
   it("is idempotent when the migration runs again", async () => {
     await t.db.exec(fs.readFileSync(MIGRATION, "utf8"));
     const { rows } = await t.db.query<{ n: number }>("select count(*)::int as n from public.web_pages");

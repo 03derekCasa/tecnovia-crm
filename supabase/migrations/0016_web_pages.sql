@@ -105,6 +105,8 @@ create table if not exists public.web_page_events (
   page_id uuid not null references public.web_pages(id) on delete cascade,
   action text not null check (action in ('publish', 'unpublish', 'rollback', 'restore', 'archive', 'slug_change')),
   revision_id uuid references public.web_page_revisions(id),
+  -- Action-specific data, e.g. {"from": "old-slug", "to": "new-slug"} for slug_change.
+  details jsonb not null default '{}'::jsonb,
   actor_id uuid references public.profiles(id) on delete set null,
   created_at timestamptz not null default now()
 );
