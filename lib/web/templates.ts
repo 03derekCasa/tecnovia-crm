@@ -1,0 +1,162 @@
+import {
+  isSafeHref,
+  sectionAnchors,
+  sectionLinks,
+  type SectionType,
+  type WebDocument,
+} from "./document";
+
+export type TemplateKey = "services" | "product" | "campaign";
+
+export type SectionRule = {
+  type: SectionType;
+  label: string;
+  required: boolean;
+  single: boolean;
+  movable: boolean;
+  duplicable: boolean;
+};
+
+export type TemplateDef = {
+  key: TemplateKey;
+  label: string;
+  description: string;
+  reference: string;
+  sections: SectionRule[];
+};
+
+const SECTION_LABELS: Record<SectionType, string> = {
+  header: "Cabecera",
+  hero: "Portada",
+  value: "Propuesta de valor",
+  cards: "Tarjetas",
+  steps: "Pasos",
+  stats: "Cifras",
+  gallery: "Galería",
+  testimonials: "Testimonios",
+  plans: "Planes",
+  schedule: "Programa",
+  faq: "Preguntas frecuentes",
+  cta: "Llamada a la acción",
+  form: "Formulario",
+  footer: "Pie de página",
+};
+
+const FIXED: SectionType[] = ["header", "hero", "footer"];
+const SINGLE: SectionType[] = [...FIXED, "form"];
+// List-like sections that can be duplicated (spec section 5).
+const DUPLICABLE: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
+
+function rule(type: SectionType, label = SECTION_LABELS[type], required = FIXED.includes(type)): SectionRule {
+  return {
+    type,
+    label,
+    required,
+    single: SINGLE.includes(type),
+    movable: !FIXED.includes(type),
+    duplicable: DUPLICABLE.includes(type),
+  };
+}
+
+export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
+  services: {
+    key: "services",
+    label: "Servicios profesionales",
+    description: "Para empresas de servicios: propuesta clara, proceso, confianza y formulario de contacto.",
+    reference: "docs/web-pages/references/services-reference.md",
+    sections: [
+      rule("header"),
+      rule("hero"),
+      rule("cards", "Servicios"),
+      rule("steps", "Proceso"),
+      rule("stats", "Cifras de confianza"),
+      rule("testimonials"),
+      rule("faq"),
+      rule("form", "Formulario de contacto"),
+      rule("footer"),
+    ],
+  },
+  product: {
+    key: "product",
+    label: "Producto premium",
+    description: "Para presentar un producto: imagen protagonista, características, galería y planes.",
+    reference: "docs/web-pages/references/product-reference.md",
+    sections: [
+      rule("header"),
+      rule("hero"),
+      rule("value"),
+      rule("cards", "Características"),
+      rule("gallery"),
+      rule("steps", "Tres pasos"),
+      rule("plans", "Planes", false),
+      rule("faq"),
+      rule("cta", "Llamada final"),
+      rule("footer"),
+    ],
+  },
+  campaign: {
+    key: "campaign",
+    label: "Campaña dinámica",
+    description: "Para campañas y eventos: foto a sangre, mensaje directo, programa e inscripción.",
+    reference: "docs/web-pages/references/campaign-reference.md",
+    sections: [
+      rule("header"),
+      rule("hero"),
+      rule("value", "Mensaje principal"),
+      rule("cards", "Destacados"),
+      rule("gallery", "Galería editorial"),
+      rule("schedule"),
+      rule("testimonials"),
+      rule("form", "Inscripción"),
+      rule("faq"),
+      rule("footer"),
+    ],
+  },
+};
+
+export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
+
+// Structural issues of a schema-valid document for a template. Empty = valid.
+export function checkSections(template: TemplateKey, doc: WebDocument): string[] {
+  const def = TEMPLATES[template];
+  const rules = new Map(def.sections.map((r) => [r.type, r]));
+  const issues: string[] = [];
+  const sections = doc.sections;
+
+  for (const type of new Set(sections.map((s) => s.type))) {
+    if (!rules.has(type)) {
+      issues.push(`La plantilla "${def.label}" no admite la sección "${SECTION_LABELS[type]}".`);
+    }
+  }
+
+  for (const r of def.sections) {
+    const matches = sections.filter((s) => s.type === r.type);
+    if (r.required && matches.length === 0) issues.push(`Falta la sección obligatoria "${r.label}".`);
+    if (r.single && matches.length > 1) issues.push(`Solo puede haber una sección "${r.label}".`);
+    if (r.required && matches.some((s) => s.hidden)) issues.push(`La sección "${r.label}" no se puede ocultar.`);
+  }
+
+  const expectedAt: [number, SectionType][] = [
+    [0, "header"],
+    [1, "hero"],
+    [sections.length - 1, "footer"],
+  ];
+  for (const [index, type] of expectedAt) {
+    const present = sections.some((s) => s.type === type);
+    if (present && sections[index]?.type !== type) {
+      issues.push(`La sección "${rules.get(type)?.label ?? SECTION_LABELS[type]}" está fuera de su posición fija.`);
+    }
+  }
+
+  const anchors = Object.values(sectionAnchors(sections));
+  for (const section of sections) {
+    if (section.hidden) continue;
+    for (const link of sectionLinks(section)) {
+      if (!isSafeHref(link.href, anchors)) {
+        issues.push(`El enlace "${link.href}" de la sección "${SECTION_LABELS[section.type]}" no es válido o apunta a una sección que no existe.`);
+      }
+    }
+  }
+
+  return issues;
+}
