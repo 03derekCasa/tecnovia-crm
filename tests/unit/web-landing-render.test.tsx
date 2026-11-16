@@ -215,6 +215,24 @@ describe("Landing (product)", () => {
   });
 });
 
+describe("shared site header", () => {
+  it.each(["services", "product"] as const)("%s renders the shared header markup", (template) => {
+    const html = render(demoDocument(template, "Tu empresa"), "corporate_blue", template);
+    const header = html.slice(html.indexOf("<header"), html.indexOf("</header>"));
+    const doc = demoDocument(template, "Tu empresa");
+    const section = doc.sections.find((s) => s.type === "header");
+    if (section?.type !== "header" || !section.cta) throw new Error("demo header with CTA expected");
+    expect(header).toContain(">Tu empresa</span>");
+    // Desktop nav and mobile panel each list every link and the CTA.
+    expect(header.match(/<nav aria-label="Principal"/g)).toHaveLength(2);
+    for (const link of section.links) {
+      expect(header.match(new RegExp(`<a href="${link.href}"[^>]*>${link.label}</a>`, "g"))).toHaveLength(2);
+    }
+    expect(header.match(new RegExp(`<a href="${section.cta.href}"[^>]*>${section.cta.label}</a>`, "g"))).toHaveLength(2);
+    expect(header).toMatch(/<details class="group md:hidden"><summary[^>]*>.*>Menú<\/span>.*>Cerrar<\/span><\/summary>/);
+  });
+});
+
 // Every source file under a directory, recursively.
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {

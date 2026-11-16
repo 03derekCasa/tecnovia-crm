@@ -107,7 +107,7 @@ change:
 | `textMuted` on `secondary` (blue 3.64, earth 4.20, pulse 3.98) | < 4.5 | Muted text never sits on `secondary`; text on `secondary` uses `text` |
 | `border` vs `surface` (1.33-1.58) | < 3 for UI boundaries | `border` only for decorative dividers; form field and control boundaries use `textMuted` (>= 5.06) |
 | `accent` as focus ring on `primaryStrong` (blue 2.89, earth 1.80) and on light surfaces (pulse 2.77 on `background`) | < 3 | Focus ring is `primary` on light sections (`background`, `surface`, `secondary`) and `onPrimary` on dark sections |
-| Navigation menu links (header nav, mobile menu) read as UI, not inline text links | - | Nav menu links may use `text` (`text` on `surface`/`background`) instead of `primary`; inline text links still use `primary` |
+| Navigation link lists (header nav, mobile menu and footer link lists) read as UI, not inline text links | - | Navigation link lists may use `text` (`text` on `surface`/`background`; `onPrimary` when the list sits on a dark `primaryStrong` band) instead of `primary`; inline prose links still use `primary` |
 
 A unit test computes every role pair the templates use for all 9 combinations and fails below 4.5 (normal text)
 or 3 (large text, UI boundaries, focus). Errors and states are never colour-only (icon + text).
