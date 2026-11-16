@@ -106,7 +106,7 @@ change:
 | `accent` as text on `background` (blue 4.23) and on light surfaces (pulse 3.01 / 2.77) | < 4.5 | Text links use `primary` (6.76-10.95 on light surfaces). `accent` is used only as a fill with `onAccent` text (4.55 / 5.86 / 5.96) and for non-text marks |
 | `textMuted` on `secondary` (blue 3.64, earth 4.20, pulse 3.98) | < 4.5 | Muted text never sits on `secondary`; text on `secondary` uses `text` |
 | `border` vs `surface` (1.33-1.58) | < 3 for UI boundaries | `border` only for decorative dividers; form field and control boundaries use `textMuted` (>= 5.06) |
-| `accent` as focus ring on `primaryStrong` (blue 2.89, earth 1.80) | < 3 | Focus ring is `accent` on light sections and `onPrimary` on dark sections |
+| `accent` as focus ring on `primaryStrong` (blue 2.89, earth 1.80) and on light surfaces (pulse 2.77 on `background`) | < 3 | Focus ring is `primary` on light sections (`background`, `surface`, `secondary`) and `onPrimary` on dark sections |
 
 A unit test computes every role pair the templates use for all 9 combinations and fails below 4.5 (normal text)
 or 3 (large text, UI boundaries, focus). Errors and states are never colour-only (icon + text).

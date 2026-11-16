@@ -104,6 +104,8 @@ export const COLOR_ROLE_PAIRS: {
   { fg: "onAccent", bg: "accent", kind: "text", use: "text on accent button" },
   { fg: "secondary", bg: "primaryStrong", kind: "text", use: "secondary text on dark band" },
   { fg: "textMuted", bg: "surface", kind: "ui", use: "form field boundary" },
-  { fg: "accent", bg: "surface", kind: "ui", use: "focus ring on light" },
+  { fg: "primary", bg: "background", kind: "ui", use: "focus ring on page" },
+  { fg: "primary", bg: "surface", kind: "ui", use: "focus ring on cards" },
+  { fg: "primary", bg: "secondary", kind: "ui", use: "focus ring on secondary bands" },
   { fg: "onPrimary", bg: "primaryStrong", kind: "ui", use: "focus ring on dark" },
 ];
