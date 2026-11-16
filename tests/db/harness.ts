@@ -6,7 +6,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const MIGRATIONS_DIR = path.resolve(__dirname, "../../supabase/migrations");
 const STUB_FILE = path.resolve(__dirname, "supabase-stub.sql");
 
-type Flag = "sales_enabled" | "can_view_costs" | "can_manage_invoices" | "can_manage_products";
+type Flag = "sales_enabled" | "can_view_costs" | "can_manage_invoices" | "can_manage_products" | "can_manage_web";
 
 export type TestDb = {
   db: PGlite;
