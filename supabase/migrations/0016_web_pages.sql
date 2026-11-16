@@ -145,8 +145,6 @@ alter table public.web_page_events enable row level security;
 alter table public.web_form_submissions enable row level security;
 
 drop policy if exists "web_pages_select" on public.web_pages;
-drop policy if exists "web_pages_insert" on public.web_pages;
-drop policy if exists "web_pages_update" on public.web_pages;
 drop policy if exists "web_media_select" on public.web_media;
 drop policy if exists "web_media_insert" on public.web_media;
 drop policy if exists "web_media_update" on public.web_media;
@@ -156,13 +154,10 @@ drop policy if exists "web_page_revisions_select_published" on public.web_page_r
 drop policy if exists "web_page_events_select" on public.web_page_events;
 drop policy if exists "web_form_submissions_select" on public.web_form_submissions;
 
--- No DELETE policies: pages are archived, never hard-deleted.
+-- Read-only: every page write (create, save, publish, ...) goes through security definer RPCs, which enforce the
+-- per-action permission, status transitions, slug lock and draft_version. Pages are archived, never hard-deleted.
 create policy "web_pages_select" on public.web_pages
   for select to authenticated using (public.can_manage_web());
-create policy "web_pages_insert" on public.web_pages
-  for insert to authenticated with check (public.can_manage_web());
-create policy "web_pages_update" on public.web_pages
-  for update to authenticated using (public.can_manage_web()) with check (public.can_manage_web());
 
 create policy "web_media_select" on public.web_media
   for select to authenticated using (public.can_manage_web());
@@ -190,12 +185,15 @@ create policy "web_page_revisions_select_published" on public.web_page_revisions
       select 1 from public.web_pages p
       where p.published_revision_id = web_page_revisions.id and p.status = 'published'
     )
+    -- Defence in depth: only snapshots made by the publish RPC.
+    and kind = 'published'
   );
 
 revoke all on public.web_pages, public.web_page_revisions, public.web_media, public.web_page_events,
   public.web_form_submissions from public, anon, authenticated;
-grant select, insert, update on public.web_pages, public.web_media to authenticated;
-grant select on public.web_page_revisions, public.web_page_events, public.web_form_submissions to authenticated;
+grant select, insert, update on public.web_media to authenticated;
+grant select on public.web_pages, public.web_page_revisions, public.web_page_events, public.web_form_submissions
+  to authenticated;
 grant select on public.web_page_revisions to anon;
 grant select (status, published_revision_id) on public.web_pages to anon;
 

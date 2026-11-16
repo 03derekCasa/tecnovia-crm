@@ -103,22 +103,32 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
     }
   });
 
+  const anonRevisionCount = async () => {
+    await t.db.exec("SET LOCAL ROLE anon");
+    const n = (await t.db.query<{ n: number }>("select count(*)::int as n from public.web_page_revisions")).rows[0]!.n;
+    await t.db.exec("RESET ROLE");
+    return n;
+  };
+  const savedRevision = async (slug: string) =>
+    (
+      await t.db.query<{ id: string; page_id: string }>(
+        "select r.id, r.page_id from public.web_page_revisions r join public.web_pages p on p.id = r.page_id where p.slug = $1",
+        [slug],
+      )
+    ).rows[0]!;
+
   it("lets anon read only the published revision of a published page", async () => {
     await withRollback(t.db, async () => {
-      const { rows } = await t.db.query<{ id: string; page_id: string }>(
-        "select r.id, r.page_id from public.web_page_revisions r join public.web_pages p on p.id = r.page_id where p.slug = 'pagina-editor'",
+      const { page_id: pageId } = await savedRevision("pagina-editor");
+      const { rows } = await t.db.query<{ id: string }>(
+        `insert into public.web_page_revisions (page_id, document, template, palette, kind)
+         values ($1, '{}', 'services', 'corporate_blue', 'published') returning id`,
+        [pageId],
       );
-      const { id: revisionId, page_id: pageId } = rows[0]!;
-      const anonCount = async () => {
-        await t.db.exec("SET LOCAL ROLE anon");
-        const n = (await t.db.query<{ n: number }>("select count(*)::int as n from public.web_page_revisions")).rows[0]!.n;
-        await t.db.exec("RESET ROLE");
-        return n;
-      };
-      await t.db.query("update public.web_pages set published_revision_id = $1 where id = $2", [revisionId, pageId]);
-      expect(await anonCount()).toBe(0);
+      await t.db.query("update public.web_pages set published_revision_id = $1 where id = $2", [rows[0]!.id, pageId]);
+      expect(await anonRevisionCount()).toBe(0);
       await t.db.query("update public.web_pages set status = 'published' where id = $1", [pageId]);
-      expect(await anonCount()).toBe(1);
+      expect(await anonRevisionCount()).toBe(1);
       // Last: the failed query aborts the transaction.
       await t.db.exec("SET LOCAL ROLE anon");
       await expect(t.db.query("select draft_document, preview_token from public.web_pages")).rejects.toThrow(
@@ -127,15 +137,34 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
     });
   });
 
-  it("lets web editors read and update pages, but plain employees cannot", async () => {
+  it("never exposes a saved revision to anon, even if a published page points at it", async () => {
+    await withRollback(t.db, async () => {
+      const { id, page_id: pageId } = await savedRevision("pagina-editor");
+      await t.db.query("update public.web_pages set published_revision_id = $1, status = 'published' where id = $2", [
+        id,
+        pageId,
+      ]);
+      expect(await anonRevisionCount()).toBe(0);
+    });
+  });
+
+  it("lets web editors read pages but write them only through RPCs", async () => {
+    const { id: revisionId } = await savedRevision("pagina-editor");
     expect(
-      (await t.as(editor, (tx) => tx.query("update public.web_pages set public_name = 'Nuevo' where slug = 'pagina-editor'")))
-        .affectedRows,
-    ).toBe(1);
-    expect(
-      (await t.as(employee, (tx) => tx.query("update public.web_pages set public_name = 'X' where slug = 'pagina-editor'")))
-        .affectedRows,
-    ).toBe(0);
+      await t.as(editor, async (tx) => (await tx.query("select 1 from public.web_pages where slug = 'pagina-editor'")).rows),
+    ).toHaveLength(1);
+    for (const [sql, params] of [
+      ["update public.web_pages set status = 'published' where slug = 'pagina-editor'", []],
+      ["update public.web_pages set published_revision_id = $1 where slug = 'pagina-editor'", [revisionId]],
+      ["update public.web_pages set public_name = 'Nuevo' where slug = 'pagina-editor'", []],
+      [
+        `insert into public.web_pages (internal_name, public_name, slug, template, palette, draft_document, status)
+         values ('X', 'X', 'directa', 'services', 'corporate_blue', '{}', 'published')`,
+        [],
+      ],
+    ] as const) {
+      await expect(t.as(editor, (tx) => tx.query(sql, [...params])), sql).rejects.toThrow(/permission denied/i);
+    }
   });
 
   it("keeps revisions immutable", async () => {
