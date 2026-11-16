@@ -9,6 +9,8 @@ export const interFont = Inter({
 
 export const bebasFont = Bebas_Neue({
   weight: "400",
+  // Only the campaign template uses it; do not preload it on every landing.
+  preload: false,
   subsets: ["latin", "latin-ext"],
   display: "swap",
   variable: "--web-font-display",

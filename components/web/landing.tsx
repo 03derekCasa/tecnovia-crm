@@ -44,7 +44,9 @@ export function Landing({ document, template, palette, resolveMedia, companyName
       className={clsx(
         TEMPLATE_FONTS[template],
         "min-h-screen bg-[var(--web-background)] font-[family-name:var(--web-font-sans)] text-[var(--web-text)] antialiased",
-        "[--web-focus:var(--web-primary)] [&_:focus-visible]:outline-[var(--web-focus)]",
+        // Self-contained ring: does not depend on the CRM global :focus-visible rule.
+        "[--web-focus:var(--web-primary)] [&_:focus-visible]:outline [&_:focus-visible]:outline-2",
+        "[&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-[var(--web-focus)]",
       )}
     >
       <Template

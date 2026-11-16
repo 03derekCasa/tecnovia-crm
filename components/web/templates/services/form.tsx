@@ -26,8 +26,12 @@ export function Form({ section, anchor, ctx }: SectionProps<"form">) {
           <h2 className={h2}>{section.title}</h2>
           {section.text && <p className={clsx(lead, "mt-4")}>{section.text}</p>}
         </div>
-        <form className={clsx(card, "p-6 md:p-8")} aria-describedby={fieldId("note")}>
-          <fieldset disabled className="m-0 grid min-w-0 gap-5 border-0 p-0 sm:grid-cols-2">
+        <form className={clsx(card, "p-6 md:p-8")}>
+          <fieldset
+            disabled
+            aria-describedby={fieldId("note")}
+            className="m-0 grid min-w-0 gap-5 border-0 p-0 sm:grid-cols-2"
+          >
             {FIELDS.map((field) => (
               <div key={field.name} className={field.name === "email" ? "sm:col-span-2" : undefined}>
                 <label htmlFor={fieldId(field.name)} className={label}>

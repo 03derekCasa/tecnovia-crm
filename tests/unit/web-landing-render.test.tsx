@@ -1,5 +1,6 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import defaultColors from "tailwindcss/colors";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Landing, TEMPLATE_RENDERERS } from "@/components/web/landing";
@@ -7,7 +8,8 @@ import { demoDocument } from "@/lib/web/demo-content";
 import type { Section, WebDocument } from "@/lib/web/document";
 import { demoMediaResolver } from "@/lib/web/media";
 import { PALETTES, paletteCssVars, type PaletteKey } from "@/lib/web/palettes";
-import { TEMPLATE_KEYS } from "@/lib/web/templates";
+import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
+import tailwindConfig from "@/tailwind.config";
 
 // next/font/google only works through the Next compiler, not under Vitest.
 vi.mock("@/lib/web/fonts", () => ({
@@ -22,11 +24,11 @@ vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
 const HEX = /#[0-9a-f]{6}\b/i;
 
-function render(doc: WebDocument, palette: PaletteKey = "corporate_blue") {
+function render(doc: WebDocument, palette: PaletteKey = "corporate_blue", template: TemplateKey = "services") {
   return renderToStaticMarkup(
     <Landing
       document={doc}
-      template="services"
+      template={template}
       palette={palette}
       resolveMedia={demoMediaResolver}
       companyName="Tu empresa"
@@ -83,7 +85,8 @@ describe("Landing (services)", () => {
     });
     const html = render(doc);
     expect(html).not.toContain("javascript:");
-    expect(html).toMatch(/<span[^>]*>Trampa<\/span>/);
+    // Plain text: no button classes on something that is not a link.
+    expect(html).toContain("<span>Trampa</span>");
     expect(html).toMatch(/<a [^>]*href="https:\/\/example.com"[^>]*rel="noopener noreferrer"/);
   });
 
@@ -119,17 +122,28 @@ describe("Landing (services)", () => {
     expect(form).toContain('type="checkbox"');
     expect(form).toContain("Tu empresa");
     expect(form).toMatch(/<fieldset[^>]*disabled/);
+    // The "not available yet" note describes the disabled controls, not the form landmark.
+    expect(form).toMatch(/<fieldset[^>]*aria-describedby="form-note"/);
+    expect(form).not.toMatch(/<form[^>]*aria-describedby/);
+    expect(form).toContain('id="form-note"');
   });
 
   it("uses only palette variables", () => {
     for (const key of Object.keys(PALETTES) as PaletteKey[]) {
       expect(withoutRootStyle(render(demoDocument("services", "Tu empresa"), key))).not.toMatch(HEX);
     }
-    const dir = join(process.cwd(), "components/web/templates/services");
-    const files = readdirSync(dir).filter((f) => /\.tsx?$/.test(f));
-    expect(files.length).toBeGreaterThan(0);
-    for (const file of files) {
-      expect(readFileSync(join(dir, file), "utf8"), file).not.toMatch(HEX);
+  });
+
+  it("draws a self-contained focus ring from --web-focus", () => {
+    const root = rootTag(render(demoDocument("services", "Tu empresa")));
+    for (const cls of [
+      "[--web-focus:var(--web-primary)]",
+      "[&amp;_:focus-visible]:outline",
+      "[&amp;_:focus-visible]:outline-2",
+      "[&amp;_:focus-visible]:outline-offset-2",
+      "[&amp;_:focus-visible]:outline-[var(--web-focus)]",
+    ]) {
+      expect(root.split(/[\s"]/), cls).toContain(cls);
     }
   });
 
@@ -142,6 +156,61 @@ describe("Landing (services)", () => {
     const vars = Object.entries(paletteCssVars(PALETTES.natural_earth));
     expect(vars).toHaveLength(11);
     for (const [name, value] of vars) expect(root).toContain(`${name}:${value}`);
+  });
+});
+
+// Every source file under a directory, recursively.
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const path = join(dir, entry.name);
+    if (entry.isDirectory()) return sourceFiles(path);
+    return /\.tsx?$/.test(entry.name) ? [path] : [];
+  });
+}
+
+// The one colour literal allowed in components/web: the product image shadow from the product reference.
+const PRODUCT_IMAGE_SHADOW_LINE = 'export const PRODUCT_IMAGE_SHADOW = "0 5px 30px rgb(0 0 0 / 0.22)";';
+
+const COLOR_NAMES = [...Object.keys(defaultColors), ...Object.keys(tailwindConfig.theme?.extend?.colors ?? {})].filter(
+  (name) => /^[a-z]+$/.test(name) && !["inherit", "current", "transparent"].includes(name),
+);
+const COLOR_UTILITY = new RegExp(
+  // Not preceded by "-" or a word character, so CSS variable names like --web-text-muted are not utilities.
+  `(?<![\\w-])(?:text|bg|border(?:-[xytrbl])?|ring|ring-offset|outline|fill|stroke|from|via|to|divide|placeholder|decoration|accent|caret|shadow)-(?:${COLOR_NAMES.join("|")})(?:-\\d{2,3})?\\b`,
+);
+
+describe("web component sources", () => {
+  const files = sourceFiles(join(process.cwd(), "components/web"));
+
+  it("contain no hard-coded colours", () => {
+    expect(files.length).toBeGreaterThan(10);
+    let allowed = 0;
+    for (const file of files) {
+      const source = readFileSync(file, "utf8");
+      allowed += source.split(PRODUCT_IMAGE_SHADOW_LINE).length - 1;
+      const code = source.replace(PRODUCT_IMAGE_SHADOW_LINE, "");
+      expect(code, file).not.toMatch(/#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b/i);
+      expect(code, file).not.toMatch(/\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch)\(/i);
+      expect(code, file).not.toMatch(COLOR_UTILITY);
+    }
+    expect(allowed).toBeLessThanOrEqual(1);
+  });
+
+  it("catches the colour patterns it is meant to ban", () => {
+    for (const bad of ["text-white", "hover:bg-black", "bg-gray-100", "border-slate-200", "ring-brand-500"]) {
+      expect(bad).toMatch(COLOR_UTILITY);
+    }
+    for (const ok of ["text-[var(--web-text-muted)]", "bg-[var(--web-surface)]", "border-b", "text-[16px]", "bg-transparent"]) {
+      expect(ok).not.toMatch(COLOR_UTILITY);
+    }
+  });
+});
+
+describe("web fonts", () => {
+  it("does not preload the campaign display font on every page", () => {
+    const source = readFileSync(join(process.cwd(), "lib/web/fonts.ts"), "utf8");
+    const bebas = source.slice(source.indexOf("Bebas_Neue({"));
+    expect(bebas.slice(0, bebas.indexOf("});"))).toContain("preload: false");
   });
 });
 
