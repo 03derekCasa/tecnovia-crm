@@ -15,10 +15,13 @@ const NO_SALES: SalesPermissions = { isAdmin: false, canSell: false, canViewCost
 const ADMIN: SalesPermissions = { isAdmin: true, canSell: true, canViewCosts: true, canManageInvoices: true, canManageProducts: true };
 const SELLER: SalesPermissions = { ...NO_SALES, canSell: true };
 const SELLER_INVOICES: SalesPermissions = { ...SELLER, canManageInvoices: true };
+const WEB = { canManageWeb: true };
+const NO_WEB = { canManageWeb: false };
 
 /** Every route the old flat sidebar linked to, per role. */
 const SALES_ROUTES = ["/sales", "/sales/quotes", "/sales/orders", "/sales/products", "/sales/customers", "/sales/pending"];
 const INVOICE_ROUTES = ["/sales/invoices", "/sales/payments"];
+const WEB_ROUTES = ["/web-pages"];
 const ADMIN_ROUTES = [
   "/dashboard", "/contacts", "/companies", "/requests", "/opportunities",
   "/team", "/payroll", "/employee-requests", "/calendar", "/attendance", "/onboarding", "/evaluations", "/admissions",
@@ -27,8 +30,8 @@ const EMPLOYEE_ROUTES = [
   "/dashboard", "/me", "/documents", "/my-payroll", "/employee-requests", "/calendar", "/attendance", "/onboarding", "/evaluations",
 ];
 
-function reachable(role: "ADMIN" | "EMPLOYEE", sales: SalesPermissions) {
-  return buildNav(role, sales)
+function reachable(role: "ADMIN" | "EMPLOYEE", sales: SalesPermissions, web = NO_WEB) {
+  return buildNav(role, sales, web)
     .flatMap((group) => group.entries)
     .flatMap((entry) => entry.tabs?.map((tab) => tab.href) ?? [entry.href])
     .sort();
@@ -36,8 +39,8 @@ function reachable(role: "ADMIN" | "EMPLOYEE", sales: SalesPermissions) {
 
 describe("buildNav reachability", () => {
   it("keeps every admin route reachable", () => {
-    const expected = [...ADMIN_ROUTES, ...SALES_ROUTES, ...INVOICE_ROUTES, "/sales/ai-briefing"].sort();
-    expect(reachable("ADMIN", ADMIN)).toEqual(expected);
+    const expected = [...ADMIN_ROUTES, ...SALES_ROUTES, ...INVOICE_ROUTES, ...WEB_ROUTES, "/sales/ai-briefing"].sort();
+    expect(reachable("ADMIN", ADMIN, WEB)).toEqual(expected);
   });
 
   it("keeps every employee route reachable", () => {
@@ -50,36 +53,47 @@ describe("buildNav reachability", () => {
   });
 
   it("only gives Briefing IA to admins", () => {
-    expect(reachable("EMPLOYEE", ADMIN)).not.toContain("/sales/ai-briefing");
+    expect(reachable("EMPLOYEE", ADMIN, WEB)).not.toContain("/sales/ai-briefing");
   });
 });
 
 describe("buildNav structure", () => {
-  it("orders admin groups Workspace, CRM, Ventas, Equipo", () => {
-    expect(buildNav("ADMIN", ADMIN).map((g) => g.label)).toEqual(["Workspace", "CRM", "Ventas", "Equipo"]);
+  it("orders admin groups Workspace, CRM, Ventas, Web, Equipo", () => {
+    expect(buildNav("ADMIN", ADMIN, WEB).map((g) => g.key)).toEqual(["workspace", "crm", "sales", "web", "team"]);
+    expect(buildNav("ADMIN", { ...ADMIN, canSell: false }, WEB).map((g) => g.key)).toEqual(["workspace", "crm", "web", "team"]);
+  });
+
+  it("shows Paginas web to an employee only with the flag, after the last group", () => {
+    const keys = (sales: SalesPermissions, web: { canManageWeb: boolean }) => buildNav("EMPLOYEE", sales, web).map((g) => g.key);
+    expect(keys(NO_SALES, WEB)).toEqual(["my-space", "web"]);
+    expect(keys(SELLER, WEB)).toEqual(["my-space", "sales", "web"]);
+    expect(keys(SELLER, NO_WEB)).toEqual(["my-space", "sales"]);
+    const entry = buildNav("EMPLOYEE", NO_SALES, WEB).flatMap((g) => g.entries).find((e) => e.key === "web-pages");
+    expect(entry).toMatchObject({ label: "Páginas web", icon: "web", href: "/web-pages" });
+    expect(buildNav("ADMIN", ADMIN, NO_WEB).map((g) => g.key)).toContain("web");
   });
 
   it("puts Ventas after Mi espacio for sellers and omits it otherwise", () => {
-    expect(buildNav("EMPLOYEE", SELLER).map((g) => g.label)).toEqual(["Mi espacio", "Ventas"]);
-    expect(buildNav("EMPLOYEE", NO_SALES).map((g) => g.label)).toEqual(["Mi espacio"]);
+    expect(buildNav("EMPLOYEE", SELLER, NO_WEB).map((g) => g.label)).toEqual(["Mi espacio", "Ventas"]);
+    expect(buildNav("EMPLOYEE", NO_SALES, NO_WEB).map((g) => g.label)).toEqual(["Mi espacio"]);
   });
 
   it("makes only multi-entry groups of a multi-group nav collapsible", () => {
-    expect(buildNav("ADMIN", ADMIN).map((g) => g.collapsible)).toEqual([false, true, true, true]);
-    expect(buildNav("EMPLOYEE", NO_SALES)[0]?.collapsible).toBe(false);
-    expect(buildNav("EMPLOYEE", SELLER).map((g) => g.collapsible)).toEqual([true, true]);
+    expect(buildNav("ADMIN", ADMIN, WEB).map((g) => g.collapsible)).toEqual([false, true, true, false, true]);
+    expect(buildNav("EMPLOYEE", NO_SALES, NO_WEB)[0]?.collapsible).toBe(false);
+    expect(buildNav("EMPLOYEE", SELLER, NO_WEB).map((g) => g.collapsible)).toEqual([true, true]);
   });
 
   it("hides Facturacion without canManageInvoices and links it to the first permitted tab otherwise", () => {
-    const keys = (s: SalesPermissions) => buildNav("EMPLOYEE", s).flatMap((g) => g.entries).map((e) => e.key);
+    const keys = (s: SalesPermissions) => buildNav("EMPLOYEE", s, NO_WEB).flatMap((g) => g.entries).map((e) => e.key);
     expect(keys(SELLER)).not.toContain("invoicing");
-    const invoicing = buildNav("EMPLOYEE", SELLER_INVOICES).flatMap((g) => g.entries).find((e) => e.key === "invoicing");
+    const invoicing = buildNav("EMPLOYEE", SELLER_INVOICES, NO_WEB).flatMap((g) => g.entries).find((e) => e.key === "invoicing");
     expect(invoicing?.href).toBe("/sales/invoices");
   });
 });
 
 describe("activeEntry and defaultOpenGroup", () => {
-  const nav = buildNav("ADMIN", ADMIN);
+  const nav = buildNav("ADMIN", ADMIN, WEB);
 
   it("matches an entry through any of its tabs and child routes", () => {
     expect(activeEntry(nav, "/sales/payments")?.key).toBe("invoicing");
@@ -95,7 +109,7 @@ describe("activeEntry and defaultOpenGroup", () => {
 
   it("does not confuse /payroll with /my-payroll", () => {
     expect(activeEntry(nav, "/payroll")?.key).toBe("payroll");
-    expect(activeEntry(buildNav("EMPLOYEE", NO_SALES), "/my-payroll")?.key).toBe("my-profile");
+    expect(activeEntry(buildNav("EMPLOYEE", NO_SALES, NO_WEB), "/my-payroll")?.key).toBe("my-profile");
   });
 
   it("returns the group holding the active route", () => {
@@ -107,25 +121,25 @@ describe("activeEntry and defaultOpenGroup", () => {
 
 describe("tabsFor", () => {
   it("returns the tabs of the admin groups", () => {
-    expect(tabsFor("absences", "ADMIN", ADMIN).map((t) => t.href)).toEqual(["/calendar", "/employee-requests"]);
-    expect(tabsFor("talent", "ADMIN", ADMIN).map((t) => t.label)).toEqual(["Admisiones", "Check de inicio", "Evaluaciones"]);
-    expect(tabsFor("catalog", "ADMIN", ADMIN).map((t) => t.href)).toEqual(["/sales/products", "/sales/customers"]);
+    expect(tabsFor("absences", "ADMIN", ADMIN, WEB).map((t) => t.href)).toEqual(["/calendar", "/employee-requests"]);
+    expect(tabsFor("talent", "ADMIN", ADMIN, WEB).map((t) => t.label)).toEqual(["Admisiones", "Check de inicio", "Evaluaciones"]);
+    expect(tabsFor("catalog", "ADMIN", ADMIN, WEB).map((t) => t.href)).toEqual(["/sales/products", "/sales/customers"]);
   });
 
   it("filters tabs by permission and returns none for entries a role does not have", () => {
-    expect(tabsFor("invoicing", "EMPLOYEE", SELLER)).toEqual([]);
-    expect(tabsFor("invoicing", "EMPLOYEE", SELLER_INVOICES).map((t) => t.label)).toEqual(["Facturas", "Pagos"]);
-    expect(tabsFor("absences", "EMPLOYEE", NO_SALES)).toEqual([]);
-    expect(tabsFor("talent", "EMPLOYEE", NO_SALES)).toEqual([]);
+    expect(tabsFor("invoicing", "EMPLOYEE", SELLER, NO_WEB)).toEqual([]);
+    expect(tabsFor("invoicing", "EMPLOYEE", SELLER_INVOICES, NO_WEB).map((t) => t.label)).toEqual(["Facturas", "Pagos"]);
+    expect(tabsFor("absences", "EMPLOYEE", NO_SALES, NO_WEB)).toEqual([]);
+    expect(tabsFor("talent", "EMPLOYEE", NO_SALES, NO_WEB)).toEqual([]);
   });
 
   it("returns the profile tabs for employees", () => {
-    expect(tabsFor("my-profile", "EMPLOYEE", NO_SALES).map((t) => t.href)).toEqual(["/me", "/documents", "/my-payroll"]);
+    expect(tabsFor("my-profile", "EMPLOYEE", NO_SALES, NO_WEB).map((t) => t.href)).toEqual(["/me", "/documents", "/my-payroll"]);
   });
 });
 
 describe("badgeFor", () => {
-  const nav = buildNav("ADMIN", ADMIN);
+  const nav = buildNav("ADMIN", ADMIN, WEB);
   const absences = nav.flatMap((g) => g.entries).find((e) => e.key === "absences")!;
   const counts = { absences: 2, requests: 3 };
 

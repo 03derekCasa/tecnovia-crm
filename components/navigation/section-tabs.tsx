@@ -37,8 +37,8 @@ export function SectionTabs({ items, ariaLabel = "Secciones" }: { items: TabItem
 
 /** Tabs of a grouped sidebar entry. Renders nothing when the viewer's role has no such group. */
 export function EntryTabs({ entry }: { entry: string }) {
-  const { role, salesPermissions, pendingCounts } = useNavViewer();
-  const tabs = tabsFor(entry, role, salesPermissions);
+  const { role, salesPermissions, webPermissions, pendingCounts } = useNavViewer();
+  const tabs = tabsFor(entry, role, salesPermissions, webPermissions);
   if (tabs.length === 0) return null;
   return <SectionTabs items={tabs.map((tab) => ({ label: tab.label, href: tab.href, count: badgeFor(tab, pendingCounts) }))} />;
 }

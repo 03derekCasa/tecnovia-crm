@@ -45,6 +45,12 @@ export async function updateSalesPermissionsAction(id: string, formData: FormDat
   revalidatePath(`/team/${id}`);
 }
 
+export async function updateWebPermissionAction(id: string, formData: FormData) {
+  await requireAdmin();
+  await updateEmployeeProfile(id, { can_manage_web: formData.get("canManageWeb") === "on" });
+  revalidatePath(`/team/${id}`);
+}
+
 export async function addDocumentAction(id: string, formData: FormData) {
   await requireAdmin();
   const title = String(formData.get("title") || "").trim();

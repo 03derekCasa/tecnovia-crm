@@ -6,6 +6,7 @@ import { NavProvider } from "@/components/navigation/nav-context";
 import type { AppRole } from "@/lib/auth";
 import type { PendingCounts } from "@/lib/navigation/sections";
 import type { SalesPermissions } from "@/lib/sales/permissions";
+import type { WebPermissions } from "@/lib/web/permissions";
 
 export function CrmShell({
   userEmail,
@@ -13,6 +14,7 @@ export function CrmShell({
   avatarUrl,
   role,
   salesPermissions,
+  webPermissions,
   pendingCounts,
   children,
 }: {
@@ -21,15 +23,16 @@ export function CrmShell({
   avatarUrl?: string | null;
   role: AppRole;
   salesPermissions: SalesPermissions;
+  webPermissions: Pick<WebPermissions, "canManageWeb">;
   pendingCounts?: PendingCounts;
   children: React.ReactNode;
 }) {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   return (
-    <NavProvider value={{ role, salesPermissions, pendingCounts }}>
+    <NavProvider value={{ role, salesPermissions, webPermissions, pendingCounts }}>
       <div className="flex h-screen overflow-hidden bg-canvas">
-        <Sidebar role={role} salesPermissions={salesPermissions} pendingCounts={pendingCounts} open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
+        <Sidebar role={role} salesPermissions={salesPermissions} webPermissions={webPermissions} pendingCounts={pendingCounts} open={mobileNavOpen} onClose={() => setMobileNavOpen(false)} />
         <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
           <HeaderWrapper
             role={role}

@@ -22,6 +22,7 @@ const PROTECTED_PREFIXES = [
   "/evaluations",
   "/admissions",
   "/web-render",
+  "/web-pages",
 ];
 
 export async function proxy(request: NextRequest) {
@@ -86,5 +87,6 @@ export const config = {
     "/evaluations/:path*",
     "/admissions/:path*",
     "/web-render/:path*",
+    "/web-pages/:path*",
   ],
 };

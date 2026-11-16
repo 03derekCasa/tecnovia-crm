@@ -87,6 +87,16 @@ describe("proxy", () => {
     expect(config.matcher).toContain("/web-render/:path*");
   });
 
+  it("protects the web pages module", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+
+    const response = await proxy(new NextRequest("http://localhost/web-pages/abc"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost/login?redirectTo=%2Fweb-pages%2Fabc");
+    expect(config.matcher).toContain("/web-pages/:path*");
+  });
+
   it("skips public routes", async () => {
     const response = await proxy(new NextRequest("http://localhost/login"));
 

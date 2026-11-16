@@ -27,6 +27,7 @@ export type CurrentProfile = {
   can_view_costs: boolean;
   can_manage_invoices: boolean;
   can_manage_products: boolean;
+  can_manage_web: boolean;
 };
 
 export async function getCurrentUserAndProfile() {
@@ -66,6 +67,7 @@ export async function getCurrentUserAndProfile() {
     can_view_costs: false,
     can_manage_invoices: false,
     can_manage_products: false,
+    can_manage_web: false,
   };
 
   return { user, profile: (profile as CurrentProfile | null) ?? fallback };
