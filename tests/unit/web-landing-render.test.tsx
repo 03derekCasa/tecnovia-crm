@@ -304,6 +304,25 @@ describe("Landing (campaign)", () => {
     expect(tiles2.map((t) => t.includes("md:col-span-2"))).toEqual([true, true]);
   });
 
+  it("skips gallery tiles that cannot be shown and lays out the rest", () => {
+    const doc = withSection(demoDocument("campaign", "Tu empresa"), "gallery", (s) => {
+      s.items = s.items.slice(0, 2);
+      s.items[0]!.media = { source: "upload", id: crypto.randomUUID() };
+    });
+    const html = campaignHtml(doc);
+    const gallery = html.slice(html.indexOf('id="gallery"'), html.indexOf('id="schedule"'));
+    const tiles = [...gallery.matchAll(/<li class="([^"]*)">(.*?)<\/li>/g)];
+    expect(tiles).toHaveLength(1);
+    expect(tiles[0]?.[2]).toContain('src="/web-demo/campaign-tile-5.svg"');
+    expect((tiles[0]?.[1] ?? "").split(" ")).toContain("md:col-span-2");
+  });
+
+  it("caps the hero photo frame on wide screens", () => {
+    const html = campaignHtml();
+    const spacer = html.match(/<div aria-hidden="true" class="([^"]*md:aspect-\[16\/9\][^"]*)"/)?.[1]?.split(" ") ?? [];
+    expect(spacer).toContain("md:max-h-[760px]");
+  });
+
   it("adapts the layout when an image cannot be shown", () => {
     let doc = withSection(demoDocument("campaign", "Tu empresa"), "hero", (s) => {
       s.image.media = null;

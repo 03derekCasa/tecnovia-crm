@@ -19,8 +19,12 @@ export function Hero({ section, anchor, ctx }: SectionProps<"hero">) {
             eager
             className="aspect-[4/5] overflow-hidden bg-[var(--web-surface)] md:absolute md:inset-0 md:aspect-auto"
           />
-          {/* Reserves the 16:9 frame; a taller headline block grows the hero instead of overflowing it. */}
-          <div aria-hidden="true" className="hidden w-full md:col-start-1 md:row-start-1 md:block md:aspect-[16/9]" />
+          {/* Reserves the 16:9 frame, capped so the next section stays in reach on wide screens; a taller
+              headline block grows the hero instead of overflowing it. */}
+          <div
+            aria-hidden="true"
+            className="hidden w-full md:col-start-1 md:row-start-1 md:block md:aspect-[16/9] md:max-h-[760px]"
+          />
         </>
       )}
       <div
