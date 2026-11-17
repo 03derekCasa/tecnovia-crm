@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { checkForPublish, webPageMetaSchema } from "@/lib/web/publish-checks";
-import { publicPageUrl, siteUrl } from "@/lib/web/site-url";
+import { previewPageUrl, publicPageUrl, siteUrl } from "@/lib/web/site-url";
 import { demoDocument } from "@/lib/web/demo-content";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
 import type { WebDocument } from "@/lib/web/document";
@@ -118,6 +118,11 @@ describe("siteUrl", () => {
 
   it("builds the public page URL", () => {
     vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://crm.acme.dev/");
-    expect(publicPageUrl("acme")).toBe("https://crm.acme.dev/acme");
+    expect(publicPageUrl("acme")).toBe("https://crm.acme.dev/p/acme");
+  });
+
+  it("builds the private preview URL", () => {
+    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://crm.acme.dev/");
+    expect(previewPageUrl("tok")).toBe("https://crm.acme.dev/p/preview/tok");
   });
 });

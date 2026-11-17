@@ -270,6 +270,15 @@ describe("publishWebPageAction", () => {
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
+  it("refuses a stale expected version before running the checks", async () => {
+    asAdmin();
+    pageResult.data = pageRow(servicesDocument({ ...validMeta, privacyUrl: "" }));
+    const result = await publishWebPageAction(PAGE_ID, 3);
+    expect(result).toEqual({ ok: false, message: CONFLICT });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
   it("fails when the page does not exist", async () => {
     asAdmin();
     const result = await publishWebPageAction(PAGE_ID, 4);

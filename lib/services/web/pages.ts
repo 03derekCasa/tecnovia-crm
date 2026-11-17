@@ -10,8 +10,12 @@ import { requireWebPermission } from "@/lib/web/permissions";
 import type { WebPageStatus } from "@/lib/web/status";
 import type { TemplateKey } from "@/lib/web/templates";
 
-/** Raised by create_web_page (migration 0016) when the slug is taken. */
+/** Raised by create_web_page (migration 0016) and update_web_page_settings (0018) when the slug is taken. */
 export const SLUG_TAKEN_MESSAGE = "Ya existe una landing con ese slug";
+/** Raised by update_web_page_settings (migration 0018) once the page has been published. */
+export const SLUG_LOCKED_MESSAGE = "El slug no se puede cambiar después de publicar.";
+/** Raised by the versioned draft RPCs (migration 0018) when expectedVersion is stale. */
+export const PAGE_CONFLICT_MESSAGE = "Otra persona ha modificado esta landing. Recarga para ver los cambios.";
 
 export type WebPageRow = {
   id: string;

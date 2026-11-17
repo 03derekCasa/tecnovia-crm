@@ -11,5 +11,9 @@ export function siteUrl(requestHost?: string): string {
 }
 
 export function publicPageUrl(slug: string, requestHost?: string): string {
-  return `${siteUrl(requestHost)}/${slug}`;
+  return `${siteUrl(requestHost)}/p/${slug}`;
+}
+
+export function previewPageUrl(token: string, requestHost?: string): string {
+  return `${siteUrl(requestHost)}/p/preview/${token}`;
 }

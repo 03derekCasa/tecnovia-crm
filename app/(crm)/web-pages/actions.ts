@@ -8,7 +8,9 @@ import {
   createWebPage,
   createWebPagePreviewToken,
   getWebPage,
+  PAGE_CONFLICT_MESSAGE,
   publishWebPage,
+  SLUG_LOCKED_MESSAGE,
   SLUG_TAKEN_MESSAGE,
   unpublishWebPage,
   updateWebPageSettings,
@@ -16,10 +18,8 @@ import {
 import { createWebPageSchema, webPageSettingsSchema, type CreateWebPageInput } from "@/lib/validations/web";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
-import { siteUrl } from "@/lib/web/site-url";
+import { previewPageUrl } from "@/lib/web/site-url";
 
-/** Raised by update_web_page_settings (migration 0018) once the page has been published. */
-const SLUG_LOCKED_MESSAGE = "El slug no se puede cambiar después de publicar.";
 const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";
 
 /** Publish refusal carrying the blocking issues, so the editor can point at the offending sections. */
@@ -82,7 +82,7 @@ export async function createPreviewLinkAction(id: string): Promise<ActionResult<
     const token = await createWebPagePreviewToken(id);
     const host = (await headers()).get("host") ?? undefined;
     revalidatePath(`/web-pages/${id}`);
-    return { ok: true, message: "Enlace de vista previa creado", data: { url: `${siteUrl(host)}/p/preview/${token}` } };
+    return { ok: true, message: "Enlace de vista previa creado", data: { url: previewPageUrl(token, host) } };
   } catch (error) {
     return actionFailure(error, "No se pudo crear el enlace de vista previa.");
   }
@@ -94,6 +94,8 @@ export async function publishWebPageAction(id: string, expectedVersion: number):
   try {
     const page = await getWebPage(id);
     if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    // Check the draft the user validated, not a newer one saved meanwhile (the RPC enforces it again).
+    if (page.draftVersion !== expectedVersion) return { ok: false, message: PAGE_CONFLICT_MESSAGE };
     const issues = checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug });
     const errors = issues.filter((issue) => issue.level === "error");
     if (errors.length > 0) return { ok: false, message: "Corrige los errores antes de publicar.", issues: errors };
