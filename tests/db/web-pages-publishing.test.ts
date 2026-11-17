@@ -62,11 +62,9 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
       (await tx.query<{ token: string }>("select public.create_web_page_preview_token($1) as token", [id])).rows[0]!
         .token,
     );
-  const publish = (userId: string, id: string, version = 1, company = "Acme Reformas") =>
+  const publish = (userId: string, id: string, version = 1) =>
     t.as(userId, async (tx) =>
-      (
-        await tx.query<{ rev: string }>("select public.publish_web_page($1, $2, $3) as rev", [id, version, company])
-      ).rows[0]!.rev,
+      (await tx.query<{ rev: string }>("select public.publish_web_page($1, $2) as rev", [id, version])).rows[0]!.rev,
     );
   const unpublish = (userId: string, id: string) =>
     t.as(userId, (tx) => tx.query("select public.unpublish_web_page($1)", [id]));
@@ -94,6 +92,7 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     admin = await t.createUser({ email: "admin@test.dev", role: "ADMIN" });
     editor = await t.createUser({ email: "web@test.dev", flags: { can_manage_web: true } });
     employee = await t.createUser({ email: "employee@test.dev" });
+    await t.db.exec("update public.company_settings set trade_name = '  Acme Reformas  '");
   });
   afterAll(async () => {
     await t.close();
@@ -109,7 +108,7 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     expect(row.draft_document).toEqual({ ...DOCUMENT, meta: META });
     expect(await events(id)).toEqual([
       {
-        action: "settings",
+        action: "slug_change",
         revision_id: null,
         details: { slug: { from: "antes-de-publicar", to: "nuevo-slug" } },
         actor_id: editor,
@@ -119,6 +118,19 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     // Same slug: only the meta changes, no slug details.
     expect(await updateSettings(editor, id, 2, {}, "nuevo-slug")).toBe(3);
     expect((await events(id))[1]).toMatchObject({ action: "settings", details: {} });
+    // A null slug keeps the current one.
+    expect(
+      await t.as(editor, async (tx) =>
+        (
+          await tx.query<{ v: number }>("select public.update_web_page_settings($1, 3, $2, null) as v", [
+            id,
+            JSON.stringify(META),
+          ])
+        ).rows[0]!.v,
+      ),
+    ).toBe(4);
+    expect((await page(id)).slug).toBe("nuevo-slug");
+    expect((await events(id))[2]).toMatchObject({ action: "settings", details: {} });
   });
 
   it("stale expected version raises the conflict message", async () => {
@@ -243,7 +255,7 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     expect(
       await asAnon(async () => (await t.db.query("select slug, status from public.web_pages where slug = 'publica'")).rows),
     ).toEqual([{ slug: "publica", status: "published" }]);
-    // The draft, preview token and company name of the page row stay private.
+    // The draft and the preview token of the page row stay private.
     await asAnon(async () => {
       await expect(t.db.query("select preview_token from public.web_pages")).rejects.toThrow(/permission denied/i);
     });
@@ -269,11 +281,56 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     await expect(unpublish(admin, id)).rejects.toThrow(/Solo se puede despublicar una landing publicada\./);
   });
 
-  it("editor cannot unpublish", async () => {
+  it("editor and employee cannot unpublish", async () => {
     const id = await createPage();
     await publish(admin, id);
     await expect(unpublish(editor, id)).rejects.toThrow(/El usuario no puede despublicar\./);
+    await expect(unpublish(employee, id)).rejects.toThrow(/El usuario no puede despublicar\./);
     expect((await page(id)).status).toBe("published");
+  });
+
+  it("publishes a null company name when the trade name is blank", async () => {
+    const id = await createPage();
+    await withRollback(t.db, async () => {
+      await t.db.exec("update public.company_settings set trade_name = '   '");
+      const { rows } = await t.db.query<{ rev: string }>(
+        "select set_config('request.jwt.claim.sub', $1, true), public.publish_web_page($2, 1) as rev",
+        [admin, id],
+      );
+      const revision = await t.db.query("select company_name from public.web_page_revisions where id = $1", [
+        rows[0]!.rev,
+      ]);
+      expect(revision.rows).toEqual([{ company_name: null }]);
+    });
+  });
+
+  it("anon cannot execute any of the RPCs", async () => {
+    const id = await createPage();
+    for (const sql of [
+      "select public.update_web_page_settings($1, 1, '{}', null)",
+      "select public.create_web_page_preview_token($1)",
+      "select public.publish_web_page($1, 1)",
+      "select public.unpublish_web_page($1)",
+    ]) {
+      await asAnon(async () => {
+        await expect(t.db.query(sql, [id]), sql).rejects.toThrow(/permission denied for function/i);
+      });
+    }
+  });
+
+  it("anon sees no slug for a draft or an unpublished page", async () => {
+    await createPage("solo-borrador");
+    const hidden = await createPage("despublicada");
+    await publish(admin, hidden);
+    await unpublish(admin, hidden);
+    expect(
+      await asAnon(
+        async () =>
+          (
+            await t.db.query("select slug from public.web_pages where slug in ('solo-borrador', 'despublicada')")
+          ).rows,
+      ),
+    ).toEqual([]);
   });
 
   it("archived page cannot be published", async () => {
@@ -292,7 +349,15 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
   });
 
   it("is idempotent when the migration runs again", async () => {
+    // The 3-argument publish signature from the first draft of 0018 must not survive a re-run.
+    await t.db.exec(
+      "create or replace function public.publish_web_page(uuid, int, text) returns uuid language sql as 'select null::uuid'",
+    );
     await t.db.exec(fs.readFileSync(MIGRATION, "utf8"));
+    const { rows } = await t.db.query<{ args: string }>(
+      "select pg_get_function_identity_arguments(oid) as args from pg_proc where proname = 'publish_web_page'",
+    );
+    expect(rows).toEqual([{ args: "p_page_id uuid, p_expected_version integer" }]);
     const id = await createPage();
     expect(await publish(admin, id)).toMatch(/^[0-9a-f-]{36}$/);
   });

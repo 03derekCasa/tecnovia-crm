@@ -27,8 +27,9 @@ grant select (slug) on public.web_pages to anon;
 -- 2) Functions
 -- ---------------------------------------------------------------------
 
--- Replaces draft_document->'meta' and, while the page was never published, the slug. Versioned like every draft
--- write: the caller sends the draft_version it read and gets the new one.
+-- Replaces draft_document->'meta' and, while the page was never published, the slug (null keeps it). Logs
+-- `slug_change` when the slug changes, `settings` otherwise. Versioned like every draft write: the caller sends the
+-- draft_version it read and gets the new one.
 create or replace function public.update_web_page_settings(
   p_page_id uuid,
   p_expected_version int,
@@ -44,6 +45,8 @@ as $$
 declare
   v_uid uuid := auth.uid();
   v_page public.web_pages%rowtype;
+  v_slug text;
+  v_action text := 'settings';
   v_details jsonb := '{}'::jsonb;
   v_constraint text;
 begin
@@ -62,19 +65,22 @@ begin
     raise exception 'Los ajustes de la landing no son válidos.' using errcode = 'P0001';
   end if;
 
-  if p_slug is distinct from v_page.slug then
+  -- A null slug keeps the current one.
+  v_slug := coalesce(p_slug, v_page.slug);
+  if v_slug <> v_page.slug then
     -- Locked after the first publish (spec 16.8): the slug has been public, changing it means a new landing.
     if v_page.published_revision_id is not null or exists (
       select 1 from public.web_page_revisions r where r.page_id = p_page_id and r.kind = 'published'
     ) then
       raise exception 'El slug no se puede cambiar después de publicar.' using errcode = 'P0001';
     end if;
-    v_details := jsonb_build_object('slug', jsonb_build_object('from', v_page.slug, 'to', p_slug));
+    v_action := 'slug_change';
+    v_details := jsonb_build_object('slug', jsonb_build_object('from', v_page.slug, 'to', v_slug));
   end if;
 
   begin
     update public.web_pages
-    set slug = p_slug,
+    set slug = v_slug,
         draft_document = jsonb_set(draft_document, '{meta}', p_meta),
         draft_version = draft_version + 1,
         updated_by = v_uid
@@ -88,7 +94,7 @@ begin
   end;
 
   insert into public.web_page_events (page_id, action, details, actor_id)
-  values (p_page_id, 'settings', v_details, v_uid);
+  values (p_page_id, v_action, v_details, v_uid);
 
   return v_page.draft_version + 1;
 end;
@@ -130,8 +136,10 @@ revoke execute on function public.create_web_page_preview_token(uuid) from publi
 grant execute on function public.create_web_page_preview_token(uuid) to authenticated;
 
 -- Snapshots the current draft as a `published` revision and points the page at it, keeping the previous pointer
--- for rollback. p_expected_version guarantees the admin publishes the draft they validated.
-create or replace function public.publish_web_page(p_page_id uuid, p_expected_version int, p_company_name text)
+-- for rollback. p_expected_version guarantees the admin publishes the draft they validated. The company trade name is
+-- snapshotted from company_settings.
+drop function if exists public.publish_web_page(uuid, int, text);
+create or replace function public.publish_web_page(p_page_id uuid, p_expected_version int)
 returns uuid
 language plpgsql
 security definer
@@ -160,7 +168,7 @@ begin
 
   insert into public.web_page_revisions (page_id, document, template, palette, kind, company_name, created_by)
   values (p_page_id, v_page.draft_document, v_page.template, v_page.palette, 'published',
-    nullif(btrim(p_company_name), ''), v_uid)
+    (select nullif(btrim(cs.trade_name), '') from public.company_settings cs), v_uid)
   returning id into v_revision_id;
 
   update public.web_pages
@@ -177,8 +185,8 @@ begin
 end;
 $$;
 
-revoke execute on function public.publish_web_page(uuid, int, text) from public, anon;
-grant execute on function public.publish_web_page(uuid, int, text) to authenticated;
+revoke execute on function public.publish_web_page(uuid, int) from public, anon;
+grant execute on function public.publish_web_page(uuid, int) to authenticated;
 
 -- Hides the public page. The pointers stay so a later publish keeps the rollback history.
 create or replace function public.unpublish_web_page(p_page_id uuid)
