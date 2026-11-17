@@ -17,6 +17,10 @@ const page: WebPageDetail = {
   campaign: null,
   created_at: "2026-11-16T10:00:00Z",
   draft_document: {},
+  draftVersion: 1,
+  meta: null,
+  everPublished: false,
+  previewToken: null,
 };
 vi.mock("@/lib/services/web/pages", () => ({ getWebPage: vi.fn(async () => page) }));
 

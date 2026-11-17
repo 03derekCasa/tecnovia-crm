@@ -1,11 +1,49 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { actionFailure, validationFailure } from "@/lib/sales/errors";
 import type { ActionResult } from "@/lib/sales/types";
-import { createWebPage, SLUG_TAKEN_MESSAGE } from "@/lib/services/web/pages";
-import { createWebPageSchema, type CreateWebPageInput } from "@/lib/validations/web";
+import {
+  createWebPage,
+  createWebPagePreviewToken,
+  getWebPage,
+  publishWebPage,
+  SLUG_TAKEN_MESSAGE,
+  unpublishWebPage,
+  updateWebPageSettings,
+} from "@/lib/services/web/pages";
+import { createWebPageSchema, webPageSettingsSchema, type CreateWebPageInput } from "@/lib/validations/web";
 import { requireWebPermission } from "@/lib/web/permissions";
+import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
+import { siteUrl } from "@/lib/web/site-url";
+
+/** Raised by update_web_page_settings (migration 0018) once the page has been published. */
+const SLUG_LOCKED_MESSAGE = "El slug no se puede cambiar después de publicar.";
+const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";
+
+/** Publish refusal carrying the blocking issues, so the editor can point at the offending sections. */
+export type PublishWebPageResult =
+  | ActionResult<{ issues: PublishIssue[] }>
+  | { ok: false; message: string; issues: PublishIssue[] };
+
+/** Slug errors belong to the slug field; anything else (conflict, permission) is a form-level message. */
+function slugAwareFailure(error: unknown, fallback: string) {
+  if (error instanceof Error && (error.message === SLUG_TAKEN_MESSAGE || error.message === SLUG_LOCKED_MESSAGE)) {
+    return { ok: false as const, message: error.message, fieldErrors: { slug: error.message } };
+  }
+  return actionFailure(error, fallback);
+}
+
+/** The CRM list and detail plus, for public changes, the landing and the sitemap. */
+function revalidateWebPage(id: string, slug?: string) {
+  revalidatePath("/web-pages");
+  revalidatePath(`/web-pages/${id}`);
+  if (slug) {
+    revalidatePath(`/p/${slug}`);
+    revalidatePath("/sitemap.xml");
+  }
+}
 
 export async function createWebPageAction(input: CreateWebPageInput): Promise<ActionResult<{ id: string }>> {
   await requireWebPermission();
@@ -16,9 +54,66 @@ export async function createWebPageAction(input: CreateWebPageInput): Promise<Ac
     revalidatePath("/web-pages");
     return { ok: true, message: "Borrador creado", data: { id } };
   } catch (error) {
-    if (error instanceof Error && error.message === SLUG_TAKEN_MESSAGE) {
-      return { ok: false, message: error.message, fieldErrors: { slug: error.message } };
-    }
-    return actionFailure(error, "No se pudo crear la landing.");
+    return slugAwareFailure(error, "No se pudo crear la landing.");
+  }
+}
+
+export async function updateWebPageSettingsAction(
+  id: string,
+  expectedVersion: number,
+  input: { meta: unknown; slug: string },
+): Promise<ActionResult<{ version: number }>> {
+  await requireWebPermission();
+  const parsed = webPageSettingsSchema.safeParse(input);
+  if (!parsed.success) return validationFailure(parsed.error);
+  try {
+    const version = await updateWebPageSettings(id, expectedVersion, parsed.data);
+    revalidateWebPage(id);
+    return { ok: true, message: "Ajustes guardados", data: { version } };
+  } catch (error) {
+    return slugAwareFailure(error, "No se pudieron guardar los ajustes.");
+  }
+}
+
+/** Creates (or rotates) the private preview link of the current draft. */
+export async function createPreviewLinkAction(id: string): Promise<ActionResult<{ url: string }>> {
+  await requireWebPermission();
+  try {
+    const token = await createWebPagePreviewToken(id);
+    const host = (await headers()).get("host") ?? undefined;
+    revalidatePath(`/web-pages/${id}`);
+    return { ok: true, message: "Enlace de vista previa creado", data: { url: `${siteUrl(host)}/p/preview/${token}` } };
+  } catch (error) {
+    return actionFailure(error, "No se pudo crear el enlace de vista previa.");
+  }
+}
+
+/** Refuses with the blocking issues when the draft has any; on success returns the remaining warnings. */
+export async function publishWebPageAction(id: string, expectedVersion: number): Promise<PublishWebPageResult> {
+  await requireWebPermission("canPublish");
+  try {
+    const page = await getWebPage(id);
+    if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    const issues = checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug });
+    const errors = issues.filter((issue) => issue.level === "error");
+    if (errors.length > 0) return { ok: false, message: "Corrige los errores antes de publicar.", issues: errors };
+    await publishWebPage(id, expectedVersion);
+    revalidateWebPage(id, page.slug);
+    return { ok: true, message: "Landing publicada", data: { issues } };
+  } catch (error) {
+    return actionFailure(error, "No se pudo publicar la landing.");
+  }
+}
+
+export async function unpublishWebPageAction(id: string): Promise<ActionResult> {
+  await requireWebPermission("canPublish");
+  try {
+    const page = await getWebPage(id);
+    if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    await unpublishWebPage(id);
+    revalidateWebPage(id, page.slug);
+    return { ok: true, message: "Landing despublicada" };
+  } catch (error) {
+    return actionFailure(error, "No se pudo despublicar la landing.");
   }
 }

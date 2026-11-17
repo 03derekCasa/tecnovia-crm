@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { webPageMetaSchema } from "@/lib/web/document";
 import { PALETTE_KEYS } from "@/lib/web/palettes";
 import { slugSchema } from "@/lib/web/slug";
 import { TEMPLATE_KEYS } from "@/lib/web/templates";
@@ -23,3 +24,11 @@ export const createWebPageSchema = z.object({
 
 export type CreateWebPageInput = z.input<typeof createWebPageSchema>;
 export type CreateWebPageData = z.output<typeof createWebPageSchema>;
+
+// Page settings: SEO, social image, favicon and privacy URL (draft_document.meta) plus the slug.
+export const webPageSettingsSchema = z.object({
+  meta: webPageMetaSchema,
+  slug: slugSchema,
+});
+
+export type WebPageSettingsData = z.output<typeof webPageSettingsSchema>;

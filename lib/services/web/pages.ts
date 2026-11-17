@@ -2,8 +2,9 @@ import "server-only";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import type { CreateWebPageData } from "@/lib/validations/web";
+import type { CreateWebPageData, WebPageSettingsData } from "@/lib/validations/web";
 import { demoDocument } from "@/lib/web/demo-content";
+import { webPageMetaSchema, type WebDocument } from "@/lib/web/document";
 import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import type { WebPageStatus } from "@/lib/web/status";
@@ -29,6 +30,20 @@ export type WebPageDetail = WebPageRow & {
   created_at: string;
   /** Unvalidated JSON; parse it with webDocumentSchema before rendering. */
   draft_document: unknown;
+  /** Sent back as the expected version by every draft write (optimistic concurrency). */
+  draftVersion: number;
+  /** Draft settings, or null when the stored meta does not pass webPageMetaSchema. */
+  meta: WebDocument["meta"] | null;
+  /** True once the page has been published at least once: the slug is then locked. */
+  everPublished: boolean;
+  previewToken: string | null;
+};
+
+type WebPageDetailRow = Omit<WebPageDetail, "draftVersion" | "meta" | "everPublished" | "previewToken"> & {
+  draft_version: number;
+  preview_token: string | null;
+  published_revision_id: string | null;
+  previous_published_revision_id: string | null;
 };
 
 const ROW_COLUMNS = "id, internal_name, public_name, slug, template, palette, status, updated_at";
@@ -52,11 +67,29 @@ export async function getWebPage(id: string): Promise<WebPageDetail | null> {
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("web_pages")
-    .select(`${ROW_COLUMNS}, objective, campaign, created_at, draft_document`)
+    .select(
+      `${ROW_COLUMNS}, objective, campaign, created_at, draft_document, draft_version, preview_token, published_revision_id, previous_published_revision_id`,
+    )
     .eq("id", id)
     .maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));
-  return data as WebPageDetail | null;
+  if (!data) return null;
+  const {
+    draft_version,
+    preview_token,
+    published_revision_id,
+    previous_published_revision_id,
+    ...row
+  } = data as WebPageDetailRow;
+  const meta = webPageMetaSchema.safeParse((row.draft_document as { meta?: unknown } | null)?.meta);
+  return {
+    ...row,
+    draftVersion: draft_version,
+    meta: meta.success ? meta.data : null,
+    // Publishing sets published_revision_id and nothing clears both pointers, so either one marks a past publish.
+    everPublished: published_revision_id !== null || previous_published_revision_id !== null,
+    previewToken: preview_token,
+  };
 }
 
 /** Creates the page with the template's demo content as its first draft; returns its id. */
@@ -75,6 +108,50 @@ export async function createWebPage(input: CreateWebPageData): Promise<string> {
   });
   if (error) throw new Error(dbErrorMessage(error));
   return data as string;
+}
+
+/** Saves the draft settings and slug (migration 0018); returns the new draft version. */
+export async function updateWebPageSettings(
+  id: string,
+  expectedVersion: number,
+  input: WebPageSettingsData,
+): Promise<number> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("update_web_page_settings", {
+    p_page_id: id,
+    p_expected_version: expectedVersion,
+    p_meta: input.meta,
+    p_slug: input.slug,
+  });
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as number;
+}
+
+/** Creates (or rotates) the private preview token; the previous link stops working. */
+export async function createWebPagePreviewToken(id: string): Promise<string> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("create_web_page_preview_token", { p_page_id: id });
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as string;
+}
+
+/** Publishes the draft at expectedVersion as a new revision (admin only); returns the revision id. */
+export async function publishWebPage(id: string, expectedVersion: number): Promise<string> {
+  await requireWebPermission("canPublish");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("publish_web_page", { p_page_id: id, p_expected_version: expectedVersion });
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as string;
+}
+
+/** Hides the public page (admin only). */
+export async function unpublishWebPage(id: string): Promise<void> {
+  await requireWebPermission("canPublish");
+  const supabase = await createServerSupabaseClient();
+  const { error } = await supabase.rpc("unpublish_web_page", { p_page_id: id });
+  if (error) throw new Error(dbErrorMessage(error));
 }
 
 /** Company trade name shown in the wizard and passed to the landing (readable by web editors, migration 0016). */
