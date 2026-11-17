@@ -30,8 +30,11 @@ type LandingProps = {
   template: TemplateKey;
   palette: PaletteKey;
   resolveMedia: MediaResolver;
-  companyName: string;
+  // Empty until the trade name is configured; the landing then uses neutral wording.
+  companyName: string | null;
 };
+
+const COMPANY_NAME_FALLBACK = "la empresa";
 
 // Server-rendered landing. The root carries the palette as CSS variables; templates read only those.
 // Focus ring: `primary` on light sections; dark sections override --web-focus with `onPrimary`.
@@ -59,7 +62,7 @@ export function Landing({ document, template, palette, resolveMedia, companyName
         ctx={{
           anchors: Object.values(anchors),
           resolveMedia,
-          companyName,
+          companyName: companyName || COMPANY_NAME_FALLBACK,
           privacyUrl: document.meta.privacyUrl,
         }}
       />

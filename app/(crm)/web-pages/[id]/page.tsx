@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { clsx } from "clsx";
 import { Monitor, Smartphone, Tablet } from "lucide-react";
@@ -9,8 +10,13 @@ import { ScaledFrame } from "../scaled-frame";
 import { singleParam } from "@/lib/sales/params";
 import { getWebPage } from "@/lib/services/web/pages";
 import { PALETTES } from "@/lib/web/palettes";
+import { requireWebPermission } from "@/lib/web/permissions";
+import { checkForPublish } from "@/lib/web/publish-checks";
+import { previewPageUrl, publicPageUrl } from "@/lib/web/site-url";
 import { WEB_PAGE_STATUS_BADGES } from "@/lib/web/status";
 import { TEMPLATES } from "@/lib/web/templates";
+import { PreviewLinkCard, PublishPanel } from "./publish-panel";
+import { WebPageSettingsForm } from "./settings-form";
 
 // Real viewport widths; desktop is shown scaled down to fit the CRM content area.
 const DEVICES = {
@@ -24,8 +30,9 @@ export default async function WebPageDetailPage(props: {
   params: Promise<{ id: string }>;
   searchParams: Promise<{ device?: string | string[] }>;
 }) {
+  const { permissions } = await requireWebPermission();
   const [{ id }, searchParams] = await Promise.all([props.params, props.searchParams]);
-  const page = await getWebPage(id);
+  const [page, host] = await Promise.all([getWebPage(id), headers().then((h) => h.get("host") ?? undefined)]);
   if (!page) notFound();
   const requested = singleParam(searchParams.device);
   const device: Device = requested && Object.hasOwn(DEVICES, requested) ? (requested as Device) : "desktop";
@@ -45,6 +52,32 @@ export default async function WebPageDetailPage(props: {
           <p className="mt-1 text-xs text-secondary">La edición del contenido llegará próximamente.</p>
         </div>
       </header>
+
+      <div className="grid gap-5 lg:grid-cols-2">
+        <WebPageSettingsForm
+          key={page.draftVersion}
+          pageId={page.id}
+          draftVersion={page.draftVersion}
+          meta={page.meta}
+          slug={page.slug}
+          slugLocked={page.everPublished}
+        />
+        <div className="space-y-5">
+          <PublishPanel
+            pageId={page.id}
+            draftVersion={page.draftVersion}
+            status={page.status}
+            canPublish={permissions.canPublish}
+            publicUrl={page.status === "published" ? publicPageUrl(page.slug, host) : null}
+            issues={checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug })}
+          />
+          <PreviewLinkCard
+            key={page.previewToken}
+            pageId={page.id}
+            url={page.previewToken ? previewPageUrl(page.previewToken, host) : null}
+          />
+        </div>
+      </div>
 
       <Card className="p-5">
         <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-4">

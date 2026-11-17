@@ -58,6 +58,21 @@ function withoutRootStyle(html: string) {
   return html.replace(root, root.replace(/ style="[^"]*"/, ""));
 }
 
+describe("Landing company name", () => {
+  it("falls back to neutral wording in the consent text when the name is empty", () => {
+    const html = renderToStaticMarkup(
+      <Landing
+        document={demoDocument("services", "Tu empresa")}
+        template="services"
+        palette="corporate_blue"
+        resolveMedia={demoMediaResolver}
+        companyName={null}
+      />,
+    );
+    expect(html).toContain("Acepto que la empresa trate mis datos");
+  });
+});
+
 describe("Landing (services)", () => {
   it("renders the services demo with exactly one h1", () => {
     const html = render(demoDocument("services", "Tu empresa"));

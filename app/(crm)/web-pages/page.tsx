@@ -1,15 +1,17 @@
 import Link from "next/link";
-import { Globe, Plus } from "lucide-react";
+import { headers } from "next/headers";
+import { ExternalLink, Globe, Plus } from "lucide-react";
 import { EmptyState } from "@/components/ui/empty-state";
 import { StatusBadge } from "@/components/ui/badge";
 import { formatDocumentDate } from "@/lib/sales/status";
 import { listWebPages } from "@/lib/services/web/pages";
 import { PALETTES } from "@/lib/web/palettes";
+import { publicPageUrl } from "@/lib/web/site-url";
 import { WEB_PAGE_STATUS_BADGES } from "@/lib/web/status";
 import { TEMPLATES } from "@/lib/web/templates";
 
 export default async function WebPagesPage() {
-  const pages = await listWebPages();
+  const [pages, host] = await Promise.all([listWebPages(), headers().then((h) => h.get("host") ?? undefined)]);
   const newButton = (
     <Link href="/web-pages/new" className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"><Plus size={15} /> Crear landing page</Link>
   );
@@ -55,7 +57,13 @@ export default async function WebPagesPage() {
                   return (
                     <tr key={page.id} className="crm-table-row">
                       <td className="px-5 py-3.5 text-xs font-bold text-ink"><Link href={`/web-pages/${page.id}`} className="hover:underline">{page.internal_name}</Link></td>
-                      <td className="px-4 py-3.5 text-xs text-secondary">/p/{page.slug}</td>
+                      <td className="px-4 py-3.5 text-xs text-secondary">
+                        {page.status === "published" ? (
+                          <a href={publicPageUrl(page.slug, host)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-bold text-ink hover:underline">
+                            /p/{page.slug} <ExternalLink size={11} aria-label="Abrir la página pública" />
+                          </a>
+                        ) : `/p/${page.slug}`}
+                      </td>
                       <td className="px-4 py-3.5 text-xs text-ink">{TEMPLATES[page.template].label}</td>
                       <td className="px-4 py-3.5 text-xs text-ink">{PALETTES[page.palette].label}</td>
                       <td className="px-4 py-3.5"><StatusBadge status={badge.status} label={badge.label} /></td>

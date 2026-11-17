@@ -234,18 +234,20 @@ export const sectionSchema = z.discriminatedUnion("type", [
   footerSchema,
 ]);
 
+export const webPageMetaSchema = z.object({
+  seoTitle: text(70),
+  seoDescription: text(160),
+  ogImage: mediaRefSchema.nullable(),
+  favicon: mediaRefSchema.nullable(),
+  privacyUrl: text(300).refine(
+    (url) => url === "" || (/^https:/i.test(url) && hrefKind(url) === "external"),
+    "La URL debe empezar por https://",
+  ),
+});
+
 export const webDocumentSchema = z.object({
   schemaVersion: z.literal(1),
-  meta: z.object({
-    seoTitle: text(MAX.title),
-    seoDescription: text(MAX.body),
-    ogImage: mediaRefSchema.nullable(),
-    favicon: mediaRefSchema.nullable(),
-    privacyUrl: text(MAX.href).refine(
-      (url) => url === "" || (/^https?:/i.test(url) && hrefKind(url) === "external"),
-      "URL no válida",
-    ),
-  }),
+  meta: webPageMetaSchema,
   sections: z
     .array(sectionSchema)
     .max(40)

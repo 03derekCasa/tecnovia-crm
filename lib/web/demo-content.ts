@@ -331,8 +331,8 @@ export function demoDocument(template: TemplateKey, publicName: string): WebDocu
   return {
     schemaVersion: 1,
     meta: {
-      seoTitle: publicName,
-      seoDescription: `${publicName}: información, preguntas frecuentes y contacto.`,
+      seoTitle: publicName.slice(0, 70),
+      seoDescription: `${publicName}: información, preguntas frecuentes y contacto.`.slice(0, 160),
       ogImage: null,
       favicon: null,
       privacyUrl: "",
