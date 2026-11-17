@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { webDocumentSchema } from "@/lib/web/document";
 import { createTestDb, withRollback, type TestDb } from "./harness";
 
 const MIGRATION = path.resolve(__dirname, "../../supabase/migrations/0018_web_pages_publishing.sql");
@@ -360,5 +361,16 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     expect(rows).toEqual([{ args: "p_page_id uuid, p_expected_version integer" }]);
     const id = await createPage();
     expect(await publish(admin, id)).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("normalises an over-long phase 1 seoTitle to 70 chars", async () => {
+    const id = await createPage();
+    const long = { ...DOCUMENT, meta: { ...META, seoTitle: "a".repeat(80), ogImage: null, favicon: null } };
+    await t.db.query("update public.web_pages set draft_document = $2 where id = $1", [id, JSON.stringify(long)]);
+    expect(webDocumentSchema.safeParse((await page(id)).draft_document).success).toBe(false);
+    await t.db.exec(fs.readFileSync(MIGRATION, "utf8"));
+    const doc = (await page(id)).draft_document;
+    expect((doc.meta as { seoTitle: string }).seoTitle).toBe("a".repeat(70));
+    expect(webDocumentSchema.safeParse(doc).success).toBe(true);
   });
 });
