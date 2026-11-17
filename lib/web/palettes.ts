@@ -85,11 +85,11 @@ export function paletteCssVars(palette: Palette): Record<`--web-${string}`, stri
   ) as Record<`--web-${string}`, string>;
 }
 
-/** The only foreground/background pairs templates may use, with the WCAG kind they must satisfy. */
+/** The only foreground/background pairs templates may use, with the WCAG kind they must satisfy (text 4.5:1, ui 3:1). */
 export const COLOR_ROLE_PAIRS: {
   fg: PaletteToken;
   bg: PaletteToken;
-  kind: "text" | "large" | "ui";
+  kind: "text" | "ui";
   use: string;
 }[] = [
   { fg: "text", bg: "background", kind: "text", use: "body text on page" },

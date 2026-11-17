@@ -28,7 +28,7 @@ export default async function WebPageDetailPage(props: {
   const page = await getWebPage(id);
   if (!page) notFound();
   const requested = singleParam(searchParams.device);
-  const device: Device = requested && requested in DEVICES ? (requested as Device) : "desktop";
+  const device: Device = requested && Object.hasOwn(DEVICES, requested) ? (requested as Device) : "desktop";
   const frame = DEVICES[device];
   const badge = WEB_PAGE_STATUS_BADGES[page.status];
 

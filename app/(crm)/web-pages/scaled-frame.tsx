@@ -9,7 +9,7 @@ type ScaledFrameProps = {
   /** Visual scale of the viewport inside the frame (1 = actual size). */
   scale: number;
   lazy?: boolean;
-  /** Thumbnails ignore pointer and keyboard so the surrounding card handles selection. */
+  /** Thumbnails ignore pointer, keyboard and assistive technology so the surrounding card handles selection. */
   interactive?: boolean;
   className?: string;
 };
@@ -26,6 +26,7 @@ export function ScaledFrame({ src, title, width, height, scale, lazy, interactiv
         title={title}
         loading={lazy ? "lazy" : undefined}
         tabIndex={interactive ? undefined : -1}
+        aria-hidden={interactive ? undefined : true}
         className={clsx("origin-top-left border-0", !interactive && "pointer-events-none")}
         style={{ width, height, transform: `scale(${scale})` }}
       />
