@@ -223,7 +223,8 @@ revoke execute on function public.unpublish_web_page(uuid) from public, anon;
 grant execute on function public.unpublish_web_page(uuid) to authenticated;
 
 -- Phase 1 drafts could store a seoTitle up to 80 chars; the document schema now caps it at 70.
--- Only drafts need it: revisions are immutable and none are published yet.
+-- Only drafts are updated: saved revisions are immutable and keep their original seoTitle, so any future
+-- restore of a revision must truncate it to 70.
 update public.web_pages
 set draft_document = jsonb_set(draft_document, '{meta,seoTitle}', to_jsonb(left(draft_document->'meta'->>'seoTitle', 70)))
 where char_length(draft_document->'meta'->>'seoTitle') > 70;

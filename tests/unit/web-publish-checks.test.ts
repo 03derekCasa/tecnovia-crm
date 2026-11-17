@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { checkForPublish, webPageMetaSchema } from "@/lib/web/publish-checks";
+import { webPageMetaSchema } from "@/lib/web/document";
+import { checkForPublish } from "@/lib/web/publish-checks";
 import { previewPageUrl, publicPageUrl, siteUrl } from "@/lib/web/site-url";
 import { demoDocument } from "@/lib/web/demo-content";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";

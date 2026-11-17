@@ -6,8 +6,6 @@ import {
 import { slugSchema } from "./slug";
 import { checkSections, type TemplateKey } from "./templates";
 
-export { webPageMetaSchema } from "./document";
-
 export type PublishIssue = { level: "error" | "warning"; message: string; sectionId?: string };
 
 function sectionImages(section: Section): ImageField[] {

@@ -30,7 +30,7 @@ export default async function PreviewLandingPage({ params }: Props) {
         template={page.template}
         palette={page.palette}
         resolveMedia={demoMediaResolver}
-        companyName={page.companyName || "la empresa"}
+        companyName={page.companyName}
       />
       <p
         role="status"

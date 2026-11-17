@@ -44,7 +44,7 @@ export default async function PublicLandingPage({ params }: Props) {
       palette={page.palette}
       resolveMedia={demoMediaResolver}
       // Neutral wording when no trade name was set at publish, so the consent text stays whole.
-      companyName={page.companyName || "la empresa"}
+      companyName={page.companyName}
     />
   );
 }

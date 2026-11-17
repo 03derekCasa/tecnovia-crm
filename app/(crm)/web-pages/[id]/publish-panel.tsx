@@ -107,8 +107,8 @@ export function PublishPanel({ pageId, draftVersion, status, canPublish, publicU
             {issues.map((issue, index) => (
               <li key={index} className={issue.level === "error" ? "crm-error flex items-start gap-1.5" : "crm-help flex items-start gap-1.5"}>
                 {issue.level === "error"
-                  ? <XCircle size={13} className="mt-0.5 shrink-0" aria-label="Error" />
-                  : <AlertTriangle size={13} className="mt-0.5 shrink-0" aria-label="Aviso" />}
+                  ? <XCircle size={13} className="mt-0.5 shrink-0" role="img" aria-label="Error" />
+                  : <AlertTriangle size={13} className="mt-0.5 shrink-0" role="img" aria-label="Aviso" />}
                 {issue.message}
               </li>
             ))}
