@@ -44,7 +44,7 @@ export async function createTestDb(opts: { through?: string } = {}): Promise<Tes
   if (last < 0) throw new Error(`No migration matches "${through}"`);
   // Like Supabase: tables get these grants on creation, so a migration's own revokes still apply afterwards.
   await db.exec(
-    "alter default privileges in schema public grant select, insert, update, delete on tables to authenticated, service_role",
+    "alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role",
   );
   for (const file of files.slice(0, last + 1)) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));

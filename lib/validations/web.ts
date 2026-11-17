@@ -10,6 +10,7 @@ const name = (label: string) =>
     .min(3, `${label} debe tener al menos 3 caracteres`)
     .max(80, `${label} no puede superar 80 caracteres`);
 
+// Length limits mirror the web_pages checks in migration 0016.
 export const createWebPageSchema = z.object({
   internalName: name("El nombre interno"),
   publicName: name("El nombre público"),

@@ -67,10 +67,34 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
   });
 
   it("rejects invalid slugs", async () => {
-    for (const slug of ["Hola", "a b", "-x", "x-", "ñandu", "preview", "ab", "a".repeat(61)]) {
+    for (const slug of ["Hola", "a b", "-x", "x-", "ñandu", "preview", "admin", "ab", "a".repeat(61)]) {
       await expect(create(editor, { slug }), slug).rejects.toThrow(/web_pages_slug_check/);
     }
     expect(await create(editor, { slug: "campana-verano-2026" })).toMatch(/^[0-9a-f-]{36}$/);
+  });
+
+  it("rejects names and texts beyond the form limits", async () => {
+    const insert = (tx: Transaction, overrides: { internal?: string; public?: string; objective?: string; campaign?: string }) =>
+      tx.query("select public.create_web_page($1, $2, $3, $4, $5, 'services', 'corporate_blue', $6)", [
+        overrides.internal ?? "Landing interna",
+        overrides.public ?? "Landing pública",
+        overrides.objective ?? "",
+        overrides.campaign ?? "",
+        "limites",
+        JSON.stringify(DOCUMENT),
+      ]);
+    for (const [overrides, constraint] of [
+      [{ public: "a".repeat(81) }, /web_pages_public_name_check/],
+      [{ public: "  ab  " }, /web_pages_public_name_check/],
+      [{ internal: "a".repeat(81) }, /web_pages_internal_name_check/],
+      [{ objective: "a".repeat(301) }, /web_pages_objective_check/],
+      [{ campaign: "a".repeat(81) }, /web_pages_campaign_check/],
+    ] as const) {
+      await expect(t.as(editor, (tx) => insert(tx, overrides)), String(constraint)).rejects.toThrow(constraint);
+    }
+    await expect(
+      t.as(editor, (tx) => insert(tx, { public: "a".repeat(80), objective: "a".repeat(300), campaign: "a".repeat(80) })),
+    ).resolves.toBeDefined();
   });
 
   it("rejects a duplicate slug with a Spanish message", async () => {
@@ -91,14 +115,18 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
       );
       expect(n, table).toBe(0);
     }
-    for (const table of WEB_TABLES) {
+    // Only pages and revisions are granted to anon (the public landing); RLS hides every unpublished row.
+    for (const table of ["public.web_pages", "public.web_page_revisions"]) {
       await withRollback(t.db, async () => {
         await t.db.exec("SET LOCAL ROLE anon");
-        const n = await t.db
-          .query<{ n: number }>(`select count(*)::int as n from ${table}`)
-          .then((r) => r.rows[0]!.n)
-          .catch((e: Error) => e.message);
-        expect(n === 0 || /permission denied/i.test(String(n)), `${table}: ${n}`).toBe(true);
+        const { rows } = await t.db.query<{ n: number }>(`select count(*)::int as n from ${table}`);
+        expect(rows[0]!.n, table).toBe(0);
+      });
+    }
+    for (const table of ["public.web_media", "public.web_page_events", "public.web_form_submissions"]) {
+      await withRollback(t.db, async () => {
+        await t.db.exec("SET LOCAL ROLE anon");
+        await expect(t.db.query(`select count(*) from ${table}`), table).rejects.toThrow(/permission denied/i);
       });
     }
   });
@@ -194,6 +222,39 @@ describe("web pages migration 0016: flag, tables, RLS, create RPC", () => {
       );
       expect(rows[0]!.details).toEqual({});
     });
+  });
+
+  it("only lets events and submissions reference a revision of their own page", async () => {
+    const own = await savedRevision("pagina-editor");
+    const other = await savedRevision("pagina-admin");
+    const insertEvent = (revisionId: string) =>
+      t.db.query("insert into public.web_page_events (page_id, action, revision_id) values ($1, 'publish', $2)", [
+        own.page_id,
+        revisionId,
+      ]);
+    const insertSubmission = async (revisionId: string) => {
+      const { rows } = await t.db.query<{ id: string }>(
+        `with c as (insert into public.contacts (first_name, email, normalized_email)
+                    values ('Ana', 'ana@test.dev', 'ana@test.dev') returning id)
+         insert into public.requests (contact_id, subject, message) select id, 'Landing', 'Hola' from c returning id`,
+      );
+      return t.db.query(
+        `insert into public.web_form_submissions (page_id, revision_id, request_id, template, palette)
+         values ($1, $2, $3, 'services', 'corporate_blue')`,
+        [own.page_id, revisionId, rows[0]!.id],
+      );
+    };
+    for (const [insert, constraint] of [
+      [insertEvent, /web_page_events_revision_id_page_id_fkey/],
+      [insertSubmission, /web_form_submissions_revision_id_page_id_fkey/],
+    ] as const) {
+      await withRollback(t.db, async () => {
+        await insert(own.id);
+      });
+      await withRollback(t.db, async () => {
+        await expect(insert(other.id)).rejects.toThrow(constraint);
+      });
+    }
   });
 
   it("lets web editors without sales flags read the company trade name, not plain employees", async () => {

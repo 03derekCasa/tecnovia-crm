@@ -36,12 +36,15 @@ grant execute on function public.can_manage_web() to authenticated, service_role
 
 create table if not exists public.web_pages (
   id uuid primary key default gen_random_uuid(),
-  internal_name text not null check (btrim(internal_name) <> ''),
-  public_name text not null check (btrim(public_name) <> ''),
-  objective text,
-  campaign text,
+  -- Length limits mirror createWebPageSchema (lib/validations/web.ts).
+  internal_name text not null check (char_length(btrim(internal_name)) between 3 and 80),
+  public_name text not null check (char_length(btrim(public_name)) between 3 and 80),
+  objective text check (char_length(objective) <= 300),
+  campaign text check (char_length(campaign) <= 80),
+  -- Mirrors slugSchema (lib/web/slug.ts), reserved words included.
   slug text not null unique
-    check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) between 3 and 60 and slug <> 'preview'),
+    check (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$' and char_length(slug) between 3 and 60
+      and slug not in ('preview', 'admin', 'api', 'login', 'new')),
   template text not null check (template in ('services', 'product', 'campaign')),
   palette text not null check (palette in ('corporate_blue', 'natural_earth', 'creative_pulse')),
   status text not null default 'draft' check (status in ('draft', 'published', 'unpublished', 'archived')),
@@ -104,23 +107,29 @@ create table if not exists public.web_page_events (
   id uuid primary key default gen_random_uuid(),
   page_id uuid not null references public.web_pages(id) on delete cascade,
   action text not null check (action in ('publish', 'unpublish', 'rollback', 'restore', 'archive', 'slug_change')),
-  revision_id uuid references public.web_page_revisions(id),
+  revision_id uuid,
   -- Action-specific data, e.g. {"from": "old-slug", "to": "new-slug"} for slug_change.
   details jsonb not null default '{}'::jsonb,
   actor_id uuid references public.profiles(id) on delete set null,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- Like the web_pages pointers: an event can only reference a revision of its own page.
+  constraint web_page_events_revision_id_page_id_fkey
+    foreign key (revision_id, page_id) references public.web_page_revisions(id, page_id)
 );
 
 -- Leads that came in through a landing form; the request is the record that matters.
 create table if not exists public.web_form_submissions (
   id uuid primary key default gen_random_uuid(),
   page_id uuid not null references public.web_pages(id) on delete cascade,
-  revision_id uuid references public.web_page_revisions(id),
+  revision_id uuid,
   request_id uuid not null references public.requests(id) on delete cascade,
   template text not null check (template in ('services', 'product', 'campaign')),
   palette text not null check (palette in ('corporate_blue', 'natural_earth', 'creative_pulse')),
   campaign text,
-  created_at timestamptz not null default now()
+  created_at timestamptz not null default now(),
+  -- A submission can only reference a revision of its own page.
+  constraint web_form_submissions_revision_id_page_id_fkey
+    foreign key (revision_id, page_id) references public.web_page_revisions(id, page_id)
 );
 
 create index if not exists web_page_revisions_page_idx on public.web_page_revisions (page_id, created_at desc);
@@ -194,6 +203,8 @@ revoke all on public.web_pages, public.web_page_revisions, public.web_media, pub
 grant select, insert, update on public.web_media to authenticated;
 grant select on public.web_pages, public.web_page_revisions, public.web_page_events, public.web_form_submissions
   to authenticated;
+-- These two anon grants are the entire public surface of the web tables (the revoke above removes Supabase's default
+-- anon grants). Later phases (forms, media) must widen it deliberately, with their own policies and tests.
 grant select on public.web_page_revisions to anon;
 grant select (status, published_revision_id) on public.web_pages to anon;
 

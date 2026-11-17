@@ -1,7 +1,7 @@
 import { z } from "zod";
 
 const SLUG_MAX = 60;
-// Mirrors the web_pages slug check in migration 0016.
+// SLUG_MAX, SLUG_RE and RESERVED_SLUGS mirror the web_pages slug check in migration 0016; change both together.
 const SLUG_RE = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const RESERVED_SLUGS = ["preview", "admin", "api", "login", "new"];
 
