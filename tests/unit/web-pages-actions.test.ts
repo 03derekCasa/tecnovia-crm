@@ -45,8 +45,8 @@ describe("createWebPageAction", () => {
     const result = await createWebPageAction({ ...valid, slug: "Reformas Primavera!" });
     expect(result).toEqual({
       ok: false,
-      error: "Revisa los campos marcados.",
-      fieldErrors: { slug: ["Solo minúsculas, números y guiones simples entre palabras"] },
+      message: "Revisa los campos marcados.",
+      fieldErrors: { slug: "Solo minúsculas, números y guiones simples entre palabras" },
     });
     expect(rpc).not.toHaveBeenCalled();
   });
@@ -57,14 +57,14 @@ describe("createWebPageAction", () => {
     const result = await createWebPageAction(valid);
     expect(result).toEqual({
       ok: false,
-      error: "Ya existe una landing con ese slug",
-      fieldErrors: { slug: ["Ya existe una landing con ese slug"] },
+      message: "Ya existe una landing con ese slug",
+      fieldErrors: { slug: "Ya existe una landing con ese slug" },
     });
   });
 
   it("creates with the demo document of the chosen template", async () => {
     const result = await createWebPageAction({ ...valid, internalName: "  Campaña primavera  " });
-    expect(result).toEqual({ ok: true, id: "page-1" });
+    expect(result).toEqual({ ok: true, message: "Borrador creado", data: { id: "page-1" } });
     // Section ids are random per document, so compare everything else.
     const withoutIds = (doc: WebDocument) => ({ ...doc, sections: doc.sections.map(({ id: _id, ...rest }) => rest) });
     const expected = demoDocument("services", "Reformas Primavera");

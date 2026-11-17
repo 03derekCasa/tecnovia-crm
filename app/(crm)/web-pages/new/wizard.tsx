@@ -5,9 +5,9 @@ import { useRouter } from "next/navigation";
 import { clsx } from "clsx";
 import { Check } from "lucide-react";
 import { toast } from "sonner";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { validationFailure } from "@/lib/sales/errors";
 import { createWebPageSchema } from "@/lib/validations/web";
 import { PALETTE_KEYS, PALETTES, type PaletteKey } from "@/lib/web/palettes";
 import { slugify } from "@/lib/web/slug";
@@ -21,7 +21,7 @@ const DETAIL_FIELDS = ["internalName", "publicName", "objective", "campaign", "s
 const detailsSchema = createWebPageSchema.pick({ internalName: true, publicName: true, objective: true, campaign: true, slug: true });
 
 type Details = Record<(typeof DETAIL_FIELDS)[number], string>;
-type FieldErrors = Record<string, string[] | undefined>;
+type FieldErrors = Record<string, string>;
 
 const demoSrc = (template: TemplateKey, palette: PaletteKey) => `/web-render/demo/${template}/${palette}`;
 
@@ -45,7 +45,10 @@ export function CreateWebPageWizard({ companyName }: { companyName: string }) {
 
   const nextFromDetails = () => {
     const parsed = detailsSchema.safeParse(details);
-    if (!parsed.success) return setErrors(z.flattenError(parsed.error).fieldErrors);
+    if (!parsed.success) {
+      const failure = validationFailure(parsed.error);
+      return setErrors(failure.ok ? {} : (failure.fieldErrors ?? {}));
+    }
     setErrors({});
     setStep(1);
   };
@@ -55,11 +58,11 @@ export function CreateWebPageWizard({ companyName }: { companyName: string }) {
     startTransition(async () => {
       const result = await createWebPageAction({ ...details, template, palette });
       if (result.ok) {
-        toast.success("Borrador creado");
-        router.push(`/web-pages/${result.id}`);
+        toast.success(result.message);
+        router.push(`/web-pages/${result.data!.id}`);
         return;
       }
-      toast.error(result.error);
+      toast.error(result.message);
       if (result.fieldErrors) {
         setErrors(result.fieldErrors);
         if (DETAIL_FIELDS.some((field) => result.fieldErrors?.[field])) setStep(0);
@@ -90,18 +93,18 @@ export function CreateWebPageWizard({ companyName }: { companyName: string }) {
       <Card className="p-5 sm:p-6">
         {step === 0 && (
           <div className="grid gap-4 sm:grid-cols-2">
-            <TextField id="internalName" label="Nombre interno" required value={details.internalName} maxLength={80} help="Solo lo ve el equipo." errors={errors.internalName} onChange={(v) => setField("internalName", v)} />
-            <TextField id="publicName" label="Nombre público" required value={details.publicName} maxLength={80} help="Título que verán los visitantes." errors={errors.publicName} onChange={(v) => setField("publicName", v)} />
-            <TextField id="campaign" label="Campaña" value={details.campaign} maxLength={80} errors={errors.campaign} onChange={(v) => setField("campaign", v)} />
+            <TextField id="internalName" label="Nombre interno" required value={details.internalName} maxLength={80} help="Solo lo ve el equipo." error={errors.internalName} onChange={(v) => setField("internalName", v)} />
+            <TextField id="publicName" label="Nombre público" required value={details.publicName} maxLength={80} help="Título que verán los visitantes." error={errors.publicName} onChange={(v) => setField("publicName", v)} />
+            <TextField id="campaign" label="Campaña" value={details.campaign} maxLength={80} error={errors.campaign} onChange={(v) => setField("campaign", v)} />
             <div>
               <label htmlFor="company" className="crm-label">Empresa</label>
               <input id="company" readOnly value={companyName} className="crm-field" />
             </div>
-            <TextField id="slug" label="Dirección provisional" required value={details.slug} maxLength={60} help={`/p/${details.slug || "tu-landing"}`} errors={errors.slug} onChange={(v) => { setSlugEdited(true); setField("slug", v); }} />
+            <TextField id="slug" label="Dirección provisional" required value={details.slug} maxLength={60} help={`/p/${details.slug || "tu-landing"}`} error={errors.slug} onChange={(v) => { setSlugEdited(true); setField("slug", v); }} />
             <div className="sm:col-span-2">
               <label htmlFor="objective" className="crm-label">Objetivo</label>
               <textarea id="objective" value={details.objective} maxLength={300} onChange={(e) => setField("objective", e.target.value)} aria-invalid={errors.objective ? true : undefined} aria-describedby={errors.objective ? "objective-error" : undefined} className="crm-field" />
-              {errors.objective && <p id="objective-error" className="crm-error">{errors.objective[0]}</p>}
+              {errors.objective && <p id="objective-error" className="crm-error">{errors.objective}</p>}
             </div>
           </div>
         )}
@@ -175,22 +178,22 @@ export function CreateWebPageWizard({ companyName }: { companyName: string }) {
   );
 }
 
-function TextField({ id, label, value, onChange, errors, help, required, maxLength }: {
+function TextField({ id, label, value, onChange, error, help, required, maxLength }: {
   id: string;
   label: string;
   value: string;
   onChange: (value: string) => void;
-  errors?: string[];
+  error?: string;
   help?: string;
   required?: boolean;
   maxLength: number;
 }) {
-  const describedBy = errors ? `${id}-error` : help ? `${id}-help` : undefined;
+  const describedBy = error ? `${id}-error` : help ? `${id}-help` : undefined;
   return (
     <div>
       <label htmlFor={id} className={clsx("crm-label", required && "crm-label-required")}>{label}</label>
-      <input id={id} value={value} maxLength={maxLength} required={required} onChange={(e) => onChange(e.target.value)} aria-invalid={errors ? true : undefined} aria-describedby={describedBy} className="crm-field" />
-      {errors ? <p id={`${id}-error`} className="crm-error">{errors[0]}</p> : help && <p id={`${id}-help`} className="crm-help">{help}</p>}
+      <input id={id} value={value} maxLength={maxLength} required={required} onChange={(e) => onChange(e.target.value)} aria-invalid={error ? true : undefined} aria-describedby={describedBy} className="crm-field" />
+      {error ? <p id={`${id}-error`} className="crm-error">{error}</p> : help && <p id={`${id}-help`} className="crm-help">{help}</p>}
     </div>
   );
 }
