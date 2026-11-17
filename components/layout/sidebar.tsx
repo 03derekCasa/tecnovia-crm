@@ -31,6 +31,7 @@ import {
   Package,
   ListTodo,
   ChevronDown,
+  Globe,
 } from "lucide-react";
 import { AiAgentIcon } from "@/components/ai/ai-agent-icon";
 import type { AppRole } from "@/lib/auth";
@@ -46,6 +47,7 @@ import {
   type PendingCounts,
 } from "@/lib/navigation/sections";
 import type { SalesPermissions } from "@/lib/sales/permissions";
+import type { WebPermissions } from "@/lib/web/permissions";
 
 type NavIcon = ComponentType<{ size: number; strokeWidth?: number; className?: string }>;
 
@@ -62,6 +64,7 @@ const ICONS: Record<IconKey, NavIcon> = {
   catalog: Package,
   pending: ListTodo,
   "ai-briefing": AiAgentIcon,
+  web: Globe,
   team: UserCog,
   payroll: WalletCards,
   absences: CalendarDays,
@@ -215,9 +218,9 @@ function NavContent({ nav, pathname, open, onToggle, role, pendingCounts, onClos
   );
 }
 
-export function Sidebar({ role, salesPermissions, pendingCounts, open = false, onClose }: { role: AppRole; salesPermissions: SalesPermissions; pendingCounts?: PendingCounts; open?: boolean; onClose?: () => void }) {
+export function Sidebar({ role, salesPermissions, webPermissions, pendingCounts, open = false, onClose }: { role: AppRole; salesPermissions: SalesPermissions; webPermissions: Pick<WebPermissions, "canManageWeb">; pendingCounts?: PendingCounts; open?: boolean; onClose?: () => void }) {
   const pathname = usePathname();
-  const nav = buildNav(role, salesPermissions);
+  const nav = buildNav(role, salesPermissions, webPermissions);
   const { open: openGroups, toggle } = useOpenGroups(defaultOpenGroup(nav, pathname));
   const navProps = { nav, pathname, open: openGroups, onToggle: toggle, role, pendingCounts };
 

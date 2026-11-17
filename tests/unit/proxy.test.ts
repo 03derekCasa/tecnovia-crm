@@ -16,7 +16,7 @@ vi.mock("@supabase/ssr", () => ({
   createServerClient: (...args: unknown[]) => createServerClient(...args),
 }));
 
-import { proxy } from "@/proxy";
+import { config, proxy } from "@/proxy";
 
 let adapter: CookieAdapter;
 
@@ -73,6 +73,28 @@ describe("proxy", () => {
     // Server Components of the same request see it too.
     expect(response.headers.get("x-middleware-override-headers")).toContain("cookie");
     expect(response.headers.get("x-middleware-request-cookie")).toContain("sb-token=new");
+  });
+
+  it("protects the landing render routes", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+
+    const response = await proxy(new NextRequest("http://localhost/web-render/demo/services/corporate_blue"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe(
+      "http://localhost/login?redirectTo=%2Fweb-render%2Fdemo%2Fservices%2Fcorporate_blue",
+    );
+    expect(config.matcher).toContain("/web-render/:path*");
+  });
+
+  it("protects the web pages module", async () => {
+    getUser.mockResolvedValue({ data: { user: null } });
+
+    const response = await proxy(new NextRequest("http://localhost/web-pages/abc"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost/login?redirectTo=%2Fweb-pages%2Fabc");
+    expect(config.matcher).toContain("/web-pages/:path*");
   });
 
   it("skips public routes", async () => {

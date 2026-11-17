@@ -6,7 +6,7 @@ import { pgcrypto } from "@electric-sql/pglite/contrib/pgcrypto";
 const MIGRATIONS_DIR = path.resolve(__dirname, "../../supabase/migrations");
 const STUB_FILE = path.resolve(__dirname, "supabase-stub.sql");
 
-type Flag = "sales_enabled" | "can_view_costs" | "can_manage_invoices" | "can_manage_products";
+type Flag = "sales_enabled" | "can_view_costs" | "can_manage_invoices" | "can_manage_products" | "can_manage_web";
 
 export type TestDb = {
   db: PGlite;
@@ -42,10 +42,13 @@ export async function createTestDb(opts: { through?: string } = {}): Promise<Tes
   const through = opts.through;
   const last = through ? files.findIndex((f) => f.startsWith(through)) : files.length - 1;
   if (last < 0) throw new Error(`No migration matches "${through}"`);
+  // Like Supabase: tables get these grants on creation, so a migration's own revokes still apply afterwards.
+  await db.exec(
+    "alter default privileges in schema public grant select, insert, update, delete on tables to anon, authenticated, service_role",
+  );
   for (const file of files.slice(0, last + 1)) {
     await db.exec(fs.readFileSync(path.join(MIGRATIONS_DIR, file), "utf8"));
   }
-  await db.exec("grant select, insert, update, delete on all tables in schema public to authenticated, service_role");
 
   return {
     db,

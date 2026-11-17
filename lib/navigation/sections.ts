@@ -1,5 +1,6 @@
 import type { AppRole } from "@/lib/auth";
 import type { SalesPermissions } from "@/lib/sales/permissions";
+import type { WebPermissions } from "@/lib/web/permissions";
 
 /** Single source of truth for the sidebar and the in-page section tabs. Pure: no React, no icons. */
 
@@ -10,7 +11,7 @@ export type IconKey =
   | "dashboard" | "contacts" | "companies" | "requests" | "opportunities"
   | "sales" | "quotes" | "orders" | "invoicing" | "catalog" | "pending" | "ai-briefing"
   | "team" | "payroll" | "absences" | "attendance" | "talent"
-  | "profile" | "my-requests" | "onboarding" | "evaluations";
+  | "web" | "profile" | "my-requests" | "onboarding" | "evaluations";
 
 export type NavTab = { label: string; href: string; requires?: keyof SalesPermissions; badges?: BadgeKey[] };
 export type NavEntry = {
@@ -77,6 +78,8 @@ const SALES: GroupDef = {
   ],
 };
 
+const WEB: GroupDef = { key: "web", label: "Web", entries: [single("web-pages", "Páginas web", "web", "/web-pages")] };
+
 const TEAM: GroupDef = {
   key: "team",
   label: "Equipo",
@@ -134,10 +137,12 @@ function buildGroup(def: GroupDef, role: AppRole, sales: SalesPermissions, multi
   return { key: def.key, label: def.label, entries, collapsible: multiGroup && entries.length > 1 };
 }
 
-/** Groups to render. Admins see Ventas right after CRM; sellers right after "Mi espacio". */
-export function buildNav(role: AppRole, sales: SalesPermissions): NavGroup[] {
-  const defs = role === "ADMIN" ? [WORKSPACE, CRM, TEAM] : [MY_SPACE];
-  if (sales.canSell) defs.splice(role === "ADMIN" ? 2 : defs.length, 0, SALES);
+/** Groups to render. Admins see Ventas and Web right after CRM; employees get them after "Mi espacio", Web last. */
+export function buildNav(role: AppRole, sales: SalesPermissions, web: Pick<WebPermissions, "canManageWeb">): NavGroup[] {
+  const isAdmin = role === "ADMIN";
+  const defs = isAdmin ? [WORKSPACE, CRM, TEAM] : [MY_SPACE];
+  if (sales.canSell) defs.splice(isAdmin ? 2 : defs.length, 0, SALES);
+  if (isAdmin || web.canManageWeb) defs.splice(isAdmin ? defs.length - 1 : defs.length, 0, WEB);
   return defs.map((def) => buildGroup(def, role, sales, defs.length > 1));
 }
 
@@ -158,8 +163,8 @@ export function defaultOpenGroup(nav: NavGroup[], pathname: string): string | un
 }
 
 /** Tabs of a grouped entry for this role and permissions; empty when the entry does not exist for them. */
-export function tabsFor(entryKey: string, role: AppRole, sales: SalesPermissions): NavTab[] {
-  return buildNav(role, sales).flatMap((group) => group.entries).find((entry) => entry.key === entryKey)?.tabs ?? [];
+export function tabsFor(entryKey: string, role: AppRole, sales: SalesPermissions, web: Pick<WebPermissions, "canManageWeb">): NavTab[] {
+  return buildNav(role, sales, web).flatMap((group) => group.entries).find((entry) => entry.key === entryKey)?.tabs ?? [];
 }
 
 /** Pending count shown next to an entry or tab. A grouped entry adds up the counts of its tabs. */
