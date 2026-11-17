@@ -15,7 +15,7 @@ export type PreviewWebPage = {
   document: WebDocument;
   /** Trade name, or "" when not configured. */
   companyName: string;
-  /** Browser and Open Graph title: the SEO title, else the hero title, else the company name, else the slug. */
+  /** Browser and Open Graph title: the SEO title, else the page's public name. */
   title: string;
 };
 
@@ -24,12 +24,8 @@ export type PublishedWebPage = PreviewWebPage & { publishedAt: string };
 // create_web_page_preview_token (migration 0018) issues 64 lowercase hex characters.
 const PREVIEW_TOKEN_RE = /^[0-9a-f]{64}$/;
 
-// anon cannot read web_pages.public_name (migration 0018 grants only status, published_revision_id and slug).
-function pageTitle(document: WebDocument, companyName: string, slug: string): string {
-  const hero = document.sections.find((s) => s.type === "hero" && !s.hidden);
-  const heroTitle = hero?.type === "hero" ? hero.title : "";
-  return document.meta.seoTitle || heroTitle || companyName || slug;
-}
+// public_name is required (3-80 chars, migration 0016), so the title is never empty.
+const pageTitle = (document: WebDocument, publicName: string) => document.meta.seoTitle || publicName;
 
 function parseDocument(raw: unknown, context: string): WebDocument | null {
   const parsed = webDocumentSchema.safeParse(raw);
@@ -48,7 +44,7 @@ export const getPublishedPage = cache(async (slug: string): Promise<PublishedWeb
   const supabase = createPublicClient();
   const { data: page, error } = await supabase
     .from("web_pages")
-    .select("slug, published_revision_id")
+    .select("slug, public_name, published_revision_id")
     .eq("slug", slug)
     .eq("status", "published")
     .maybeSingle();
@@ -72,7 +68,7 @@ export const getPublishedPage = cache(async (slug: string): Promise<PublishedWeb
     palette: revision.palette as PaletteKey,
     document,
     companyName,
-    title: pageTitle(document, companyName, slug),
+    title: pageTitle(document, page.public_name as string),
     publishedAt: revision.created_at as string,
   };
 });
@@ -86,9 +82,11 @@ export const getPreviewPage = cache(async (token: string): Promise<PreviewWebPag
   const supabase = createAdminClient();
   const { data: page, error } = await supabase
     .from("web_pages")
-    .select("slug, template, palette, draft_document")
+    .select("slug, public_name, template, palette, draft_document")
     .eq("preview_token", token)
     .neq("status", "archived")
+    // The service role has no statement_timeout of its own: cap the lookup client-side.
+    .abortSignal(AbortSignal.timeout(5000))
     .maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));
   if (!page) return null;
@@ -99,6 +97,7 @@ export const getPreviewPage = cache(async (token: string): Promise<PreviewWebPag
     .from("company_settings")
     .select("trade_name")
     .eq("id", true)
+    .abortSignal(AbortSignal.timeout(5000))
     .maybeSingle();
   if (settingsError) throw new Error(dbErrorMessage(settingsError));
   const companyName = (settings?.trade_name as string | null | undefined)?.trim() ?? "";
@@ -108,7 +107,7 @@ export const getPreviewPage = cache(async (token: string): Promise<PreviewWebPag
     palette: page.palette as PaletteKey,
     document,
     companyName,
-    title: pageTitle(document, companyName, page.slug as string),
+    title: pageTitle(document, page.public_name as string),
   };
 });
 

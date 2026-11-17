@@ -18,10 +18,10 @@ alter table public.web_page_events add constraint web_page_events_action_check
   check (action in ('publish', 'unpublish', 'rollback', 'restore', 'archive', 'slug_change', 'settings',
     'preview_link'));
 
--- The public route /p/[slug] looks the page up by slug. With 0016 the entire anon surface of the web tables is now:
--- web_pages (status, published_revision_id, slug) of published pages and their published revisions. Never the
--- draft or the preview token.
-grant select (slug) on public.web_pages to anon;
+-- The public route /p/[slug] looks the page up by slug and uses the public name as its fallback title. With 0016 the
+-- entire anon surface of the web tables is now: web_pages (status, published_revision_id, slug, public_name) of
+-- published pages and their published revisions. Never the draft or the preview token.
+grant select (slug, public_name) on public.web_pages to anon;
 
 -- ---------------------------------------------------------------------
 -- 2) Functions

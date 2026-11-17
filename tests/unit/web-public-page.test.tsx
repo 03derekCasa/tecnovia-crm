@@ -18,7 +18,7 @@ const { tables, queries, publicFrom, adminFrom } = vi.hoisted(() => {
     vi.fn((table: string) => {
       const result = tables[table] ?? { data: null, error: null };
       const q = {} as Query;
-      for (const m of ["select", "eq", "neq", "in", "order"]) q[m] = vi.fn(() => q);
+      for (const m of ["select", "eq", "neq", "in", "order", "abortSignal"]) q[m] = vi.fn(() => q);
       q.maybeSingle = vi.fn(async () => result);
       q.then = (ok) => Promise.resolve(result).then(ok);
       queries.push({ client, table, q });
@@ -58,7 +58,10 @@ function documentWithHero(title: string, meta: Partial<WebDocument["meta"]> = {}
 }
 
 function publishPage(document: unknown, companyName: string | null = "Tecnovia") {
-  tables.web_pages = { data: { slug: "reformas-primavera", published_revision_id: REVISION_ID }, error: null };
+  tables.web_pages = {
+    data: { slug: "reformas-primavera", public_name: "Reformas Primavera", published_revision_id: REVISION_ID },
+    error: null,
+  };
   tables.web_page_revisions = {
     data: {
       document,
@@ -164,10 +167,10 @@ describe("/p/[slug] page", () => {
     expect(metadata.openGraph).not.toHaveProperty("images");
   });
 
-  it("falls back to the hero title and omits siteName without a company name", async () => {
+  it("falls back to the public name and omits siteName without a company name", async () => {
     publishPage(documentWithHero("Publicado", { seoTitle: "", seoDescription: "" }), null);
     const metadata = await generateMetadata(params({ slug: "reformas-primavera" }));
-    expect(metadata.title).toEqual({ absolute: "Publicado" });
+    expect(metadata.title).toEqual({ absolute: "Reformas Primavera" });
     // null keeps the CRM description of the root layout off the public page.
     expect(metadata.description).toBeNull();
     expect(metadata.openGraph).not.toHaveProperty("siteName");
@@ -184,6 +187,7 @@ describe("/p/[slug] page", () => {
 describe("preview", () => {
   const previewRow = (status: string) => ({
     slug: "reformas-primavera",
+    public_name: "Reformas Primavera",
     template: "services",
     palette: "corporate_blue",
     status,
@@ -197,6 +201,7 @@ describe("preview", () => {
     expect(pageQuery.client).toBe("admin");
     expect(callsOf(pageQuery.q, "eq")).toContainEqual(["preview_token", TOKEN]);
     expect(callsOf(pageQuery.q, "neq")).toContainEqual(["status", "archived"]);
+    expect(callsOf(pageQuery.q, "abortSignal")).toHaveLength(1);
   });
 
   it("returns null without querying for a malformed token", async () => {
@@ -218,11 +223,14 @@ describe("preview", () => {
     await expect(PreviewLandingPage(params({ token: TOKEN }))).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
-  it("has noindex metadata", async () => {
-    tables.web_pages = { data: previewRow("published"), error: null };
+  it("has noindex metadata titled with the public name when the SEO title is empty", async () => {
+    tables.web_pages = {
+      data: { ...previewRow("published"), draft_document: documentWithHero("Borrador", { seoTitle: "" }) },
+      error: null,
+    };
     const metadata = await generatePreviewMetadata(params({ token: TOKEN }));
     expect(metadata.robots).toEqual({ index: false, follow: false });
-    expect(metadata.title).toHaveProperty("absolute");
+    expect(metadata.title).toEqual({ absolute: "Vista previa · Reformas Primavera" });
   });
 
   it("is noindex even for an unknown token", async () => {

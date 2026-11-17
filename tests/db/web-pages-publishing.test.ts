@@ -319,6 +319,22 @@ describe("web pages migration 0018: settings, preview token, publish, unpublish"
     }
   });
 
+  it("anon reads public_name of a published page and not of a draft", async () => {
+    const published = await createPage("nombre-publico");
+    await publish(admin, published);
+    await createPage("nombre-borrador");
+    expect(
+      await asAnon(
+        async () =>
+          (
+            await t.db.query(
+              "select slug, public_name from public.web_pages where slug in ('nombre-publico', 'nombre-borrador')",
+            )
+          ).rows,
+      ),
+    ).toEqual([{ slug: "nombre-publico", public_name: "Landing pública" }]);
+  });
+
   it("anon sees no slug for a draft or an unpublished page", async () => {
     await createPage("solo-borrador");
     const hidden = await createPage("despublicada");
