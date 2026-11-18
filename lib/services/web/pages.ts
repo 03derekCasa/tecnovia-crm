@@ -96,6 +96,16 @@ export async function getWebPage(id: string): Promise<WebPageDetail | null> {
   };
 }
 
+/** Template of a page, or null when it does not exist (the editor save validates the draft against it). */
+export async function getWebPageTemplate(id: string): Promise<TemplateKey | null> {
+  await requireWebPermission();
+  if (!isUuid(id)) return null;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("web_pages").select("template").eq("id", id).maybeSingle();
+  if (error) throw new Error(dbErrorMessage(error));
+  return (data?.template as TemplateKey | undefined) ?? null;
+}
+
 /** Creates the page with the template's demo content as its first draft; returns its id. */
 export async function createWebPage(input: CreateWebPageData): Promise<string> {
   await requireWebPermission();

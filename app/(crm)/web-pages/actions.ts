@@ -9,6 +9,7 @@ import {
   createWebPage,
   createWebPagePreviewToken,
   getWebPage,
+  getWebPageTemplate,
   PAGE_CONFLICT_MESSAGE,
   publishWebPage,
   saveWebPageDraft,
@@ -47,10 +48,10 @@ function slugAwareFailure(error: unknown, fallback: string) {
 }
 
 /** Parses an editor document; on failure the first issue becomes a Spanish message naming section and field. */
-function parseDocument(document: unknown) {
+function parseDocument(template: TemplateKey, document: unknown) {
   const parsed = webDocumentSchema.safeParse(document);
   if (parsed.success) return { ok: true as const, data: parsed.data };
-  return { ok: false as const, message: documentIssueMessage(document, parsed.error.issues[0]) };
+  return { ok: false as const, message: documentIssueMessage(template, document, parsed.error.issues[0]) };
 }
 
 /** The CRM list and detail plus, for public changes, the landing and the sitemap. */
@@ -100,12 +101,12 @@ export async function saveDraftAction(
   document: unknown,
 ): Promise<ActionResult<{ version: number }>> {
   await requireWebPermission();
-  const parsed = parseDocument(document);
-  if (!parsed.ok) return parsed;
   try {
-    const page = await getWebPage(id);
-    if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
-    const [issue] = checkSections(page.template, parsed.data);
+    const template = await getWebPageTemplate(id);
+    if (!template) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    const parsed = parseDocument(template, document);
+    if (!parsed.ok) return parsed;
+    const [issue] = checkSections(template, parsed.data);
     if (issue) return { ok: false, message: issue };
     const version = await saveWebPageDraft(id, expectedVersion, parsed.data);
     revalidatePath(`/web-pages/${id}`);
@@ -124,7 +125,7 @@ export async function changeDesignAction(
   await requireWebPermission();
   const design = webPageDesignSchema.safeParse({ template: input.template, palette: input.palette });
   if (!design.success) return validationFailure(design.error);
-  const parsed = parseDocument(input.document);
+  const parsed = parseDocument(design.data.template, input.document);
   if (!parsed.ok) return parsed;
   const [issue] = checkSections(design.data.template, parsed.data);
   if (issue) return { ok: false, message: issue };

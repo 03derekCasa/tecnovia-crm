@@ -4,13 +4,14 @@ import { demoDocument } from "@/lib/web/demo-content";
 import {
   imageFieldSchema,
   linkFieldSchema,
+  sectionLinks,
   sectionSchema,
   webDocumentSchema,
   type Section,
   type WebDocument,
 } from "@/lib/web/document";
 import { documentIssueMessage, SECTION_FIELDS, type FieldDescriptor } from "@/lib/web/editor/fields";
-import { TEMPLATE_KEYS } from "@/lib/web/templates";
+import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
 
 type Path = (string | number)[];
 
@@ -112,10 +113,10 @@ describe("documentIssueMessage", () => {
     ...document,
     sections: document.sections.map((s) => (s.type === type ? { ...s, ...change(s) } : s)),
   });
-  const message = (input: unknown) => {
+  const message = (input: unknown, template: TemplateKey = "product") => {
     const parsed = webDocumentSchema.safeParse(input);
     expect(parsed.success).toBe(false);
-    return documentIssueMessage(input, parsed.error?.issues[0]);
+    return documentIssueMessage(template, input, parsed.error?.issues[0]);
   };
 
   it("names the section and the field of a too long text", () => {
@@ -146,7 +147,17 @@ describe("documentIssueMessage", () => {
     const href = edit(doc(), "hero", () => ({ primaryCta: { label: "Ir", href: "javascript:alert(1)" } }));
     expect(message(href)).toBe("Portada · Botón principal: Enlace no permitido.");
     const submit = edit(demoDocument("services", "Acme"), "form", () => ({ submitLabel: " " }));
-    expect(message(submit)).toBe("Formulario · Texto del botón: obligatorio.");
+    expect(message(submit, "services")).toBe("Formulario de contacto · Texto del botón: obligatorio.");
+  });
+
+  it("uses the template's own section names, falling back to the generic one", () => {
+    const services = demoDocument("services", "Acme");
+    const longTitle = (type: Section["type"]) => edit(services, type, () => ({ title: "x".repeat(121) }));
+    expect(message(longTitle("cards"), "services")).toBe("Servicios · Título: máximo 120 caracteres.");
+    const campaignForm = edit(demoDocument("campaign", "Acme"), "form", () => ({ submitLabel: "" }));
+    expect(message(campaignForm, "campaign")).toBe("Inscripción · Texto del botón: obligatorio.");
+    // product has no stats section: the generic label is used.
+    expect(message(longTitle("stats"), "product")).toBe("Cifras · Título: máximo 120 caracteres.");
   });
 
   it("falls back to a Spanish message when the path cannot be mapped", () => {
@@ -158,6 +169,42 @@ describe("documentIssueMessage", () => {
     expect(message({ ...doc(), sections: [first, { ...first, type: "unknown" }, ...rest] })).toBe(
       "El contenido de la landing no es válido.",
     );
-    expect(documentIssueMessage(doc(), undefined)).toBe("El contenido de la landing no es válido.");
+    expect(documentIssueMessage("product", doc(), undefined)).toBe("El contenido de la landing no es válido.");
+  });
+});
+
+describe("link descriptors", () => {
+  // Links reached through the descriptors, so a new link field cannot skip mapSectionLinks (anchor and scheme checks).
+  function describedLinks(value: unknown, fields: FieldDescriptor[]): unknown[] {
+    return fields.flatMap((field) => {
+      const own = field.key === "" ? value : (value as Record<string, unknown>)[field.key];
+      if (field.kind === "link") return own ? [own] : [];
+      if (field.kind !== "items") return [];
+      return (own as unknown[]).flatMap((item) => describedLinks(item, field.itemFields ?? []));
+    });
+  }
+
+  // Fills every empty optional link (demo cards have none), so each link field is exercised.
+  function withEveryLink(value: unknown, fields: FieldDescriptor[]): unknown {
+    if (typeof value !== "object" || value === null) return value;
+    const copy = { ...(value as Record<string, unknown>) };
+    for (const field of fields) {
+      if (field.key === "") continue;
+      if (field.kind === "link") copy[field.key] ??= { label: "Ir", href: `#${field.key}` };
+      if (field.kind === "items") {
+        copy[field.key] = (copy[field.key] as unknown[]).map((item) => withEveryLink(item, field.itemFields ?? []));
+      }
+    }
+    return copy;
+  }
+
+  it("every described link is one mapSectionLinks reaches", () => {
+    for (const template of TEMPLATE_KEYS) {
+      for (const demo of demoDocument(template, "Acme").sections) {
+        const section = withEveryLink(demo, SECTION_FIELDS[demo.type]) as Section;
+        const described = describedLinks(section, SECTION_FIELDS[section.type]);
+        expect(described, `${template}: ${section.type}`).toEqual(sectionLinks(section));
+      }
+    }
   });
 });

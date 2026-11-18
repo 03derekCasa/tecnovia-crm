@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { DOCUMENT_LIMITS as LIMITS, type SectionType } from "../document";
-import { SECTION_LABELS } from "../templates";
+import { SECTION_LABELS, TEMPLATES, type TemplateKey } from "../templates";
 
 // What the properties panel shows for each section type. Limits come from the document schema.
 
@@ -144,8 +144,13 @@ function reason(issue: z.core.$ZodIssue): string {
   return "no es válido.";
 }
 
-/** Spanish message for a webDocumentSchema issue: "Portada · Título: máximo 120 caracteres." */
-export function documentIssueMessage(document: unknown, issue: z.core.$ZodIssue | undefined): string {
+/** Spanish message for a webDocumentSchema issue, with the template's section names: "Portada · Título: máximo 120
+ * caracteres." */
+export function documentIssueMessage(
+  template: TemplateKey,
+  document: unknown,
+  issue: z.core.$ZodIssue | undefined,
+): string {
   if (!issue) return INVALID_DOCUMENT_MESSAGE;
   const [root, index, ...path] = issue.path;
   if (root !== "sections" || typeof index !== "number") {
@@ -155,5 +160,7 @@ export function documentIssueMessage(document: unknown, issue: z.core.$ZodIssue 
   const type = Array.isArray(sections) ? (sections[index] as { type?: unknown } | null)?.type : undefined;
   if (typeof type !== "string" || !Object.hasOwn(SECTION_FIELDS, type)) return INVALID_DOCUMENT_MESSAGE;
   const label = fieldLabel(SECTION_FIELDS[type as SectionType], path);
-  return label ? `${SECTION_LABELS[type as SectionType]} · ${label}: ${reason(issue)}` : INVALID_DOCUMENT_MESSAGE;
+  if (!label) return INVALID_DOCUMENT_MESSAGE;
+  const rule = TEMPLATES[template].sections.find((r) => r.type === type);
+  return `${rule?.label ?? SECTION_LABELS[type as SectionType]} · ${label}: ${reason(issue)}`;
 }
