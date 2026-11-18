@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
@@ -11,9 +11,9 @@ import { webPageSettingsSchema } from "@/lib/validations/web";
 import type { WebDocument } from "@/lib/web/document";
 import { updateWebPageSettingsAction } from "../actions";
 import { TextField } from "../text-field";
+import { isSettingsDirty, useUnsavedSettings, type SettingsFields } from "./unsaved-settings";
 
 type Meta = WebDocument["meta"];
-type Fields = { seoTitle: string; seoDescription: string; privacyUrl: string; slug: string };
 
 // Invalid stored meta arrives as null: start empty so the user can save valid values.
 const EMPTY_META: Meta = { seoTitle: "", seoDescription: "", ogImage: null, favicon: null, privacyUrl: "" };
@@ -27,17 +27,26 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
 }) {
   const router = useRouter();
   const current = meta ?? EMPTY_META;
-  const [fields, setFields] = useState<Fields>({
+  const [saved] = useState<SettingsFields>({
     seoTitle: current.seoTitle,
     seoDescription: current.seoDescription,
     privacyUrl: current.privacyUrl,
     slug,
   });
+  const [fields, setFields] = useState<SettingsFields>(saved);
+  const { setDirty } = useUnsavedSettings();
+  const dirty = isSettingsDirty(saved, fields);
+
+  // The form remounts after a save, so the cleanup also clears the flag then.
+  useEffect(() => {
+    setDirty(dirty);
+    return () => setDirty(false);
+  }, [dirty, setDirty]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const setField = (field: keyof Fields) => (value: string) => setFields((f) => ({ ...f, [field]: value }));
+  const setField = (field: keyof SettingsFields) => (value: string) => setFields((f) => ({ ...f, [field]: value }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();

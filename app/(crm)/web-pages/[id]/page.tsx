@@ -17,6 +17,7 @@ import { WEB_PAGE_STATUS_BADGES } from "@/lib/web/status";
 import { TEMPLATES } from "@/lib/web/templates";
 import { PreviewLinkCard, PublishPanel } from "./publish-panel";
 import { WebPageSettingsForm } from "./settings-form";
+import { UnsavedSettingsProvider } from "./unsaved-settings";
 
 export default async function WebPageDetailPage(props: {
   params: Promise<{ id: string }>;
@@ -50,31 +51,33 @@ export default async function WebPageDetailPage(props: {
         </Link>
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <WebPageSettingsForm
-          key={page.draftVersion}
-          pageId={page.id}
-          draftVersion={page.draftVersion}
-          meta={page.meta}
-          slug={page.slug}
-          slugLocked={page.everPublished}
-        />
-        <div className="space-y-5">
-          <PublishPanel
+      <UnsavedSettingsProvider>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <WebPageSettingsForm
+            key={page.draftVersion}
             pageId={page.id}
             draftVersion={page.draftVersion}
-            status={page.status}
-            canPublish={permissions.canPublish}
-            publicUrl={page.status === "published" ? publicPageUrl(page.slug, host) : null}
-            issues={checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug })}
+            meta={page.meta}
+            slug={page.slug}
+            slugLocked={page.everPublished}
           />
-          <PreviewLinkCard
-            key={page.previewToken}
-            pageId={page.id}
-            url={page.previewToken ? previewPageUrl(page.previewToken, host) : null}
-          />
+          <div className="space-y-5">
+            <PublishPanel
+              pageId={page.id}
+              draftVersion={page.draftVersion}
+              status={page.status}
+              canPublish={permissions.canPublish}
+              publicUrl={page.status === "published" ? publicPageUrl(page.slug, host) : null}
+              issues={checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug })}
+            />
+            <PreviewLinkCard
+              key={page.previewToken}
+              pageId={page.id}
+              url={page.previewToken ? previewPageUrl(page.previewToken, host) : null}
+            />
+          </div>
         </div>
-      </div>
+      </UnsavedSettingsProvider>
 
       <Card className="p-5">
         <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-4">

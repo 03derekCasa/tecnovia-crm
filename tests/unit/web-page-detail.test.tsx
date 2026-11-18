@@ -34,6 +34,8 @@ vi.mock("@/app/(crm)/web-pages/actions", () => ({
 
 import WebPageDetailPage from "@/app/(crm)/web-pages/[id]/page";
 import WebPagesPage from "@/app/(crm)/web-pages/page";
+import { PublishPanel } from "@/app/(crm)/web-pages/[id]/publish-panel";
+import { isSettingsDirty, UnsavedSettingsContext } from "@/app/(crm)/web-pages/[id]/unsaved-settings";
 
 const basePage: WebPageDetail = {
   id: "page-1",
@@ -146,6 +148,42 @@ describe("web page detail", () => {
     const html = await render();
     expect(html).toContain('value="https://crm.example.com/p/preview/tok123"');
     expect(buttons(html)).toEqual(expect.arrayContaining(["Cambiar enlace", "Copiar"]));
+  });
+});
+
+describe("unsaved settings guard", () => {
+  const saved = { seoTitle: "a", seoDescription: "b", privacyUrl: "c", slug: "d" };
+
+  it("detects any changed settings field", () => {
+    expect(isSettingsDirty(saved, { ...saved })).toBe(false);
+    for (const key of Object.keys(saved) as (keyof typeof saved)[]) {
+      expect(isSettingsDirty(saved, { ...saved, [key]: "x" }), key).toBe(true);
+    }
+  });
+
+  const panel = (dirty: boolean, status: "draft" | "published") =>
+    renderToStaticMarkup(
+      <UnsavedSettingsContext value={{ dirty, setDirty: () => {} }}>
+        <PublishPanel pageId="page-1" draftVersion={1} status={status} canPublish publicUrl={null} issues={[]} />
+      </UnsavedSettingsContext>,
+    );
+
+  it("disables publishing with a note while settings are unsaved", () => {
+    const html = panel(true, "draft");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Publicar<\/button>/);
+    expect(html).toContain("Guarda los ajustes antes de publicar.");
+  });
+
+  it("keeps Despublicar available while settings are unsaved", () => {
+    const html = panel(true, "published");
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Publicar cambios<\/button>/);
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Despublicar<\/button>/);
+  });
+
+  it("allows publishing and hides the note when settings are saved", () => {
+    const html = panel(false, "draft");
+    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Publicar<\/button>/);
+    expect(html).not.toContain("Guarda los ajustes antes de publicar.");
   });
 });
 
