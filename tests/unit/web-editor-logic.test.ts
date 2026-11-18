@@ -7,6 +7,7 @@ import {
   addSection,
   duplicateSection,
   moveSection,
+  pruneBrokenAnchors,
   removeSection,
   sectionActions,
   toggleSectionHidden,
@@ -264,6 +265,18 @@ describe("adding sections", () => {
     expect(checkSections("product", noCta)).toEqual(expect.arrayContaining(checkSections("product", withPlans)));
   });
 
+  it("points a mandatory link to the hero instead of dropping it", () => {
+    const doc = demoDocument("product", "Acme");
+    const cta = byType(doc, "cta");
+    const broken = { ...cta, cta: { label: "Ver planes", href: "#plans" } } as Section;
+    const withoutPlans = doc.sections.filter((s) => s.type !== "plans");
+    expect(pruneBrokenAnchors(broken, withoutPlans)).toEqual({
+      section: { ...broken, cta: { label: "Ver planes", href: "#hero" } },
+      pruned: 1,
+    });
+    expect(pruneBrokenAnchors(broken, doc.sections)).toEqual({ section: broken, pruned: 0 });
+  });
+
   it("throws on types that cannot be added", () => {
     const doc = demoDocument("services", "Acme");
     expect(() => addSection("services", doc, "form")).toThrow();
@@ -345,6 +358,13 @@ describe("template switch", () => {
     const hero = byType(document, "hero");
     expect(hero.type === "hero" && hero.primaryCta).toBeNull();
     expect(hero.type === "hero" && hero.secondaryCta?.href).toBe("#cards");
+  });
+
+  it("counts the links it drops or retargets", () => {
+    const source = demoDocument("services", "Acme");
+    expect(switchTemplate(source, "services", "services", "Acme").prunedLinks).toBe(0);
+    // services header CTA and hero primary CTA point to #form, which product lacks.
+    expect(switchTemplate(source, "services", "product", "Acme").prunedLinks).toBe(2);
   });
 
   it("every pair of templates produces a valid document", () => {

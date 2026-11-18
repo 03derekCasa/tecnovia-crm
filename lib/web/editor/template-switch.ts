@@ -4,13 +4,14 @@ import { TEMPLATES, type TemplateKey } from "../templates";
 import { pruneBrokenAnchors } from "./sections";
 
 // Template change (spec 5): the target's demo document, with the source content for every shared section type.
+// `prunedLinks` counts the links dropped or retargeted because their anchor does not exist in the target.
 export function switchTemplate(
   doc: WebDocument,
   from: TemplateKey,
   to: TemplateKey,
   publicName: string,
-): { document: WebDocument; lost: SectionType[] } {
-  if (from === to) return { document: structuredClone(doc), lost: [] };
+): { document: WebDocument; lost: SectionType[]; prunedLinks: number } {
+  if (from === to) return { document: structuredClone(doc), lost: [], prunedLinks: 0 };
 
   const rules = new Map(TEMPLATES[to].sections.map((r) => [r.type, r]));
   const source = structuredClone(doc.sections);
@@ -24,12 +25,10 @@ export function switchTemplate(
     return rule.required ? kept.map((s) => ({ ...s, hidden: false })) : kept;
   });
 
+  const pruned = sections.map((section) => pruneBrokenAnchors(section, sections));
   return {
-    document: {
-      schemaVersion: 1,
-      meta: structuredClone(doc.meta),
-      sections: sections.map((section) => pruneBrokenAnchors(section, sections)),
-    },
+    document: { schemaVersion: 1, meta: structuredClone(doc.meta), sections: pruned.map((p) => p.section) },
     lost,
+    prunedLinks: pruned.reduce((sum, p) => sum + p.pruned, 0),
   };
 }

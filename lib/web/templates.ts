@@ -25,7 +25,8 @@ export type TemplateDef = {
   sections: SectionRule[];
 };
 
-const SECTION_LABELS: Record<SectionType, string> = {
+// Default section names; a template may rename a section in its rules.
+export const SECTION_LABELS: Record<SectionType, string> = {
   header: "Cabecera",
   hero: "Portada",
   value: "Propuesta de valor",

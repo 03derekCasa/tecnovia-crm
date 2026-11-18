@@ -1,9 +1,9 @@
 import { demoDocument } from "../demo-content";
 import {
   isSafeHref,
+  mapSectionLinks,
   MAX_SECTIONS,
   sectionAnchors,
-  type LinkField,
   type Section,
   type SectionType,
   type WebDocument,
@@ -102,33 +102,18 @@ export function addSection(template: TemplateKey, doc: WebDocument, type: Sectio
   const footer = doc.sections.findIndex((s) => s.type === "footer");
   const at = footer === -1 ? doc.sections.length : footer;
   const sections = doc.sections.toSpliced(at, 0, demo);
-  return withSections(doc, sections.with(at, pruneBrokenAnchors(demo, sections)));
+  return withSections(doc, sections.with(at, pruneBrokenAnchors(demo, sections).section));
 }
 
-// Drops (or, when the link is mandatory, points to the hero) links to anchors missing from `sections`.
-export function pruneBrokenAnchors(section: Section, sections: Section[]): Section {
+// Drops (or, when the link is mandatory, points to the hero) links to anchors missing from `sections`; `pruned`
+// counts the links dropped or retargeted.
+export function pruneBrokenAnchors(section: Section, sections: Section[]): { section: Section; pruned: number } {
   const anchors = Object.values(sectionAnchors(sections));
-  const ok = (link: LinkField) => isSafeHref(link.href, anchors);
-  const keep = (link: LinkField | null) => (link && ok(link) ? link : null);
-  switch (section.type) {
-    case "header":
-      return { ...section, links: section.links.filter(ok), cta: keep(section.cta) };
-    case "hero":
-      return { ...section, primaryCta: keep(section.primaryCta), secondaryCta: keep(section.secondaryCta) };
-    case "value":
-      return { ...section, cta: keep(section.cta) };
-    case "cards":
-      return {
-        ...section,
-        items: section.items.map(({ link, ...item }) => (link && ok(link) ? { ...item, link } : item)),
-      };
-    case "plans":
-      return { ...section, items: section.items.map((item) => ({ ...item, cta: keep(item.cta) })) };
-    case "cta":
-      return ok(section.cta) ? section : { ...section, cta: { ...section.cta, href: "#hero" } };
-    case "footer":
-      return { ...section, links: section.links.filter(ok) };
-    default:
-      return section;
-  }
+  let pruned = 0;
+  const kept = mapSectionLinks(section, (link) => {
+    if (isSafeHref(link.href, anchors)) return link;
+    pruned += 1;
+    return null;
+  });
+  return { section: kept, pruned };
 }
