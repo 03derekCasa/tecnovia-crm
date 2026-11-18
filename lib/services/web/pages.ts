@@ -14,8 +14,6 @@ import type { TemplateKey } from "@/lib/web/templates";
 export const SLUG_TAKEN_MESSAGE = "Ya existe una landing con ese slug";
 /** Raised by update_web_page_settings (migration 0018) once the page has been published. */
 export const SLUG_LOCKED_MESSAGE = "El slug no se puede cambiar después de publicar.";
-/** Raised by the versioned draft RPCs (migrations 0018 and 0019) when expectedVersion is stale. */
-export const PAGE_CONFLICT_MESSAGE = "Otra persona ha modificado esta landing. Recarga para ver los cambios.";
 
 export type WebPageRow = {
   id: string;

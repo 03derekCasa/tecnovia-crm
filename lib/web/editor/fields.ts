@@ -1,6 +1,6 @@
 import type { z } from "zod";
 import { DOCUMENT_LIMITS as LIMITS, type SectionType } from "../document";
-import { SECTION_LABELS, TEMPLATES, type TemplateKey } from "../templates";
+import { sectionLabel, type TemplateKey } from "../templates";
 
 // What the properties panel shows for each section type. Limits come from the document schema.
 
@@ -161,6 +161,5 @@ export function documentIssueMessage(
   if (typeof type !== "string" || !Object.hasOwn(SECTION_FIELDS, type)) return INVALID_DOCUMENT_MESSAGE;
   const label = fieldLabel(SECTION_FIELDS[type as SectionType], path);
   if (!label) return INVALID_DOCUMENT_MESSAGE;
-  const rule = TEMPLATES[template].sections.find((r) => r.type === type);
-  return `${rule?.label ?? SECTION_LABELS[type as SectionType]} · ${label}: ${reason(issue)}`;
+  return `${sectionLabel(template, type as SectionType)} · ${label}: ${reason(issue)}`;
 }

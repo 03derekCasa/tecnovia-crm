@@ -81,6 +81,10 @@ describe("web page detail", () => {
     }
   });
 
+  it("links to the content editor", async () => {
+    expect(await render()).toMatch(/<a[^>]*href="\/web-pages\/page-1\/edit"[^>]*>.*?Editar contenido<\/a>/);
+  });
+
   it("redirects users without the web permission", async () => {
     requireUser.mockResolvedValue({ user: { id: "u1" }, profile: { id: "u1", role: "EMPLOYEE", can_manage_web: false } });
     await expect(render()).rejects.toThrow("NEXT_REDIRECT /dashboard");

@@ -1,0 +1,186 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { ActionResult } from "@/lib/sales/types";
+import type { EditorSnapshot } from "@/lib/web/editor/history";
+import { createSaveQueue, createSnapshotSave, type SaveState } from "@/lib/web/editor/save-queue";
+import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
+import type { WebDocument } from "@/lib/web/document";
+
+type Result = ActionResult<{ version: number }>;
+
+/** A save whose promises the test resolves by hand, so it controls when each request finishes. */
+function manualSave() {
+  const calls: { snapshot: string; version: number; resolve: (r: Result) => void; reject: (e: unknown) => void }[] = [];
+  const save = vi.fn(
+    (snapshot: string, version: number) =>
+      new Promise<Result>((resolve, reject) => calls.push({ snapshot, version, resolve, reject })),
+  );
+  return { save, calls };
+}
+
+const ok = (version: number): Result => ({ ok: true, message: "Borrador guardado", data: { version } });
+
+function setup(initialVersion = 1) {
+  const { save, calls } = manualSave();
+  const states: SaveState[] = [];
+  const queue = createSaveQueue(save, initialVersion, (state) => states.push(state));
+  return { save, calls, states, queue };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+describe("createSaveQueue", () => {
+  it("debounces for 2000 ms and sends only the newest snapshot", async () => {
+    const { save, calls, states, queue } = setup();
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(1500);
+    queue.schedule("b");
+    await vi.advanceTimersByTimeAsync(1999);
+    expect(save).not.toHaveBeenCalled();
+    expect(states.at(-1)).toBe("dirty");
+    await vi.advanceTimersByTimeAsync(1);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(calls[0]).toMatchObject({ snapshot: "b", version: 1 });
+    expect(states.at(-1)).toBe("saving");
+    calls[0]!.resolve(ok(2));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("saved");
+    expect(queue.version()).toBe(2);
+  });
+
+  it("never overlaps saves and then sends the newest snapshot with the version of the previous success", async () => {
+    const { save, calls, states, queue } = setup(5);
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    queue.schedule("b");
+    queue.schedule("c");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(save).toHaveBeenCalledTimes(1);
+    calls[0]!.resolve(ok(6));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(save).toHaveBeenCalledTimes(2);
+    expect(calls[1]).toMatchObject({ snapshot: "c", version: 6 });
+    calls[1]!.resolve(ok(7));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("saved");
+    expect(queue.version()).toBe(7);
+  });
+
+  it("keeps waiting for the debounce of a change made while saving", async () => {
+    const { save, calls, states, queue } = setup();
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    queue.schedule("b");
+    calls[0]!.resolve(ok(2));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("dirty");
+    expect(save).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls[1]).toMatchObject({ snapshot: "b", version: 2 });
+  });
+
+  it("stops after a conflict and ignores later changes", async () => {
+    const { save, calls, states, queue } = setup();
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    queue.schedule("b");
+    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("conflict");
+    queue.schedule("c");
+    await queue.flush();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(1);
+    expect(states.at(-1)).toBe("conflict");
+  });
+
+  it("reports an error and retries on the next schedule with the same version", async () => {
+    const { save, calls, states, queue } = setup(3);
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    calls[0]!.resolve({ ok: false, message: "Portada · Título: obligatorio." });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toEqual({ error: "Portada · Título: obligatorio." });
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(1);
+    queue.schedule("b");
+    expect(states.at(-1)).toBe("dirty");
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(calls[1]).toMatchObject({ snapshot: "b", version: 3 });
+  });
+
+  it("turns a thrown save into an error state and keeps the snapshot for flush", async () => {
+    const { calls, states, queue } = setup();
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    calls[0]!.reject(new Error("network"));
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toEqual({ error: "No se pudo guardar el borrador." });
+    const flushed = queue.flush();
+    expect(calls[1]).toMatchObject({ snapshot: "a", version: 1 });
+    calls[1]!.resolve(ok(2));
+    await flushed;
+    expect(states.at(-1)).toBe("saved");
+  });
+
+  it("flush saves the pending snapshot at once and resolves when the queue is idle", async () => {
+    const { save, calls, states, queue } = setup();
+    queue.schedule("a");
+    const flushed = queue.flush();
+    expect(save).toHaveBeenCalledTimes(1);
+    calls[0]!.resolve(ok(2));
+    await flushed;
+    expect(states.at(-1)).toBe("saved");
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(save).toHaveBeenCalledTimes(1);
+    await queue.flush();
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("createSnapshotSave", () => {
+  const doc = { schemaVersion: 1, meta: {}, sections: [] } as unknown as WebDocument;
+  const snapshot = (palette: EditorSnapshot["palette"]): EditorSnapshot => ({ document: doc, palette });
+
+  function setupSave() {
+    const saveDraft = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
+    const changeDesign = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
+    let template: "services" | "product" = "services";
+    const save = createSnapshotSave({ saveDraft, changeDesign }, { template: "services", palette: "corporate_blue" }, () => template);
+    return { saveDraft, changeDesign, save, setTemplate: (t: typeof template) => (template = t) };
+  }
+
+  it("saves the draft while the palette is the saved one", async () => {
+    const { saveDraft, changeDesign, save } = setupSave();
+    expect(await save(snapshot("corporate_blue"), 4)).toEqual(ok(5));
+    expect(saveDraft).toHaveBeenCalledWith(4, doc);
+    expect(changeDesign).not.toHaveBeenCalled();
+  });
+
+  it("changes the design when the palette differs, then records the new saved palette", async () => {
+    const { saveDraft, changeDesign, save } = setupSave();
+    await save(snapshot("natural_earth"), 4);
+    expect(changeDesign).toHaveBeenCalledWith(4, { template: "services", palette: "natural_earth", document: doc });
+    await save(snapshot("natural_earth"), 5);
+    expect(saveDraft).toHaveBeenCalledWith(5, doc);
+    // Undoing the palette change goes back through the design action.
+    await save(snapshot("corporate_blue"), 6);
+    expect(changeDesign).toHaveBeenLastCalledWith(6, { template: "services", palette: "corporate_blue", document: doc });
+  });
+
+  it("keeps the old saved palette when the design change fails", async () => {
+    const { saveDraft, changeDesign, save } = setupSave();
+    changeDesign.mockResolvedValueOnce({ ok: false, message: "No se pudo cambiar el diseño." });
+    await save(snapshot("natural_earth"), 4);
+    await save(snapshot("natural_earth"), 4);
+    expect(changeDesign).toHaveBeenCalledTimes(2);
+    expect(saveDraft).not.toHaveBeenCalled();
+  });
+
+  it("changes the design when the current template differs from the saved one", async () => {
+    const { changeDesign, save, setTemplate } = setupSave();
+    setTemplate("product");
+    await save(snapshot("corporate_blue"), 4);
+    expect(changeDesign).toHaveBeenCalledWith(4, { template: "product", palette: "corporate_blue", document: doc });
+  });
+});

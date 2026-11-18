@@ -117,6 +117,11 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
 
+/** Name of a section type in a template ("Servicios" for cards in services), else the default name. */
+export function sectionLabel(template: TemplateKey, type: SectionType): string {
+  return TEMPLATES[template].sections.find((r) => r.type === type)?.label ?? SECTION_LABELS[type];
+}
+
 // Structural issues of a schema-valid document for a template. Empty = valid.
 export function checkSections(template: TemplateKey, doc: WebDocument): string[] {
   const def = TEMPLATES[template];

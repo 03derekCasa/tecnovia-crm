@@ -10,7 +10,6 @@ import {
   createWebPagePreviewToken,
   getWebPage,
   getWebPageTemplate,
-  PAGE_CONFLICT_MESSAGE,
   publishWebPage,
   saveWebPageDraft,
   SLUG_LOCKED_MESSAGE,
@@ -30,6 +29,7 @@ import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
 import { previewPageUrl } from "@/lib/web/site-url";
+import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
 import { checkSections, type TemplateKey } from "@/lib/web/templates";
 
 const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";

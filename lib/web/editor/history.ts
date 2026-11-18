@@ -41,3 +41,23 @@ export function historyReducer(state: History, action: HistoryAction): History {
       return createHistory(action.snapshot);
   }
 }
+
+/** The parts of a KeyboardEvent the shortcut needs, so it can be tested without a DOM. */
+export type ShortcutEvent = {
+  key: string;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  altKey: boolean;
+  target: { tagName?: string; isContentEditable?: boolean } | null;
+};
+
+const TEXT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
+
+/** Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z redoes, except inside text inputs, which keep their own undo. */
+export function historyShortcut(event: ShortcutEvent): "undo" | "redo" | null {
+  if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "z") return null;
+  const target = event.target;
+  if (target && (TEXT_TAGS.has(target.tagName ?? "") || target.isContentEditable)) return null;
+  return event.shiftKey ? "redo" : "undo";
+}
