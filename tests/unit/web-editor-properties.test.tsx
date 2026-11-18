@@ -5,6 +5,7 @@ import { PropertiesPanel } from "@/app/(crm)/web-pages/[id]/edit/properties-pane
 import { demoDocument } from "@/lib/web/demo-content";
 import { sectionSchema, type Section, type SectionType, type WebDocument } from "@/lib/web/document";
 import {
+  activeDraft,
   addItem,
   clearField,
   editLink,
@@ -158,6 +159,14 @@ describe("field edits", () => {
     expect(safe.error).toBeNull();
     expect((safe.section as typeof hero).primaryCta).toEqual({ label: "Ir", href: "#faq" });
     expect(editLink(hero, ["primaryCta"], { label: "Ir", href: "mailto:hola@acme.es" }, anchors).error).toBeNull();
+  });
+
+  it("keeps an invalid link draft only while the stored link is the one it was typed over", () => {
+    const draft = { base: "#faq", value: "javascript:x" };
+    expect(activeDraft(null, "#faq")).toBeNull();
+    expect(activeDraft(draft, "#faq")).toBe("javascript:x");
+    // Undo, or another item now at that place, changed the stored link: the draft no longer applies.
+    expect(activeDraft(draft, "https://acme.es")).toBeNull();
   });
 
   it("clears optional fields to null or removes them, as the schema requires", () => {

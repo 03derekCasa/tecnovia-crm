@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { sectionAnchors, type WebDocument } from "@/lib/web/document";
 import { createHistory, historyReducer, historyShortcut, type EditorSnapshot, type HistoryAction } from "@/lib/web/editor/history";
 import { createSaveQueue, createSnapshotSave, hasUnsavedChanges, type SaveState } from "@/lib/web/editor/save-queue";
@@ -71,6 +72,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [device, setDevice] = useState<Device>("desktop");
   const [designOpen, setDesignOpen] = useState(false);
+  const [confirmLeave, setConfirmLeave] = useState(false);
 
   const locked = save.state === "conflict";
   const { document } = history.present;
@@ -100,10 +102,12 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
     void queue.flush();
   };
 
-  // The detail page reads the stored draft: navigate only once pending changes are saved.
+  // The detail page reads the stored draft: navigate once pending changes are saved, else ask first (client-side
+  // navigation does not fire beforeunload). After a conflict nothing more can be saved, so it just leaves.
+  const detailHref = `/web-pages/${page.id}`;
   const leave = async () => {
-    await queue.flush();
-    router.push(`/web-pages/${page.id}`);
+    if (hasUnsavedChanges(await queue.flush())) setConfirmLeave(true);
+    else router.push(detailHref);
   };
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -169,6 +173,15 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
           />
         </aside>
       </div>
+      <ConfirmDialog
+        open={confirmLeave}
+        onOpenChange={setConfirmLeave}
+        title="Salir del editor"
+        description="Hay cambios sin guardar. ¿Salir igualmente?"
+        confirmLabel="Salir"
+        cancelLabel="Quedarme"
+        onConfirm={() => router.push(detailHref)}
+      />
       {designOpen && (
         <DesignDialog
           template={template}

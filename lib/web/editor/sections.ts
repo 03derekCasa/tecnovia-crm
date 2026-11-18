@@ -11,6 +11,7 @@ import {
 import { DUPLICABLE_SECTIONS, FIXED_SECTIONS, TEMPLATES, type TemplateKey } from "../templates";
 
 // Section operations of the editor. Every function returns a new document and throws on a forbidden operation.
+// Links whose anchor disappears (hidden, removed or renumbered section) are dropped, or point to the hero if mandatory.
 
 export type SectionActions = {
   canMoveUp: boolean;
@@ -60,7 +61,7 @@ export function moveSection(doc: WebDocument, id: string, direction: -1 | 1): We
   const { index, section } = locate(doc, id);
   const target = doc.sections[index + direction];
   if (!target || !canMove(doc.sections, index, direction)) throw new Error("No se puede mover esta sección.");
-  return withSections(doc, doc.sections.with(index, target).with(index + direction, section));
+  return withSections(doc, pruneAllBrokenAnchors(doc.sections.with(index, target).with(index + direction, section)).sections);
 }
 
 export function duplicateSection(doc: WebDocument, id: string): WebDocument {
@@ -73,13 +74,13 @@ export function duplicateSection(doc: WebDocument, id: string): WebDocument {
 export function toggleSectionHidden(doc: WebDocument, id: string): WebDocument {
   const { index, section } = locate(doc, id);
   if (isFixed(section.type)) throw new Error("Esta sección no se puede ocultar.");
-  return withSections(doc, doc.sections.with(index, { ...section, hidden: !section.hidden }));
+  return withSections(doc, pruneAllBrokenAnchors(doc.sections.with(index, { ...section, hidden: !section.hidden })).sections);
 }
 
 export function removeSection(doc: WebDocument, id: string): WebDocument {
   const { index, section } = locate(doc, id);
   if (isFixed(section.type)) throw new Error("Esta sección no se puede eliminar.");
-  return withSections(doc, doc.sections.toSpliced(index, 1));
+  return withSections(doc, pruneAllBrokenAnchors(doc.sections.toSpliced(index, 1)).sections);
 }
 
 // Types the template allows that can be added: duplicable ones always, single ones only when missing.
@@ -116,4 +117,11 @@ export function pruneBrokenAnchors(section: Section, sections: Section[]): { sec
     return null;
   });
   return { section: kept, pruned };
+}
+
+// pruneBrokenAnchors over every section, after an operation that hides, removes or renumbers anchors, so the result
+// always passes checkSections (undo brings the links back).
+export function pruneAllBrokenAnchors(sections: Section[]): { sections: Section[]; pruned: number } {
+  const results = sections.map((section) => pruneBrokenAnchors(section, sections));
+  return { sections: results.map((r) => r.section), pruned: results.reduce((sum, r) => sum + r.pruned, 0) };
 }

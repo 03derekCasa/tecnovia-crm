@@ -5,6 +5,7 @@ import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { DOCUMENT_LIMITS, isSafeHref, type ImageField, type LinkField, type Section } from "@/lib/web/document";
 import {
+  activeDraft,
   addItem,
   clearField,
   editLink,
@@ -16,6 +17,7 @@ import {
   UNSAFE_LINK_MESSAGE,
   valueAt,
   type FieldPath,
+  type LinkDraft,
 } from "@/lib/web/editor/field-edit";
 import type { FieldDescriptor } from "@/lib/web/editor/fields";
 import { demoMediaResolver } from "@/lib/web/media";
@@ -88,7 +90,7 @@ function LinkEditor({ field, path, context }: FieldProps) {
   const id = controlId(context, path);
   const link = valueAt(context.section, path) as LinkField | null | undefined;
   // Destination being typed that is not allowed yet: shown with its error, never written to the document.
-  const [draftHref, setDraftHref] = useState<string | null>(null);
+  const [draft, setDraft] = useState<LinkDraft | null>(null);
 
   if (!link) {
     return (
@@ -101,6 +103,7 @@ function LinkEditor({ field, path, context }: FieldProps) {
   }
 
   const anchorNames = context.anchors.map((a) => a.href.slice(1));
+  const draftHref = activeDraft(draft, link.href);
   const href = draftHref ?? link.href;
   const external = draftHref !== null || !context.anchors.some((a) => a.href === link.href);
   const error = href !== "" && !isSafeHref(href, anchorNames) ? UNSAFE_LINK_MESSAGE : undefined;
@@ -108,18 +111,18 @@ function LinkEditor({ field, path, context }: FieldProps) {
   const setHref = (next: string) => {
     const result = editLink(context.section, path, { ...link, href: next }, anchorNames);
     if (result.section) context.onChange(result.section);
-    setDraftHref(result.section ? null : next);
+    setDraft(result.section ? null : { base: link.href, value: next });
   };
   const setDestination = (next: string) => {
     if (next !== EXTERNAL) return setHref(next);
-    setDraftHref(link.href.startsWith("#") ? "" : link.href);
+    setDraft({ base: link.href, value: link.href.startsWith("#") ? "" : link.href });
   };
 
   return (
     <Group
       label={field.label}
       actions={field.optional && (
-        <IconButton label={`Quitar ${field.label}`} disabled={context.disabled} onClick={() => { setDraftHref(null); context.onChange(clearField(context.section, path)); }}>
+        <IconButton label={`Quitar ${field.label}`} disabled={context.disabled} onClick={() => { setDraft(null); context.onChange(clearField(context.section, path)); }}>
           <X size={14} aria-hidden="true" />
         </IconButton>
       )}
@@ -197,6 +200,12 @@ function ItemsEditor({ field, path, context }: FieldProps) {
   const list = valueAt(context.section, path) as unknown[];
   const max = field.maxItems!;
   const { section, disabled, onChange } = context;
+  // Items have no ids: a move or removal remounts them, so per-item state (link drafts) does not land on another one.
+  const [generation, setGeneration] = useState(0);
+  const reorder = (next: Section) => {
+    onChange(next);
+    setGeneration((g) => g + 1);
+  };
   return (
     <fieldset className="space-y-3">
       <legend className="flex w-full items-baseline justify-between gap-2">
@@ -208,18 +217,18 @@ function ItemsEditor({ field, path, context }: FieldProps) {
           const name = `${field.itemLabel} ${index + 1}`;
           const itemPath = [...path, index];
           return (
-            <li key={index}>
+            <li key={`${generation}-${index}`}>
               <Group
                 label={name}
                 actions={
                   <>
-                    <IconButton label={`Subir ${name}`} disabled={disabled || index === 0} onClick={() => onChange(moveItem(section, path, index, -1))}>
+                    <IconButton label={`Subir ${name}`} disabled={disabled || index === 0} onClick={() => reorder(moveItem(section, path, index, -1))}>
                       <ArrowUp size={14} aria-hidden="true" />
                     </IconButton>
-                    <IconButton label={`Bajar ${name}`} disabled={disabled || index === list.length - 1} onClick={() => onChange(moveItem(section, path, index, 1))}>
+                    <IconButton label={`Bajar ${name}`} disabled={disabled || index === list.length - 1} onClick={() => reorder(moveItem(section, path, index, 1))}>
                       <ArrowDown size={14} aria-hidden="true" />
                     </IconButton>
-                    <IconButton label={`Eliminar ${name}`} disabled={disabled} onClick={() => onChange(removeItem(section, path, index))}>
+                    <IconButton label={`Eliminar ${name}`} disabled={disabled} onClick={() => reorder(removeItem(section, path, index))}>
                       <Trash2 size={14} aria-hidden="true" />
                     </IconButton>
                   </>

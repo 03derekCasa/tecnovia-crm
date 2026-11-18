@@ -16,8 +16,8 @@ export type SaveFn<T> = (snapshot: T, version: number) => Promise<SaveResult>;
 export type SaveQueue<T> = {
   /** Records the newest snapshot and (re)starts the debounce. Ignored after a conflict. */
   schedule: (snapshot: T) => void;
-  /** Saves the pending snapshot now; resolves when nothing is pending or in flight. */
-  flush: () => Promise<void>;
+  /** Saves the pending snapshot now; resolves, once nothing is in flight, to the resulting state. */
+  flush: () => Promise<SaveState>;
 };
 
 const SAVE_DELAY_MS = 2000;
@@ -40,6 +40,11 @@ export function createSaveQueue<T>(
   let timer: ReturnType<typeof setTimeout> | null = null;
   let flight: Promise<void> | null = null;
   let stopped = false;
+  let state: SaveState = "saved";
+  const report = (next: SaveState, at: number) => {
+    state = next;
+    onState(next, at);
+  };
 
   const clearTimer = () => {
     if (timer) clearTimeout(timer);
@@ -59,20 +64,20 @@ export function createSaveQueue<T>(
       const { snapshot } = pending;
       pending = null;
       due = false;
-      onState("saving", version);
+      report("saving", version);
       const result = await attempt(snapshot);
       if (result.ok) {
         if (result.data) version = result.data.version;
-        onState(pending ? "dirty" : "saved", version);
+        report(pending ? "dirty" : "saved", version);
       } else if (result.message === PAGE_CONFLICT_MESSAGE) {
         stopped = true;
         pending = null;
         clearTimer();
-        onState("conflict", version);
+        report("conflict", version);
       } else {
         // Keep the failed snapshot unless a newer one arrived; the next schedule or flush retries.
         pending ??= { snapshot };
-        onState({ error: result.message }, version);
+        report({ error: result.message }, version);
       }
     }
   }
@@ -94,13 +99,14 @@ export function createSaveQueue<T>(
         due = true;
         void start();
       }, SAVE_DELAY_MS);
-      onState("dirty", version);
+      report("dirty", version);
     },
     flush() {
-      if (stopped || !pending) return flight ?? Promise.resolve();
+      const settle = () => state;
+      if (stopped || !pending) return (flight ?? Promise.resolve()).then(settle);
       clearTimer();
       due = true;
-      return start();
+      return start().then(settle);
     },
   };
 }

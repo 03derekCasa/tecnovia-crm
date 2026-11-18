@@ -116,6 +116,15 @@ export function editLink(
   return { section: setField(section, path, link), error: null };
 }
 
+/** A destination being typed that is not allowed yet, with the stored href it was typed over. */
+export type LinkDraft = { base: string; value: string };
+
+/** The draft while the stored link is still the one it was typed over; once the link changes (undo, another item at
+ * that place) it is discarded. */
+export function activeDraft(draft: LinkDraft | null, href: string): string | null {
+  return draft && draft.base === href ? draft.value : null;
+}
+
 /** The document with `section` replacing the section with the same id. */
 export function withSection(doc: WebDocument, section: Section): WebDocument {
   return { ...doc, sections: doc.sections.map((s) => (s.id === section.id ? section : s)) };

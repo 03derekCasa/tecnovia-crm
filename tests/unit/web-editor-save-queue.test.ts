@@ -92,7 +92,7 @@ describe("createSaveQueue", () => {
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe("conflict");
     queue.schedule("c");
-    await queue.flush();
+    await expect(queue.flush()).resolves.toBe("conflict");
     await vi.advanceTimersByTimeAsync(10_000);
     expect(save).toHaveBeenCalledTimes(1);
     expect(states.at(-1)).toBe("conflict");
@@ -133,12 +133,24 @@ describe("createSaveQueue", () => {
     const flushed = queue.flush();
     expect(save).toHaveBeenCalledTimes(1);
     calls[0]!.resolve(ok(2));
-    await flushed;
+    await expect(flushed).resolves.toBe("saved");
     expect(states.at(-1)).toBe("saved");
     await vi.advanceTimersByTimeAsync(5000);
     expect(save).toHaveBeenCalledTimes(1);
-    await queue.flush();
+    await expect(queue.flush()).resolves.toBe("saved");
     expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("flush resolves to the error when the save fails, so leaving can be stopped", async () => {
+    const { calls, queue } = setup();
+    queue.schedule("a");
+    const flushed = queue.flush();
+    calls[0]!.resolve({ ok: false, message: "Portada · Título: obligatorio." });
+    await expect(flushed).resolves.toEqual({ error: "Portada · Título: obligatorio." });
+    // Nothing new: the failed snapshot is retried and its result is reported again.
+    const retried = queue.flush();
+    calls[1]!.resolve(ok(2));
+    await expect(retried).resolves.toBe("saved");
   });
 });
 

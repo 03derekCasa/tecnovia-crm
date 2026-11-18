@@ -220,6 +220,54 @@ describe("section operations", () => {
   });
 });
 
+describe("links after section operations", () => {
+  const hrefs = (doc: WebDocument) => {
+    const header = byType(doc, "header");
+    return header.type === "header" ? [...header.links.map((l) => l.href), header.cta?.href] : [];
+  };
+
+  it("drops links to a section that is hidden, and undo brings them back", () => {
+    const doc = demoDocument("services", "Acme");
+    expect(hrefs(doc)).toContain("#faq");
+    const hidden = toggleSectionHidden(doc, byType(doc, "faq").id);
+    expect(hrefs(hidden)).not.toContain("#faq");
+    expectValid("services", hidden);
+
+    let state = createHistory({ document: doc, palette: "corporate_blue" });
+    state = historyReducer(state, { type: "change", snapshot: { document: hidden, palette: "corporate_blue" } });
+    state = historyReducer(state, { type: "undo" });
+    expect(hrefs(state.present.document)).toContain("#faq");
+    expectValid("services", state.present.document);
+  });
+
+  it("drops links to a removed section and to anchors renumbered by the removal", () => {
+    const doc = demoDocument("services", "Acme");
+    const removed = removeSection(doc, byType(doc, "form").id);
+    expect(hrefs(removed)).not.toContain("#form");
+    expectValid("services", removed);
+
+    const doubled = duplicateSection(doc, byType(doc, "cards").id);
+    const header = byType(doubled, "header");
+    const linked = {
+      ...doubled,
+      sections: doubled.sections.map((s) =>
+        s.type === "header" && header.type === "header" ? { ...header, links: [...header.links, { label: "Más", href: "#cards-2" }] } : s,
+      ),
+    };
+    expectValid("services", linked);
+    const firstCards = removeSection(linked, byType(linked, "cards").id);
+    expect(hrefs(firstCards)).not.toContain("#cards-2");
+    expectValid("services", firstCards);
+  });
+
+  it("keeps a moved document valid", () => {
+    const doc = demoDocument("services", "Acme");
+    const moved = moveSection(doc, byType(doc, "faq").id, -1);
+    expect(hrefs(moved)).toEqual(hrefs(doc));
+    expectValid("services", moved);
+  });
+});
+
 describe("adding sections", () => {
   it("lists duplicable types and missing single types the template allows", () => {
     const doc = demoDocument("services", "Acme");
@@ -251,7 +299,7 @@ describe("adding sections", () => {
 
   it("drops demo links whose anchor does not exist in the document", () => {
     // product's value CTA points to #steps; plans CTAs point to #cta.
-    // Removing sections breaks other links (reported by the save action); adding must not add new issues.
+    // Removing sections prunes the links to them; adding must not add new issues.
     const doc = demoDocument("product", "Acme");
     const noValue = removeSection(removeSection(doc, byType(doc, "steps").id), byType(doc, "value").id);
     const withValue = addSection("product", noValue, "value");
