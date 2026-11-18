@@ -9,10 +9,11 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { validationFailure } from "@/lib/sales/errors";
 import { createWebPageSchema } from "@/lib/validations/web";
-import { PALETTE_KEYS, PALETTES, type PaletteKey } from "@/lib/web/palettes";
+import { PALETTES, type PaletteKey } from "@/lib/web/palettes";
 import { slugify } from "@/lib/web/slug";
 import { TEMPLATE_KEYS, TEMPLATES, type TemplateKey } from "@/lib/web/templates";
 import { createWebPageAction } from "../actions";
+import { demoPreviewSrc, PalettePicker, TemplateOption } from "../design-pickers";
 import { ScaledFrame } from "../scaled-frame";
 
 const STEPS = ["Datos", "Plantilla", "Paleta", "Confirmar"] as const;
@@ -22,8 +23,6 @@ const detailsSchema = createWebPageSchema.pick({ internalName: true, publicName:
 
 type Details = Record<(typeof DETAIL_FIELDS)[number], string>;
 type FieldErrors = Record<string, string>;
-
-const demoSrc = (template: TemplateKey, palette: PaletteKey) => `/web-render/demo/${template}/${palette}`;
 
 export function CreateWebPageWizard({ companyName }: { companyName: string }) {
   const router = useRouter();
@@ -112,35 +111,15 @@ export function CreateWebPageWizard({ companyName }: { companyName: string }) {
         {step === 1 && (
           <div role="group" aria-label="Plantilla" className="grid gap-4 md:grid-cols-3">
             {TEMPLATE_KEYS.map((key) => (
-              <div key={key} className={clsx("relative rounded-2xl border p-3", template === key ? "border-ink" : "border-line-soft")}>
-                <ScaledFrame src={demoSrc(key, palette ?? DEFAULT_PALETTE)} title={`Vista previa de ${TEMPLATES[key].label}`} width={1280} height={900} scale={0.22} lazy interactive={false} />
-                <button type="button" aria-pressed={template === key} onClick={() => setTemplate(key)} className="mt-3 block w-full text-left after:absolute after:inset-0 after:rounded-2xl">
-                  <span className="flex items-center gap-2 text-sm font-bold text-ink">
-                    {template === key && <Check size={14} aria-hidden="true" />}
-                    {TEMPLATES[key].label}
-                  </span>
-                  <span className="mt-1 block text-xs leading-5 text-secondary">{TEMPLATES[key].description}</span>
-                </button>
-              </div>
+              <TemplateOption key={key} template={key} palette={palette ?? DEFAULT_PALETTE} selected={template === key} onSelect={() => setTemplate(key)} scale={0.22} height={900} />
             ))}
           </div>
         )}
 
         {step === 2 && template && (
           <div className="space-y-4">
-            <div role="group" aria-label="Paleta" className="flex flex-wrap gap-2">
-              {PALETTE_KEYS.map((key) => (
-                <Button key={key} type="button" size="sm" variant={palette === key ? "primary" : "secondary"} aria-pressed={palette === key} onClick={() => setPalette(key)}>
-                  <span className="flex" aria-hidden="true">
-                    {(["primary", "accent", "secondary", "background"] as const).map((token) => (
-                      <span key={token} className="-ml-1 h-4 w-4 rounded-full border border-white first:ml-0" style={{ backgroundColor: PALETTES[key].tokens[token] }} />
-                    ))}
-                  </span>
-                  {PALETTES[key].label}
-                </Button>
-              ))}
-            </div>
-            <ScaledFrame src={demoSrc(template, palette ?? DEFAULT_PALETTE)} title={`Vista previa de ${TEMPLATES[template].label} con ${PALETTES[palette ?? DEFAULT_PALETTE].label}`} width={1280} height={800} scale={0.6} />
+            <PalettePicker value={palette} onChange={setPalette} />
+            <ScaledFrame src={demoPreviewSrc(template, palette ?? DEFAULT_PALETTE)} title={`Vista previa de ${TEMPLATES[template].label} con ${PALETTES[palette ?? DEFAULT_PALETTE].label}`} width={1280} height={800} scale={0.6} />
           </div>
         )}
 

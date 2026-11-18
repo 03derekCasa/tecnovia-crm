@@ -28,6 +28,7 @@ export default async function EditWebPagePage(props: { params: Promise<{ id: str
           page={{
             id: page.id,
             name: page.internal_name,
+            publicName: page.public_name,
             template: page.template,
             palette: page.palette,
             version: page.draftVersion,

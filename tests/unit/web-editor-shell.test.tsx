@@ -87,6 +87,7 @@ const topBar = (props: Partial<Parameters<typeof EditorTopBar>[0]> = {}) =>
       onRedo={noop}
       device="desktop"
       onDevice={noop}
+      onLeave={noop}
       {...props}
     />,
   );
@@ -187,7 +188,7 @@ describe("editor helpers", () => {
 
   it("maps Ctrl/Cmd+Z and Ctrl/Cmd+Shift+Z outside text inputs", () => {
     const key = (init: Partial<Parameters<typeof historyShortcut>[0]>) =>
-      historyShortcut({ key: "z", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, target: null, ...init });
+      historyShortcut({ key: "z", ctrlKey: false, metaKey: false, shiftKey: false, altKey: false, target: null, dialogOpen: false, ...init });
     expect(key({ ctrlKey: true })).toBe("undo");
     expect(key({ metaKey: true })).toBe("undo");
     expect(key({ ctrlKey: true, shiftKey: true, key: "Z" })).toBe("redo");

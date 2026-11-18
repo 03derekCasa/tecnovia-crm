@@ -18,8 +18,6 @@ export type SaveQueue<T> = {
   schedule: (snapshot: T) => void;
   /** Saves the pending snapshot now; resolves when nothing is pending or in flight. */
   flush: () => Promise<void>;
-  /** Draft version the next save sends as expected version. */
-  version: () => number;
 };
 
 const SAVE_DELAY_MS = 2000;
@@ -104,7 +102,6 @@ export function createSaveQueue<T>(
       due = true;
       return start();
     },
-    version: () => version,
   };
 }
 

@@ -18,7 +18,7 @@ import {
 } from "@/lib/web/editor/sections";
 import { sectionLabel, type TemplateKey } from "@/lib/web/templates";
 
-function IconButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick?: () => void; children: ReactNode }) {
+export function IconButton({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick?: () => void; children: ReactNode }) {
   return (
     <button
       type="button"

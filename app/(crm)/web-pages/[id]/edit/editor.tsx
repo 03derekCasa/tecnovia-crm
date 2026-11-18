@@ -1,9 +1,8 @@
 "use client";
 
-import { useEffect, useEffectEvent, useState, useTransition, type ReactNode } from "react";
+import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { Card } from "@/components/ui/card";
-import { sectionAnchors, type Section, type WebDocument } from "@/lib/web/document";
+import { sectionAnchors, type WebDocument } from "@/lib/web/document";
 import { createHistory, historyReducer, historyShortcut, type EditorSnapshot, type HistoryAction } from "@/lib/web/editor/history";
 import { createSaveQueue, createSnapshotSave, hasUnsavedChanges, type SaveState } from "@/lib/web/editor/save-queue";
 import type { PaletteKey } from "@/lib/web/palettes";
@@ -11,29 +10,24 @@ import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
 import type { TemplateKey } from "@/lib/web/templates";
 import { changeDesignAction, saveDraftAction } from "../../actions";
 import type { Device } from "../../devices";
+import { DesignDialog, type TemplateSwitch } from "./design-dialog";
 import { PreviewPane } from "./preview-pane";
+import { PropertiesPanel } from "./properties-panel";
 import { SectionsPanel } from "./sections-panel";
 import { ConflictBanner, EditorTopBar } from "./top-bar";
 
 export type EditorPage = {
   id: string;
   name: string;
+  /** Brand of the demo content a template change brings in. */
+  publicName: string;
   template: TemplateKey;
   palette: PaletteKey;
   version: number;
   document: WebDocument;
 };
 
-/** What the properties panel needs: the selected section (null = page settings) and a way to record a change. */
-export type PropertiesContext = {
-  section: Section | null;
-  template: TemplateKey;
-  snapshot: EditorSnapshot;
-  disabled: boolean;
-  change: (snapshot: EditorSnapshot) => void;
-};
-
-type EditorProps = { page: EditorPage; renderProperties?: (context: PropertiesContext) => ReactNode };
+type EditorProps = { page: EditorPage };
 
 // "Recargar" after a conflict refreshes the server data and, once it has arrived, remounts the session with it, so
 // history, autosave and selection start again from the stored draft.
@@ -53,7 +47,11 @@ export function WebPageEditor(props: EditorProps) {
   return <EditorSession key={generation} {...props} reloading={reloading} onReload={reload} />;
 }
 
-function EditorSession({ page, renderProperties, reloading, onReload }: EditorProps & { reloading: boolean; onReload: () => void }) {
+function EditorSession({ page, reloading, onReload }: EditorProps & { reloading: boolean; onReload: () => void }) {
+  const router = useRouter();
+  // Template changes are not undoable, so the template lives outside the history; the save reads the latest one.
+  const [template, setTemplate] = useState(page.template);
+  const templateRef = useRef(page.template);
   const [history, setHistory] = useState(() => createHistory({ document: page.document, palette: page.palette }));
   const [save, setSave] = useState<{ state: SaveState; version: number }>({ state: "saved", version: page.version });
   const [queue] = useState(() =>
@@ -64,7 +62,7 @@ function EditorSession({ page, renderProperties, reloading, onReload }: EditorPr
           changeDesign: (version, input) => changeDesignAction(page.id, version, input),
         },
         { template: page.template, palette: page.palette },
-        () => page.template,
+        () => templateRef.current,
       ),
       page.version,
       (state, version) => setSave({ state, version }),
@@ -72,6 +70,7 @@ function EditorSession({ page, renderProperties, reloading, onReload }: EditorPr
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [device, setDevice] = useState<Device>("desktop");
+  const [designOpen, setDesignOpen] = useState(false);
 
   const locked = save.state === "conflict";
   const { document } = history.present;
@@ -87,9 +86,30 @@ function EditorSession({ page, renderProperties, reloading, onReload }: EditorPr
   };
   const change = (snapshot: EditorSnapshot) => apply({ type: "change", snapshot });
 
+  // Design changes are saved at once, so the preview shows them without waiting for the autosave delay.
+  const changePalette = (palette: PaletteKey) => {
+    change({ ...history.present, palette });
+    void queue.flush();
+  };
+  const changeTemplate = (to: TemplateKey, result: TemplateSwitch) => {
+    if (locked) return;
+    templateRef.current = to;
+    setTemplate(to);
+    setDesignOpen(false);
+    apply({ type: "reset", snapshot: { ...history.present, document: result.document } });
+    void queue.flush();
+  };
+
+  // The detail page reads the stored draft: navigate only once pending changes are saved.
+  const leave = async () => {
+    await queue.flush();
+    router.push(`/web-pages/${page.id}`);
+  };
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const { key, ctrlKey, metaKey, shiftKey, altKey } = event;
-    const action = historyShortcut({ key, ctrlKey, metaKey, shiftKey, altKey, target: event.target as HTMLElement | null });
+    const dialogOpen = window.document.querySelector('[aria-modal="true"]') !== null;
+    const action = historyShortcut({ key, ctrlKey, metaKey, shiftKey, altKey, target: event.target as HTMLElement | null, dialogOpen });
     if (!action) return;
     event.preventDefault();
     apply({ type: action });
@@ -125,11 +145,13 @@ function EditorSession({ page, renderProperties, reloading, onReload }: EditorPr
         onRedo={() => apply({ type: "redo" })}
         device={device}
         onDevice={setDevice}
+        onDesign={locked ? undefined : () => setDesignOpen(true)}
+        onLeave={leave}
       />
       {locked && <ConflictBanner message={PAGE_CONFLICT_MESSAGE} reloading={reloading} onReload={onReload} />}
       <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px]">
         <SectionsPanel
-          template={page.template}
+          template={template}
           document={document}
           selectedId={selected?.id ?? null}
           disabled={locked}
@@ -138,13 +160,27 @@ function EditorSession({ page, renderProperties, reloading, onReload }: EditorPr
         />
         <PreviewPane pageId={page.id} version={save.version} anchor={anchor} device={device} />
         <aside aria-label="Propiedades" className="lg:col-span-2 xl:col-span-1">
-          {renderProperties ? (
-            renderProperties({ section: selected, template: page.template, snapshot: history.present, disabled: locked, change })
-          ) : (
-            <Card className="p-4 text-xs text-secondary">Selecciona una sección para editar su contenido.</Card>
-          )}
+          <PropertiesPanel
+            template={template}
+            document={document}
+            section={selected}
+            disabled={locked}
+            onChange={(next) => change({ ...history.present, document: next })}
+          />
         </aside>
       </div>
+      {designOpen && (
+        <DesignDialog
+          template={template}
+          palette={history.present.palette}
+          document={document}
+          publicName={page.publicName}
+          disabled={locked}
+          onPalette={changePalette}
+          onTemplate={changeTemplate}
+          onClose={() => setDesignOpen(false)}
+        />
+      )}
     </div>
   );
 }

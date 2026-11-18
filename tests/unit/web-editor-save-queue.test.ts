@@ -22,8 +22,12 @@ const ok = (version: number): Result => ({ ok: true, message: "Borrador guardado
 function setup(initialVersion = 1) {
   const { save, calls } = manualSave();
   const states: SaveState[] = [];
-  const queue = createSaveQueue(save, initialVersion, (state) => states.push(state));
-  return { save, calls, states, queue };
+  const versions: number[] = [];
+  const queue = createSaveQueue(save, initialVersion, (state, version) => {
+    states.push(state);
+    versions.push(version);
+  });
+  return { save, calls, states, versions, queue };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -31,7 +35,7 @@ afterEach(() => vi.useRealTimers());
 
 describe("createSaveQueue", () => {
   it("debounces for 2000 ms and sends only the newest snapshot", async () => {
-    const { save, calls, states, queue } = setup();
+    const { save, calls, states, versions, queue } = setup();
     queue.schedule("a");
     await vi.advanceTimersByTimeAsync(1500);
     queue.schedule("b");
@@ -45,11 +49,11 @@ describe("createSaveQueue", () => {
     calls[0]!.resolve(ok(2));
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe("saved");
-    expect(queue.version()).toBe(2);
+    expect(versions.at(-1)).toBe(2);
   });
 
   it("never overlaps saves and then sends the newest snapshot with the version of the previous success", async () => {
-    const { save, calls, states, queue } = setup(5);
+    const { save, calls, states, versions, queue } = setup(5);
     queue.schedule("a");
     await vi.advanceTimersByTimeAsync(2000);
     queue.schedule("b");
@@ -63,7 +67,7 @@ describe("createSaveQueue", () => {
     calls[1]!.resolve(ok(7));
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe("saved");
-    expect(queue.version()).toBe(7);
+    expect(versions.at(-1)).toBe(7);
   });
 
   it("keeps waiting for the debounce of a change made while saving", async () => {

@@ -50,12 +50,16 @@ export type ShortcutEvent = {
   shiftKey: boolean;
   altKey: boolean;
   target: { tagName?: string; isContentEditable?: boolean } | null;
+  /** A modal dialog is open: its own controls get the keys, the document behind it is not touched. */
+  dialogOpen: boolean;
 };
 
 const TEXT_TAGS = new Set(["INPUT", "TEXTAREA", "SELECT"]);
 
-/** Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z redoes, except inside text inputs, which keep their own undo. */
+/** Ctrl/Cmd+Z undoes and Ctrl/Cmd+Shift+Z redoes, except inside text inputs, which keep their own undo, and while a
+ * dialog is open. */
 export function historyShortcut(event: ShortcutEvent): "undo" | "redo" | null {
+  if (event.dialogOpen) return null;
   if (!(event.ctrlKey || event.metaKey) || event.altKey || event.key.toLowerCase() !== "z") return null;
   const target = event.target;
   if (target && (TEXT_TAGS.has(target.tagName ?? "") || target.isContentEditable)) return null;

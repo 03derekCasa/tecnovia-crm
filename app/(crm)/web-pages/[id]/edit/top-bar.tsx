@@ -28,6 +28,7 @@ export function EditorTopBar({
   device,
   onDevice,
   onDesign,
+  onLeave,
 }: {
   pageId: string;
   name: string;
@@ -38,14 +39,21 @@ export function EditorTopBar({
   onRedo: () => void;
   device: Device;
   onDevice: (device: Device) => void;
-  /** Opens the template and palette dialog; the button stays disabled until it is provided. */
+  /** Opens the template and palette dialog; without it (editing locked) the button is disabled. */
   onDesign?: () => void;
+  /** Leaves the editor once pending changes are saved; modified clicks (new tab) keep the plain link. */
+  onLeave: () => void;
 }) {
   return (
     <header className="crm-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
       <Link
         href={`/web-pages/${pageId}`}
         aria-label="Volver a la landing"
+        onClick={(event) => {
+          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+          event.preventDefault();
+          onLeave();
+        }}
         className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-secondary hover:bg-surface-hover hover:text-ink"
       >
         <ArrowLeft size={16} aria-hidden="true" />
