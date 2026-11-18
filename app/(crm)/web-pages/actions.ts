@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { headers } from "next/headers";
-import type { ZodError } from "zod";
 import { actionFailure, validationFailure } from "@/lib/sales/errors";
 import type { ActionResult } from "@/lib/sales/types";
 import {
@@ -25,6 +24,7 @@ import {
   type CreateWebPageInput,
 } from "@/lib/validations/web";
 import { webDocumentSchema } from "@/lib/web/document";
+import { documentIssueMessage } from "@/lib/web/editor/fields";
 import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
@@ -46,9 +46,11 @@ function slugAwareFailure(error: unknown, fallback: string) {
   return actionFailure(error, fallback);
 }
 
-/** The editor shows one message, so the first issue becomes it; field errors keep the paths of every issue. */
-function documentFailure(error: ZodError) {
-  return { ...validationFailure(error), message: error.issues[0]?.message ?? "Revisa los campos marcados." };
+/** Parses an editor document; on failure the first issue becomes a Spanish message naming section and field. */
+function parseDocument(document: unknown) {
+  const parsed = webDocumentSchema.safeParse(document);
+  if (parsed.success) return { ok: true as const, data: parsed.data };
+  return { ok: false as const, message: documentIssueMessage(document, parsed.error.issues[0]) };
 }
 
 /** The CRM list and detail plus, for public changes, the landing and the sitemap. */
@@ -98,8 +100,8 @@ export async function saveDraftAction(
   document: unknown,
 ): Promise<ActionResult<{ version: number }>> {
   await requireWebPermission();
-  const parsed = webDocumentSchema.safeParse(document);
-  if (!parsed.success) return documentFailure(parsed.error);
+  const parsed = parseDocument(document);
+  if (!parsed.ok) return parsed;
   try {
     const page = await getWebPage(id);
     if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
@@ -120,13 +122,15 @@ export async function changeDesignAction(
   input: { template: TemplateKey; palette: PaletteKey; document: unknown },
 ): Promise<ActionResult<{ version: number }>> {
   await requireWebPermission();
-  const parsed = webPageDesignSchema.safeParse(input);
-  if (!parsed.success) return documentFailure(parsed.error);
-  const [issue] = checkSections(parsed.data.template, parsed.data.document);
+  const design = webPageDesignSchema.safeParse({ template: input.template, palette: input.palette });
+  if (!design.success) return validationFailure(design.error);
+  const parsed = parseDocument(input.document);
+  if (!parsed.ok) return parsed;
+  const [issue] = checkSections(design.data.template, parsed.data);
   if (issue) return { ok: false, message: issue };
   try {
-    const version = await changeWebPageDesign(id, expectedVersion, parsed.data);
-    revalidatePath(`/web-pages/${id}`);
+    const version = await changeWebPageDesign(id, expectedVersion, { ...design.data, document: parsed.data });
+    revalidateWebPage(id);
     return { ok: true, message: "Diseño actualizado", data: { version } };
   } catch (error) {
     return actionFailure(error, "No se pudo cambiar el diseño.");

@@ -149,7 +149,7 @@ export async function saveWebPageDraft(id: string, expectedVersion: number, docu
 export async function changeWebPageDesign(
   id: string,
   expectedVersion: number,
-  input: WebPageDesignData,
+  input: WebPageDesignData & { document: WebDocument },
 ): Promise<number> {
   await requireWebPermission();
   const supabase = await createServerSupabaseClient();

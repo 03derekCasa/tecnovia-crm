@@ -1,4 +1,6 @@
+import type { z } from "zod";
 import { DOCUMENT_LIMITS as LIMITS, type SectionType } from "../document";
+import { SECTION_LABELS } from "../templates";
 
 // What the properties panel shows for each section type. Limits come from the document schema.
 
@@ -6,7 +8,7 @@ export type FieldDescriptor = {
   /** Property of the section (or of the list item). "" edits the list item itself (lists of links, images, texts). */
   key: string;
   label: string;
-  kind: "text" | "textarea" | "link" | "image" | "items";
+  kind: "text" | "textarea" | "link" | "image" | "items" | "toggle";
   /** Maximum length of a text, or of each text of a list of texts. */
   max?: number;
   /** The field can be left out (null or absent). */
@@ -90,6 +92,7 @@ export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
         text("", "Característica", LIMITS.title),
       ]),
       link("cta", "Botón"),
+      { key: "featured", label: "Destacado", kind: "toggle" },
     ]),
   ],
   schedule: [
@@ -111,3 +114,46 @@ export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
   form: [title, body, text("submitLabel", "Texto del botón", LIMITS.label)],
   footer: [body, navLinks(LIMITS.items), text("legal", "Texto legal", LIMITS.item)],
 };
+
+export const INVALID_DOCUMENT_MESSAGE = "El contenido de la landing no es válido.";
+
+// Field name for a path inside a section: "Título", "Respuesta 2", "Plan 1 · Característica 3". Null if unknown.
+function fieldLabel(fields: FieldDescriptor[], path: PropertyKey[]): string | null {
+  const [key, index, ...rest] = path;
+  const field = fields.find((f) => f.key === key);
+  if (!field) return null;
+  if (field.kind !== "items" || typeof index !== "number") return field.label;
+  const n = index + 1;
+  const inner = field.itemFields?.find((f) => f.key === rest[0]);
+  if (inner?.kind === "items") {
+    const nested = fieldLabel(field.itemFields ?? [], rest);
+    return nested && `${field.itemLabel} ${n} · ${nested}`;
+  }
+  const label = (inner ?? field.itemFields?.find((f) => f.key === ""))?.label ?? field.itemLabel;
+  return `${label} ${n}`;
+}
+
+function reason(issue: z.core.$ZodIssue): string {
+  if (issue.code === "too_big" && issue.origin === "string") return `máximo ${issue.maximum} caracteres.`;
+  if (issue.code === "too_big" && issue.origin === "array") return `máximo ${issue.maximum} elementos.`;
+  if (issue.code === "too_small" && issue.origin === "string") {
+    return issue.minimum === 1 ? "obligatorio." : `mínimo ${issue.minimum} caracteres.`;
+  }
+  // Refinements of the document schema carry Spanish messages.
+  if (issue.code === "custom") return `${issue.message.replace(/\.$/, "")}.`;
+  return "no es válido.";
+}
+
+/** Spanish message for a webDocumentSchema issue: "Portada · Título: máximo 120 caracteres." */
+export function documentIssueMessage(document: unknown, issue: z.core.$ZodIssue | undefined): string {
+  if (!issue) return INVALID_DOCUMENT_MESSAGE;
+  const [root, index, ...path] = issue.path;
+  if (root !== "sections" || typeof index !== "number") {
+    return issue.code === "custom" ? issue.message : INVALID_DOCUMENT_MESSAGE;
+  }
+  const sections = (document as { sections?: unknown } | null)?.sections;
+  const type = Array.isArray(sections) ? (sections[index] as { type?: unknown } | null)?.type : undefined;
+  if (typeof type !== "string" || !Object.hasOwn(SECTION_FIELDS, type)) return INVALID_DOCUMENT_MESSAGE;
+  const label = fieldLabel(SECTION_FIELDS[type as SectionType], path);
+  return label ? `${SECTION_LABELS[type as SectionType]} · ${label}: ${reason(issue)}` : INVALID_DOCUMENT_MESSAGE;
+}

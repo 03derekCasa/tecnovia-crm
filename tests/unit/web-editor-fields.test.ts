@@ -1,14 +1,21 @@
 import { describe, expect, it } from "vitest";
 import type { z } from "zod";
 import { demoDocument } from "@/lib/web/demo-content";
-import { imageFieldSchema, linkFieldSchema, sectionSchema, type Section } from "@/lib/web/document";
-import { SECTION_FIELDS, type FieldDescriptor } from "@/lib/web/editor/fields";
+import {
+  imageFieldSchema,
+  linkFieldSchema,
+  sectionSchema,
+  webDocumentSchema,
+  type Section,
+  type WebDocument,
+} from "@/lib/web/document";
+import { documentIssueMessage, SECTION_FIELDS, type FieldDescriptor } from "@/lib/web/editor/fields";
 import { TEMPLATE_KEYS } from "@/lib/web/templates";
 
 type Path = (string | number)[];
 
-// Fields the properties panel does not edit (identity, visibility and the plan highlight flag).
-const NOT_DESCRIBED = new Set(["id", "type", "hidden", "featured"]);
+// Identity and visibility are managed by the sections list, not the properties panel.
+const NOT_DESCRIBED = new Set(["id", "type", "hidden"]);
 
 const isValid = (section: unknown) => sectionSchema.safeParse(section).success;
 
@@ -57,6 +64,10 @@ function checkDescriptor(section: Section, field: FieldDescriptor, parent: Path)
     expect(isValid(setAt(section, path, { media: null, alt: "Foto" })), where).toBe(true);
     expect(isValid(setAt(section, path, { media: null, alt: 1 })), where).toBe(false);
   }
+  if (field.kind === "toggle") {
+    expect(isValid(setAt(section, path, true)) && isValid(setAt(section, path, false)), where).toBe(true);
+    expect(isValid(setAt(section, path, "yes")), where).toBe(false);
+  }
   if (field.kind === "items") {
     const list = getAt(section, path) as unknown[];
     expect(list.length, `${where} demo items`).toBeGreaterThan(0);
@@ -92,5 +103,61 @@ describe("section field descriptors", () => {
         expect(field.itemFields?.map((f) => f.key).sort(), `${type}.${field.key}`).toEqual(expected);
       }
     }
+  });
+});
+
+describe("documentIssueMessage", () => {
+  const doc = () => demoDocument("product", "Acme");
+  const edit = (document: WebDocument, type: Section["type"], change: (s: Section) => object): unknown => ({
+    ...document,
+    sections: document.sections.map((s) => (s.type === type ? { ...s, ...change(s) } : s)),
+  });
+  const message = (input: unknown) => {
+    const parsed = webDocumentSchema.safeParse(input);
+    expect(parsed.success).toBe(false);
+    return documentIssueMessage(input, parsed.error?.issues[0]);
+  };
+
+  it("names the section and the field of a too long text", () => {
+    expect(message(edit(doc(), "hero", () => ({ title: "x".repeat(121) })))).toBe(
+      "Portada · Título: máximo 120 caracteres.",
+    );
+  });
+
+  it("numbers list items", () => {
+    const input = edit(doc(), "faq", (s) => ({
+      items: s.type === "faq" ? s.items.map((item, i) => (i === 1 ? { ...item, answer: 3 } : item)) : [],
+    }));
+    expect(message(input)).toBe("Preguntas frecuentes · Respuesta 2: no es válido.");
+    const links = edit(doc(), "footer", (s) => ({
+      links: s.type === "footer" ? [...s.links, { label: "", href: "#hero" }] : [],
+    }));
+    expect(message(links)).toMatch(/^Pie de página · Enlace \d+: obligatorio\.$/);
+  });
+
+  it("names nested lists and Spanish refinements", () => {
+    const features = edit(doc(), "plans", (s) => ({
+      items:
+        s.type === "plans"
+          ? s.items.map((item, i) => (i === 0 ? { ...item, features: Array(9).fill("x") } : item))
+          : [],
+    }));
+    expect(message(features)).toBe("Planes · Plan 1 · Características: máximo 8 elementos.");
+    const href = edit(doc(), "hero", () => ({ primaryCta: { label: "Ir", href: "javascript:alert(1)" } }));
+    expect(message(href)).toBe("Portada · Botón principal: Enlace no permitido.");
+    const submit = edit(demoDocument("services", "Acme"), "form", () => ({ submitLabel: " " }));
+    expect(message(submit)).toBe("Formulario · Texto del botón: obligatorio.");
+  });
+
+  it("falls back to a Spanish message when the path cannot be mapped", () => {
+    expect(message({ ...doc(), sections: "nope" })).toBe("El contenido de la landing no es válido.");
+    expect(message(null)).toBe("El contenido de la landing no es válido.");
+    const meta = { ...doc().meta, seoTitle: 1 };
+    expect(message({ ...doc(), meta })).toBe("El contenido de la landing no es válido.");
+    const [first, ...rest] = doc().sections;
+    expect(message({ ...doc(), sections: [first, { ...first, type: "unknown" }, ...rest] })).toBe(
+      "El contenido de la landing no es válido.",
+    );
+    expect(documentIssueMessage(doc(), undefined)).toBe("El contenido de la landing no es válido.");
   });
 });

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { webDocumentSchema, webPageMetaSchema } from "@/lib/web/document";
+import { webPageMetaSchema } from "@/lib/web/document";
 import { PALETTE_KEYS } from "@/lib/web/palettes";
 import { slugSchema } from "@/lib/web/slug";
 import { TEMPLATE_KEYS } from "@/lib/web/templates";
@@ -33,11 +33,10 @@ export const webPageSettingsSchema = z.object({
 
 export type WebPageSettingsData = z.output<typeof webPageSettingsSchema>;
 
-// Template and palette change, with the draft already adapted to the template (lib/web/editor/template-switch.ts).
+// Template and palette change; the draft adapted to them is validated with webDocumentSchema.
 export const webPageDesignSchema = z.object({
   template: z.enum(TEMPLATE_KEYS, "Elige una plantilla"),
   palette: z.enum(PALETTE_KEYS, "Elige una paleta"),
-  document: webDocumentSchema,
 });
 
 export type WebPageDesignData = z.output<typeof webPageDesignSchema>;

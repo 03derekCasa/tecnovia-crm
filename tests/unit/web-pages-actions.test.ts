@@ -322,8 +322,9 @@ describe("saveDraftAction", () => {
   it("refuses an invalid document without calling the RPC", async () => {
     pageResult.data = pageRow(draft());
     const document = draft();
-    const result = await saveDraftAction(PAGE_ID, 4, { ...document, sections: "nope" });
-    expect(result).toMatchObject({ ok: false, message: expect.any(String) });
+    const sections = document.sections.map((s) => (s.type === "hero" ? { ...s, title: "x".repeat(121) } : s));
+    const result = await saveDraftAction(PAGE_ID, 4, { ...document, sections });
+    expect(result).toEqual({ ok: false, message: "Portada · Título: máximo 120 caracteres." });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -399,7 +400,11 @@ describe("changeDesignAction", () => {
       palette: "corporate_blue",
       document: productDraft(),
     });
-    expect(result).toMatchObject({ ok: false });
+    expect(result).toEqual({
+      ok: false,
+      message: "Revisa los campos marcados.",
+      fieldErrors: { template: "Elige una plantilla" },
+    });
     expect(rpc).not.toHaveBeenCalled();
   });
 
@@ -415,6 +420,7 @@ describe("changeDesignAction", () => {
       p_palette: "corporate_blue",
       p_document: document,
     });
+    expect(revalidatePath).toHaveBeenCalledWith("/web-pages");
     expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
   });
 
