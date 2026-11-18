@@ -42,19 +42,19 @@ const SECTION_LABELS: Record<SectionType, string> = {
   footer: "Pie de página",
 };
 
-const FIXED: SectionType[] = ["header", "hero", "footer"];
-const SINGLE: SectionType[] = [...FIXED, "form"];
+export const FIXED_SECTIONS: SectionType[] = ["header", "hero", "footer"];
+const SINGLE: SectionType[] = [...FIXED_SECTIONS, "form"];
 // List-like sections that can be duplicated (spec section 5).
-const DUPLICABLE: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
+export const DUPLICABLE_SECTIONS: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
 
-function rule(type: SectionType, label = SECTION_LABELS[type], required = FIXED.includes(type)): SectionRule {
+function rule(type: SectionType, label = SECTION_LABELS[type], required = FIXED_SECTIONS.includes(type)): SectionRule {
   return {
     type,
     label,
     required,
     single: SINGLE.includes(type),
-    movable: !FIXED.includes(type),
-    duplicable: DUPLICABLE.includes(type),
+    movable: !FIXED_SECTIONS.includes(type),
+    duplicable: DUPLICABLE_SECTIONS.includes(type),
   };
 }
 

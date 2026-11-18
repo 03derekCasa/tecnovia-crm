@@ -245,12 +245,14 @@ export const webPageMetaSchema = z.object({
   ),
 });
 
+export const MAX_SECTIONS = 40;
+
 export const webDocumentSchema = z.object({
   schemaVersion: z.literal(1),
   meta: webPageMetaSchema,
   sections: z
     .array(sectionSchema)
-    .max(40)
+    .max(MAX_SECTIONS)
     .refine(
       (sections) => new Set(sections.map((s) => s.id)).size === sections.length,
       "Hay secciones con el mismo identificador.",
