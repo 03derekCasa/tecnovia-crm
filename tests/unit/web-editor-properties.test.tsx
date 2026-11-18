@@ -9,6 +9,8 @@ import {
   addItem,
   clearField,
   editLink,
+  linkError,
+  MISSING_LINK_MESSAGE,
   moveItem,
   removeItem,
   setField,
@@ -159,6 +161,16 @@ describe("field edits", () => {
     expect(safe.error).toBeNull();
     expect((safe.section as typeof hero).primaryCta).toEqual({ label: "Ir", href: "#faq" });
     expect(editLink(hero, ["primaryCta"], { label: "Ir", href: "mailto:hola@acme.es" }, anchors).error).toBeNull();
+  });
+
+  it("requires a destination: an empty one is reported and never dispatched", () => {
+    const anchors = ["hero", "faq"];
+    expect(MISSING_LINK_MESSAGE).toBe("La dirección es obligatoria.");
+    expect(linkError("", anchors)).toBe(MISSING_LINK_MESSAGE);
+    expect(linkError("  ", anchors)).toBe(MISSING_LINK_MESSAGE);
+    expect(linkError("javascript:x", anchors)).toBe(UNSAFE_LINK_MESSAGE);
+    expect(linkError("#faq", anchors)).toBeNull();
+    expect(editLink(hero, ["primaryCta"], { label: "Ir", href: "" }, anchors)).toEqual({ section: null, error: MISSING_LINK_MESSAGE });
   });
 
   it("keeps an invalid link draft only while the stored link is the one it was typed over", () => {

@@ -8,7 +8,7 @@ import {
   type SectionType,
   type WebDocument,
 } from "../document";
-import { DUPLICABLE_SECTIONS, FIXED_SECTIONS, TEMPLATES, type TemplateKey } from "../templates";
+import { TEMPLATES, type SectionRule, type TemplateKey } from "../templates";
 
 // Section operations of the editor. Every function returns a new document and throws on a forbidden operation.
 // Links whose anchor disappears (hidden, removed or renumbered section) are dropped, or point to the hero if mandatory.
@@ -21,7 +21,11 @@ export type SectionActions = {
   canRemove: boolean;
 };
 
-const isFixed = (type: SectionType) => FIXED_SECTIONS.includes(type);
+// What the template allows for a section type. A type the template does not admit (left by a template change) can
+// still move, hide and go away, but is never duplicated or added.
+function ruleOf(template: TemplateKey, type: SectionType): Pick<SectionRule, "movable" | "required" | "duplicable"> {
+  return TEMPLATES[template].sections.find((r) => r.type === type) ?? { movable: true, required: false, duplicable: false };
+}
 
 function locate(doc: WebDocument, id: string): { index: number; section: Section } {
   const index = doc.sections.findIndex((s) => s.id === id);
@@ -34,52 +38,52 @@ function withSections(doc: WebDocument, sections: Section[]): WebDocument {
   return { ...doc, sections };
 }
 
-// Fixed sections (header, hero, footer) never move and nothing moves across them.
-function canMove(sections: Section[], index: number, direction: -1 | 1): boolean {
+// Sections the template fixes in place (header, hero, footer) never move and nothing moves across them.
+function canMove(template: TemplateKey, sections: Section[], index: number, direction: -1 | 1): boolean {
   const section = sections[index];
   const target = sections[index + direction];
-  return !!section && !!target && !isFixed(section.type) && !isFixed(target.type);
+  return !!section && !!target && ruleOf(template, section.type).movable && ruleOf(template, target.type).movable;
 }
 
-function canDuplicate(doc: WebDocument, section: Section): boolean {
-  return DUPLICABLE_SECTIONS.includes(section.type) && doc.sections.length < MAX_SECTIONS;
+function canDuplicate(template: TemplateKey, doc: WebDocument, section: Section): boolean {
+  return ruleOf(template, section.type).duplicable && doc.sections.length < MAX_SECTIONS;
 }
 
 export function sectionActions(template: TemplateKey, doc: WebDocument, sectionId: string): SectionActions {
   const { index, section } = locate(doc, sectionId);
-  const allowed = TEMPLATES[template].sections.some((r) => r.type === section.type);
+  const { required } = ruleOf(template, section.type);
   return {
-    canMoveUp: canMove(doc.sections, index, -1),
-    canMoveDown: canMove(doc.sections, index, 1),
-    canDuplicate: allowed && canDuplicate(doc, section),
-    canHide: !isFixed(section.type),
-    canRemove: !isFixed(section.type),
+    canMoveUp: canMove(template, doc.sections, index, -1),
+    canMoveDown: canMove(template, doc.sections, index, 1),
+    canDuplicate: canDuplicate(template, doc, section),
+    canHide: !required,
+    canRemove: !required,
   };
 }
 
-export function moveSection(doc: WebDocument, id: string, direction: -1 | 1): WebDocument {
+export function moveSection(template: TemplateKey, doc: WebDocument, id: string, direction: -1 | 1): WebDocument {
   const { index, section } = locate(doc, id);
   const target = doc.sections[index + direction];
-  if (!target || !canMove(doc.sections, index, direction)) throw new Error("No se puede mover esta sección.");
+  if (!target || !canMove(template, doc.sections, index, direction)) throw new Error("No se puede mover esta sección.");
   return withSections(doc, pruneAllBrokenAnchors(doc.sections.with(index, target).with(index + direction, section)).sections);
 }
 
-export function duplicateSection(doc: WebDocument, id: string): WebDocument {
+export function duplicateSection(template: TemplateKey, doc: WebDocument, id: string): WebDocument {
   const { index, section } = locate(doc, id);
-  if (!canDuplicate(doc, section)) throw new Error("No se puede duplicar esta sección.");
+  if (!canDuplicate(template, doc, section)) throw new Error("No se puede duplicar esta sección.");
   const copy: Section = { ...structuredClone(section), id: crypto.randomUUID() };
   return withSections(doc, doc.sections.toSpliced(index + 1, 0, copy));
 }
 
-export function toggleSectionHidden(doc: WebDocument, id: string): WebDocument {
+export function toggleSectionHidden(template: TemplateKey, doc: WebDocument, id: string): WebDocument {
   const { index, section } = locate(doc, id);
-  if (isFixed(section.type)) throw new Error("Esta sección no se puede ocultar.");
+  if (ruleOf(template, section.type).required) throw new Error("Esta sección no se puede ocultar.");
   return withSections(doc, pruneAllBrokenAnchors(doc.sections.with(index, { ...section, hidden: !section.hidden })).sections);
 }
 
-export function removeSection(doc: WebDocument, id: string): WebDocument {
+export function removeSection(template: TemplateKey, doc: WebDocument, id: string): WebDocument {
   const { index, section } = locate(doc, id);
-  if (isFixed(section.type)) throw new Error("Esta sección no se puede eliminar.");
+  if (ruleOf(template, section.type).required) throw new Error("Esta sección no se puede eliminar.");
   return withSections(doc, pruneAllBrokenAnchors(doc.sections.toSpliced(index, 1)).sections);
 }
 
@@ -88,7 +92,7 @@ export function addableSections(template: TemplateKey, doc: WebDocument): Sectio
   if (doc.sections.length >= MAX_SECTIONS) return [];
   const present = new Set(doc.sections.map((s) => s.type));
   return TEMPLATES[template].sections
-    .filter((r) => !isFixed(r.type) && (r.duplicable || !present.has(r.type)))
+    .filter((r) => !r.required && (r.duplicable || !present.has(r.type)))
     .map((r) => r.type);
 }
 

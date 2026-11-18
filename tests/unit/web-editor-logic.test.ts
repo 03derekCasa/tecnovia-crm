@@ -44,7 +44,7 @@ describe("editor history", () => {
   it("records changes and walks undo/redo", () => {
     const a = snapshot("a");
     let state = createHistory(a);
-    expect(state).toEqual({ past: [], present: a, future: [] });
+    expect(state).toEqual({ past: [], present: a, future: [], group: null });
     state = historyReducer(state, { type: "change", snapshot: snapshot("b") });
     state = historyReducer(state, { type: "change", snapshot: snapshot("c") });
     expect(titleOf(state)).toBe("c");
@@ -92,7 +92,60 @@ describe("editor history", () => {
     state = historyReducer(state, { type: "undo" });
     const r = snapshot("r");
     state = historyReducer(state, { type: "reset", snapshot: r });
-    expect(state).toEqual({ past: [], present: r, future: [] });
+    expect(state).toEqual({ past: [], present: r, future: [], group: null });
+  });
+
+  it("coalesces consecutive changes with the same group into one step", () => {
+    let state = createHistory(snapshot("a"));
+    state = historyReducer(state, { type: "change", snapshot: snapshot("b"), group: "hero:title" });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("bc"), group: "hero:title" });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("bcd"), group: "hero:title" });
+    expect(titleOf(state)).toBe("bcd");
+    expect(state.past.map((s) => s.document.meta.seoTitle)).toEqual(["a"]);
+    state = historyReducer(state, { type: "undo" });
+    expect(titleOf(state)).toBe("a");
+  });
+
+  it("ends a group on another key, an ungrouped change, undo, redo or reset", () => {
+    const seen = (state: History) => state.past.map((s) => s.document.meta.seoTitle);
+    let state = createHistory(snapshot("a"));
+    state = historyReducer(state, { type: "change", snapshot: snapshot("b"), group: "x" });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("c"), group: "y" });
+    expect(seen(state)).toEqual(["a", "b"]);
+    state = historyReducer(state, { type: "change", snapshot: snapshot("d") });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("e"), group: "y" });
+    expect(seen(state)).toEqual(["a", "b", "c", "d"]);
+
+    state = historyReducer(state, { type: "undo" });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("f"), group: "y" });
+    expect(seen(state)).toEqual(["a", "b", "c", "d"]);
+    expect(titleOf(state)).toBe("f");
+
+    state = historyReducer(state, { type: "change", snapshot: snapshot("g"), group: "z" });
+    state = historyReducer(state, { type: "undo" });
+    state = historyReducer(state, { type: "redo" });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("h"), group: "z" });
+    expect(seen(state)).toEqual(["a", "b", "c", "d", "f", "g"]);
+
+    state = historyReducer(state, { type: "reset", snapshot: snapshot("r") });
+    state = historyReducer(state, { type: "change", snapshot: snapshot("s"), group: "z" });
+    expect(seen(state)).toEqual(["r"]);
+  });
+
+  it("keeps a section deletion undoable after typing many characters in one field", () => {
+    const doc = demoDocument("services", "Acme");
+    const removed = removeSection("services", doc, byType(doc, "stats").id);
+    let state = createHistory({ document: doc, palette: "corporate_blue" });
+    state = historyReducer(state, { type: "change", snapshot: { document: removed, palette: "corporate_blue" } });
+    const hero = byType(removed, "hero");
+    for (let i = 1; i <= 60; i++) {
+      const typed = { ...removed, sections: removed.sections.map((s) => (s.id === hero.id ? { ...hero, title: "x".repeat(i) } : s)) };
+      state = historyReducer(state, { type: "change", snapshot: { document: typed, palette: "corporate_blue" }, group: `${hero.id}:title` });
+    }
+    state = historyReducer(state, { type: "undo" });
+    expect(state.present.document).toEqual(removed);
+    state = historyReducer(state, { type: "undo" });
+    expect(state.present.document).toEqual(doc);
   });
 
   it("never mutates the previous state", () => {
@@ -155,17 +208,17 @@ describe("section operations", () => {
     const doc = demoDocument("services", "Acme");
     const before = structuredClone(doc);
     const steps = byType(doc, "steps").id;
-    const moved = moveSection(doc, steps, -1);
+    const moved = moveSection("services", doc, steps, -1);
     expect(types(moved).slice(0, 4)).toEqual(["header", "hero", "steps", "cards"]);
     expect(doc).toEqual(before);
     expectValid("services", moved);
 
-    expect(() => moveSection(moved, steps, -1)).toThrow();
-    expect(() => moveSection(doc, byType(doc, "form").id, 1)).toThrow();
-    expect(() => moveSection(doc, byType(doc, "hero").id, 1)).toThrow();
-    expect(() => moveSection(doc, byType(doc, "footer").id, -1)).toThrow();
+    expect(() => moveSection("services", moved, steps, -1)).toThrow();
+    expect(() => moveSection("services", doc, byType(doc, "form").id, 1)).toThrow();
+    expect(() => moveSection("services", doc, byType(doc, "hero").id, 1)).toThrow();
+    expect(() => moveSection("services", doc, byType(doc, "footer").id, -1)).toThrow();
 
-    const down = moveSection(doc, byType(doc, "faq").id, 1);
+    const down = moveSection("services", doc, byType(doc, "faq").id, 1);
     expect(types(down).slice(-3)).toEqual(["form", "faq", "footer"]);
   });
 
@@ -173,7 +226,7 @@ describe("section operations", () => {
     const doc = demoDocument("services", "Acme");
     const before = structuredClone(doc);
     const faq = byType(doc, "faq");
-    const result = duplicateSection(doc, faq.id);
+    const result = duplicateSection("services", doc, faq.id);
     const index = result.sections.findIndex((s) => s.id === faq.id);
     const copy = result.sections[index + 1];
     if (!copy) throw new Error("missing copy");
@@ -191,31 +244,40 @@ describe("section operations", () => {
 
   it("refuses to duplicate single sections", () => {
     const doc = demoDocument("services", "Acme");
-    expect(() => duplicateSection(doc, byType(doc, "form").id)).toThrow();
-    expect(() => duplicateSection(doc, byType(doc, "hero").id)).toThrow();
+    expect(() => duplicateSection("services", doc, byType(doc, "form").id)).toThrow();
+    expect(() => duplicateSection("services", doc, byType(doc, "hero").id)).toThrow();
+  });
+
+  it("reads the rules of the given template and refuses types it does not allow", () => {
+    const doc = demoDocument("product", "Acme");
+    const gallery = byType(doc, "gallery").id;
+    expect(duplicateSection("product", doc, gallery).sections).toHaveLength(doc.sections.length + 1);
+    // services has no gallery section.
+    expect(() => duplicateSection("services", doc, gallery)).toThrow();
+    expect(sectionActions("services", doc, gallery).canDuplicate).toBe(false);
   });
 
   it("toggles hidden on optional sections only", () => {
     const doc = demoDocument("services", "Acme");
     const before = structuredClone(doc);
     const stats = byType(doc, "stats").id;
-    const hidden = toggleSectionHidden(doc, stats);
+    const hidden = toggleSectionHidden("services", doc, stats);
     expect(hidden.sections.find((s) => s.id === stats)?.hidden).toBe(true);
-    expect(toggleSectionHidden(hidden, stats).sections.find((s) => s.id === stats)?.hidden).toBe(false);
+    expect(toggleSectionHidden("services", hidden, stats).sections.find((s) => s.id === stats)?.hidden).toBe(false);
     expect(doc).toEqual(before);
-    expect(() => toggleSectionHidden(doc, byType(doc, "header").id)).toThrow();
+    expect(() => toggleSectionHidden("services", doc, byType(doc, "header").id)).toThrow();
   });
 
   it("removes optional sections and refuses required ones", () => {
     const doc = demoDocument("services", "Acme");
     const before = structuredClone(doc);
     const stats = byType(doc, "stats").id;
-    const result = removeSection(doc, stats);
+    const result = removeSection("services", doc, stats);
     expect(result.sections.some((s) => s.id === stats)).toBe(false);
     expect(result.sections).toHaveLength(doc.sections.length - 1);
     expect(doc).toEqual(before);
     for (const type of ["header", "hero", "footer"] as const) {
-      expect(() => removeSection(doc, byType(doc, type).id)).toThrow();
+      expect(() => removeSection("services", doc, byType(doc, type).id)).toThrow();
     }
   });
 });
@@ -229,7 +291,7 @@ describe("links after section operations", () => {
   it("drops links to a section that is hidden, and undo brings them back", () => {
     const doc = demoDocument("services", "Acme");
     expect(hrefs(doc)).toContain("#faq");
-    const hidden = toggleSectionHidden(doc, byType(doc, "faq").id);
+    const hidden = toggleSectionHidden("services", doc, byType(doc, "faq").id);
     expect(hrefs(hidden)).not.toContain("#faq");
     expectValid("services", hidden);
 
@@ -242,11 +304,11 @@ describe("links after section operations", () => {
 
   it("drops links to a removed section and to anchors renumbered by the removal", () => {
     const doc = demoDocument("services", "Acme");
-    const removed = removeSection(doc, byType(doc, "form").id);
+    const removed = removeSection("services", doc, byType(doc, "form").id);
     expect(hrefs(removed)).not.toContain("#form");
     expectValid("services", removed);
 
-    const doubled = duplicateSection(doc, byType(doc, "cards").id);
+    const doubled = duplicateSection("services", doc, byType(doc, "cards").id);
     const header = byType(doubled, "header");
     const linked = {
       ...doubled,
@@ -255,14 +317,14 @@ describe("links after section operations", () => {
       ),
     };
     expectValid("services", linked);
-    const firstCards = removeSection(linked, byType(linked, "cards").id);
+    const firstCards = removeSection("services", linked, byType(linked, "cards").id);
     expect(hrefs(firstCards)).not.toContain("#cards-2");
     expectValid("services", firstCards);
   });
 
   it("keeps a moved document valid", () => {
     const doc = demoDocument("services", "Acme");
-    const moved = moveSection(doc, byType(doc, "faq").id, -1);
+    const moved = moveSection("services", doc, byType(doc, "faq").id, -1);
     expect(hrefs(moved)).toEqual(hrefs(doc));
     expectValid("services", moved);
   });
@@ -273,8 +335,8 @@ describe("adding sections", () => {
     const doc = demoDocument("services", "Acme");
     expect(addableSections("services", doc)).toEqual(["cards", "testimonials", "faq"]);
 
-    const withoutForm = removeSection(doc, byType(doc, "form").id);
-    const withoutStats = removeSection(withoutForm, byType(doc, "stats").id);
+    const withoutForm = removeSection("services", doc, byType(doc, "form").id);
+    const withoutStats = removeSection("services", withoutForm, byType(doc, "stats").id);
     expect(addableSections("services", withoutStats)).toEqual(["cards", "stats", "testimonials", "faq", "form"]);
     // gallery is duplicable but services does not allow it.
     expect(addableSections("services", withoutStats)).not.toContain("gallery");
@@ -282,7 +344,7 @@ describe("adding sections", () => {
 
   it("inserts demo content before the footer and stays valid", () => {
     const doc = demoDocument("services", "Acme");
-    const removed = removeSection(doc, byType(doc, "stats").id);
+    const removed = removeSection("services", doc, byType(doc, "stats").id);
     const before = structuredClone(removed);
     const result = addSection("services", removed, "stats");
     expect(types(result).slice(-2)).toEqual(["stats", "footer"]);
@@ -301,12 +363,12 @@ describe("adding sections", () => {
     // product's value CTA points to #steps; plans CTAs point to #cta.
     // Removing sections prunes the links to them; adding must not add new issues.
     const doc = demoDocument("product", "Acme");
-    const noValue = removeSection(removeSection(doc, byType(doc, "steps").id), byType(doc, "value").id);
+    const noValue = removeSection("product", removeSection("product", doc, byType(doc, "steps").id), byType(doc, "value").id);
     const withValue = addSection("product", noValue, "value");
     expect(byType(withValue, "value")).toMatchObject({ cta: null });
     expect(checkSections("product", noValue)).toEqual(expect.arrayContaining(checkSections("product", withValue)));
 
-    const noCta = removeSection(removeSection(doc, byType(doc, "plans").id), byType(doc, "cta").id);
+    const noCta = removeSection("product", removeSection("product", doc, byType(doc, "plans").id), byType(doc, "cta").id);
     const withPlans = addSection("product", noCta, "plans");
     const plans = byType(withPlans, "plans");
     expect(plans.type === "plans" && plans.items.every((item) => item.cta === null)).toBe(true);
@@ -386,9 +448,9 @@ describe("template switch", () => {
 
   it("carries every duplicated section and hidden ones", () => {
     const source = demoDocument("services", "Acme");
-    const doubled = duplicateSection(source, byType(source, "faq").id);
-    const hidden = toggleSectionHidden(doubled, byType(source, "testimonials").id);
-    const withHiddenStats = toggleSectionHidden(hidden, byType(source, "stats").id);
+    const doubled = duplicateSection("services", source, byType(source, "faq").id);
+    const hidden = toggleSectionHidden("services", doubled, byType(source, "testimonials").id);
+    const withHiddenStats = toggleSectionHidden("services", hidden, byType(source, "stats").id);
     const { document, lost } = switchTemplate(withHiddenStats, "services", "campaign", "Acme");
     expect(types(document).filter((t) => t === "faq")).toHaveLength(2);
     expect(byType(document, "testimonials").hidden).toBe(true);

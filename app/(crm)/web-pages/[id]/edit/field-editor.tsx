@@ -3,7 +3,7 @@
 import { useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { DOCUMENT_LIMITS, isSafeHref, type ImageField, type LinkField, type Section } from "@/lib/web/document";
+import { DOCUMENT_LIMITS, type ImageField, type LinkField, type Section } from "@/lib/web/document";
 import {
   activeDraft,
   addItem,
@@ -11,10 +11,10 @@ import {
   editLink,
   emptyValue,
   fieldPath,
+  linkError,
   moveItem,
   removeItem,
   setField,
-  UNSAFE_LINK_MESSAGE,
   valueAt,
   type FieldPath,
   type LinkDraft,
@@ -31,7 +31,8 @@ export type FieldContext = {
   section: Section;
   anchors: AnchorOption[];
   disabled: boolean;
-  onChange: (section: Section) => void;
+  /** `group` names the text control being typed in, so its keystrokes are one undo step. */
+  onChange: (section: Section, group?: string) => void;
 };
 
 type FieldProps = { field: FieldDescriptor; path: FieldPath; context: FieldContext };
@@ -44,7 +45,6 @@ const controlId = (context: FieldContext, path: FieldPath) => `field-${context.s
 export function FieldEditor({ field, path, context }: FieldProps) {
   const id = controlId(context, path);
   const value = valueAt(context.section, path);
-  const set = (next: unknown) => context.onChange(setField(context.section, path, next));
   switch (field.kind) {
     case "text":
     case "textarea":
@@ -57,13 +57,19 @@ export function FieldEditor({ field, path, context }: FieldProps) {
           counter
           multiline={field.kind === "textarea"}
           disabled={context.disabled}
-          onChange={set}
+          onChange={(text) => context.onChange(setField(context.section, path, text), id)}
         />
       );
     case "toggle":
       return (
         <label htmlFor={id} className="flex items-center gap-2 text-xs font-semibold text-ink">
-          <input id={id} type="checkbox" checked={value as boolean} disabled={context.disabled} onChange={(e) => set(e.target.checked)} />
+          <input
+            id={id}
+            type="checkbox"
+            checked={value as boolean}
+            disabled={context.disabled}
+            onChange={(e) => context.onChange(setField(context.section, path, e.target.checked))}
+          />
           {field.label}
         </label>
       );
@@ -106,11 +112,11 @@ function LinkEditor({ field, path, context }: FieldProps) {
   const draftHref = activeDraft(draft, link.href);
   const href = draftHref ?? link.href;
   const external = draftHref !== null || !context.anchors.some((a) => a.href === link.href);
-  const error = href !== "" && !isSafeHref(href, anchorNames) ? UNSAFE_LINK_MESSAGE : undefined;
+  const error = linkError(href, anchorNames) ?? undefined;
 
-  const setHref = (next: string) => {
+  const setHref = (next: string, group?: string) => {
     const result = editLink(context.section, path, { ...link, href: next }, anchorNames);
-    if (result.section) context.onChange(result.section);
+    if (result.section) context.onChange(result.section, group);
     setDraft(result.section ? null : { base: link.href, value: next });
   };
   const setDestination = (next: string) => {
@@ -134,7 +140,7 @@ function LinkEditor({ field, path, context }: FieldProps) {
         maxLength={DOCUMENT_LIMITS.label}
         counter
         disabled={context.disabled}
-        onChange={(label) => context.onChange(setField(context.section, path, { ...link, label }))}
+        onChange={(label) => context.onChange(setField(context.section, path, { ...link, label }), `${id}-label`)}
       />
       <div>
         <label htmlFor={`${id}-destination`} className="crm-label">Destino</label>
@@ -161,7 +167,7 @@ function LinkEditor({ field, path, context }: FieldProps) {
           help="Empieza por https://, mailto: o tel:"
           error={error}
           disabled={context.disabled}
-          onChange={setHref}
+          onChange={(next) => setHref(next, `${id}-href`)}
         />
       )}
     </Group>
@@ -188,7 +194,7 @@ function ImageEditor({ field, path, context }: FieldProps) {
           maxLength={DOCUMENT_LIMITS.item}
           counter
           disabled={context.disabled}
-          onChange={(alt) => context.onChange(setField(context.section, path, { ...image, alt }))}
+          onChange={(alt) => context.onChange(setField(context.section, path, { ...image, alt }), `${id}-alt`)}
         />
       )}
       <p className="crm-help">Podrás cambiar la imagen en la siguiente versión.</p>

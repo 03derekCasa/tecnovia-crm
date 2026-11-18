@@ -5,10 +5,12 @@ import type { PaletteKey } from "../palettes";
 
 export type EditorSnapshot = { document: WebDocument; palette: PaletteKey };
 
-export type History = { past: EditorSnapshot[]; present: EditorSnapshot; future: EditorSnapshot[] };
+/** `group` is the key of the last change while consecutive changes with that key are merged into one step. */
+export type History = { past: EditorSnapshot[]; present: EditorSnapshot; future: EditorSnapshot[]; group: string | null };
 
 export type HistoryAction =
-  | { type: "change"; snapshot: EditorSnapshot }
+  // Changes with the same `group` in a row (keystrokes in one field) are a single undo step.
+  | { type: "change"; snapshot: EditorSnapshot; group?: string }
   | { type: "undo" }
   | { type: "redo" }
   | { type: "reset"; snapshot: EditorSnapshot };
@@ -16,26 +18,30 @@ export type HistoryAction =
 const MAX_PAST = 50;
 
 export function createHistory(snapshot: EditorSnapshot): History {
-  return { past: [], present: snapshot, future: [] };
+  return { past: [], present: snapshot, future: [], group: null };
 }
 
 export function historyReducer(state: History, action: HistoryAction): History {
   switch (action.type) {
-    case "change":
+    case "change": {
+      const group = action.group ?? null;
+      if (group !== null && group === state.group) return { ...state, present: action.snapshot, future: [] };
       return {
         past: [...state.past, state.present].slice(-MAX_PAST),
         present: action.snapshot,
         future: [],
+        group,
       };
+    }
     case "undo": {
       const previous = state.past.at(-1);
       if (!previous) return state;
-      return { past: state.past.slice(0, -1), present: previous, future: [state.present, ...state.future] };
+      return { past: state.past.slice(0, -1), present: previous, future: [state.present, ...state.future], group: null };
     }
     case "redo": {
       const [next, ...future] = state.future;
       if (!next) return state;
-      return { past: [...state.past, state.present], present: next, future };
+      return { past: [...state.past, state.present], present: next, future, group: null };
     }
     case "reset":
       return createHistory(action.snapshot);

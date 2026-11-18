@@ -86,7 +86,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
     setHistory(next);
     queue.schedule(next.present);
   };
-  const change = (snapshot: EditorSnapshot) => apply({ type: "change", snapshot });
+  const change = (snapshot: EditorSnapshot, group?: string) => apply({ type: "change", snapshot, group });
 
   // Design changes are saved at once, so the preview shows them without waiting for the autosave delay.
   const changePalette = (palette: PaletteKey) => {
@@ -169,7 +169,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
             document={document}
             section={selected}
             disabled={locked}
-            onChange={(next) => change({ ...history.present, document: next })}
+            onChange={(next, group) => change({ ...history.present, document: next }, group)}
           />
         </aside>
       </div>

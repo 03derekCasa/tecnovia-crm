@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Copy, Eye, EyeOff, Plus, Trash2 } from "lucide-reac
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import type { WebDocument } from "@/lib/web/document";
+import type { SectionType, WebDocument } from "@/lib/web/document";
 import {
   addableSections,
   addSection,
@@ -33,6 +33,19 @@ export function IconButton({ label, disabled, onClick, children }: { label: stri
   );
 }
 
+// Row names: the template's name, numbered when the type repeats ("Servicios 2") as the link destinations are, so
+// every control has its own accessible name.
+function sectionNames(template: TemplateKey, document: WebDocument): Record<string, string> {
+  const seen = new Map<SectionType, number>();
+  return Object.fromEntries(
+    document.sections.map((section) => {
+      const n = (seen.get(section.type) ?? 0) + 1;
+      seen.set(section.type, n);
+      return [section.id, `${sectionLabel(template, section.type)}${n > 1 ? ` ${n}` : ""}`];
+    }),
+  );
+}
+
 export function SectionsPanel({
   template,
   document,
@@ -51,13 +64,14 @@ export function SectionsPanel({
 }) {
   const [adding, setAdding] = useState(false);
   const addable = addableSections(template, document);
+  const names = sectionNames(template, document);
 
   return (
     <Card className="flex min-h-0 flex-col p-3">
       <h3 className="px-1 pb-2 text-xs font-bold text-ink">Secciones</h3>
       <ol className="min-h-0 flex-1 space-y-1 overflow-y-auto">
         {document.sections.map((section) => {
-          const label = sectionLabel(template, section.type);
+          const label = names[section.id]!;
           const can = sectionActions(template, document, section.id);
           const selected = section.id === selectedId;
           return (
@@ -72,19 +86,19 @@ export function SectionsPanel({
                 {section.hidden && <span className="crm-status-neutral rounded-md px-1.5 py-0.5 text-[10px] font-bold">Oculta</span>}
               </button>
               <div className="flex flex-wrap gap-0.5">
-                <IconButton label={`Subir ${label}`} disabled={disabled || !can.canMoveUp} onClick={() => onChange(moveSection(document, section.id, -1))}>
+                <IconButton label={`Subir ${label}`} disabled={disabled || !can.canMoveUp} onClick={() => onChange(moveSection(template, document, section.id, -1))}>
                   <ArrowUp size={14} aria-hidden="true" />
                 </IconButton>
-                <IconButton label={`Bajar ${label}`} disabled={disabled || !can.canMoveDown} onClick={() => onChange(moveSection(document, section.id, 1))}>
+                <IconButton label={`Bajar ${label}`} disabled={disabled || !can.canMoveDown} onClick={() => onChange(moveSection(template, document, section.id, 1))}>
                   <ArrowDown size={14} aria-hidden="true" />
                 </IconButton>
-                <IconButton label={`Duplicar ${label}`} disabled={disabled || !can.canDuplicate} onClick={() => onChange(duplicateSection(document, section.id))}>
+                <IconButton label={`Duplicar ${label}`} disabled={disabled || !can.canDuplicate} onClick={() => onChange(duplicateSection(template, document, section.id))}>
                   <Copy size={14} aria-hidden="true" />
                 </IconButton>
                 <IconButton
                   label={`${section.hidden ? "Mostrar" : "Ocultar"} ${label}`}
                   disabled={disabled || !can.canHide}
-                  onClick={() => onChange(toggleSectionHidden(document, section.id))}
+                  onClick={() => onChange(toggleSectionHidden(template, document, section.id))}
                 >
                   {section.hidden ? <Eye size={14} aria-hidden="true" /> : <EyeOff size={14} aria-hidden="true" />}
                 </IconButton>
@@ -101,7 +115,7 @@ export function SectionsPanel({
                     }
                     title={`Eliminar ${label}`}
                     description="La sección y su contenido se quitarán del borrador. Puedes recuperarla con Deshacer."
-                    onConfirm={() => onChange(removeSection(document, section.id))}
+                    onConfirm={() => onChange(removeSection(template, document, section.id))}
                   />
                 )}
               </div>

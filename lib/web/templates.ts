@@ -26,7 +26,7 @@ export type TemplateDef = {
 };
 
 // Default section names; a template may rename a section in its rules.
-export const SECTION_LABELS: Record<SectionType, string> = {
+const SECTION_LABELS: Record<SectionType, string> = {
   header: "Cabecera",
   hero: "Portada",
   value: "Propuesta de valor",
@@ -43,10 +43,10 @@ export const SECTION_LABELS: Record<SectionType, string> = {
   footer: "Pie de página",
 };
 
-export const FIXED_SECTIONS: SectionType[] = ["header", "hero", "footer"];
+const FIXED_SECTIONS: SectionType[] = ["header", "hero", "footer"];
 const SINGLE: SectionType[] = [...FIXED_SECTIONS, "form"];
 // List-like sections that can be duplicated (spec section 5).
-export const DUPLICABLE_SECTIONS: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
+const DUPLICABLE_SECTIONS: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
 
 function rule(type: SectionType, label = SECTION_LABELS[type], required = FIXED_SECTIONS.includes(type)): SectionRule {
   return {

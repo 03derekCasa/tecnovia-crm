@@ -87,6 +87,13 @@ describe("web page detail", () => {
     expect(await render()).toMatch(/<a[^>]*href="\/web-pages\/page-1\/edit"[^>]*>.*?Editar contenido<\/a>/);
   });
 
+  it("hides Editar contenido on an archived page", async () => {
+    state.page = { ...basePage, status: "archived" };
+    const html = await render();
+    expect(html).not.toContain("Editar contenido");
+    expect(html).not.toContain('href="/web-pages/page-1/edit"');
+  });
+
   it("redirects users without the web permission", async () => {
     requireUser.mockResolvedValue({ user: { id: "u1" }, profile: { id: "u1", role: "EMPLOYEE", can_manage_web: false } });
     await expect(render()).rejects.toThrow("NEXT_REDIRECT /dashboard");
@@ -161,7 +168,7 @@ describe("unsaved settings guard", () => {
     }
   });
 
-  const panel = (dirty: boolean, status: "draft" | "published") =>
+  const panel = (dirty: boolean, status: "draft" | "published" | "archived") =>
     renderToStaticMarkup(
       <UnsavedSettingsContext value={{ dirty, setDirty: () => {} }}>
         <PublishPanel pageId="page-1" draftVersion={1} status={status} canPublish publicUrl={null} issues={[]} />
@@ -172,6 +179,10 @@ describe("unsaved settings guard", () => {
     const html = panel(true, "draft");
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Publicar<\/button>/);
     expect(html).toContain("Guarda los ajustes antes de publicar.");
+  });
+
+  it("shows no unsaved-settings note on an archived page", () => {
+    expect(panel(true, "archived")).not.toContain("Guarda los ajustes antes de publicar.");
   });
 
   it("keeps Despublicar available while settings are unsaved", () => {

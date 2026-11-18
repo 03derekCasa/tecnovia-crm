@@ -18,7 +18,8 @@ function anchorOptions(template: TemplateKey, document: WebDocument): AnchorOpti
   });
 }
 
-/** Fields of the selected section; every edit is reported as the whole new document. */
+/** Fields of the selected section; every edit is reported as the whole new document, with the history group of the
+ * text control it came from. */
 export function PropertiesPanel({
   template,
   document,
@@ -30,7 +31,7 @@ export function PropertiesPanel({
   document: WebDocument;
   section: Section | null;
   disabled: boolean;
-  onChange: (document: WebDocument) => void;
+  onChange: (document: WebDocument, group?: string) => void;
 }) {
   if (!section) {
     return <Card className="p-4 text-xs text-secondary">Selecciona una sección para editar su contenido.</Card>;
@@ -39,7 +40,7 @@ export function PropertiesPanel({
     section,
     anchors: anchorOptions(template, document),
     disabled,
-    onChange: (next: Section) => onChange(withSection(document, next)),
+    onChange: (next: Section, group?: string) => onChange(withSection(document, next), group),
   };
   return (
     <Card className="space-y-4 p-4">

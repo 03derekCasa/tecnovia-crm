@@ -8,6 +8,7 @@ import type { FieldDescriptor } from "./fields";
 export type FieldPath = (string | number)[];
 
 export const UNSAFE_LINK_MESSAGE = "Enlace no permitido";
+export const MISSING_LINK_MESSAGE = "La dirección es obligatoria.";
 
 type Container = Record<string | number, unknown> | unknown[];
 
@@ -105,15 +106,21 @@ export function moveItem(section: Section, path: FieldPath, index: number, direc
   return setField(section, path, list.with(index, list[target]).with(target, list[index]));
 }
 
-/** A link edit is applied only when its destination is allowed: a safe URL or the anchor of an existing section. */
+/** Why a destination is not allowed, or null when it is a safe URL or the anchor of an existing section. */
+export function linkError(href: string, anchors: string[]): string | null {
+  if (href.trim() === "") return MISSING_LINK_MESSAGE;
+  return isSafeHref(href, anchors) ? null : UNSAFE_LINK_MESSAGE;
+}
+
+/** A link edit is applied only when its destination is allowed. */
 export function editLink(
   section: Section,
   path: FieldPath,
   link: LinkField,
   anchors: string[],
 ): { section: Section | null; error: string | null } {
-  if (!isSafeHref(link.href, anchors)) return { section: null, error: UNSAFE_LINK_MESSAGE };
-  return { section: setField(section, path, link), error: null };
+  const error = linkError(link.href, anchors);
+  return error ? { section: null, error } : { section: setField(section, path, link), error: null };
 }
 
 /** A destination being typed that is not allowed yet, with the stored href it was typed over. */

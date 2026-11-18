@@ -117,7 +117,7 @@ export function PublishPanel({ pageId, draftVersion, status, canPublish, publicU
           </ul>
         )}
 
-        {canPublish && dirty && <p className="crm-help mt-4">Guarda los ajustes antes de publicar.</p>}
+        {canPublish && dirty && status !== "archived" && <p className="crm-help mt-4">Guarda los ajustes antes de publicar.</p>}
 
         {!canPublish ? (
           <p className="crm-help mt-4">Solo un administrador puede publicar.</p>

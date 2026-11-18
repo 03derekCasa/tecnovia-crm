@@ -11,18 +11,14 @@ export default async function EditWebPagePage(props: { params: Promise<{ id: str
   await requireWebPermission();
   const { id } = await props.params;
   const page = await getWebPage(id);
-  if (!page) notFound();
+  // Archived pages are out of the list and cannot be edited.
+  if (!page || page.status === "archived") notFound();
   const document = webDocumentSchema.safeParse(page.draft_document);
 
   return (
     <div className="space-y-3">
-      <Breadcrumbs
-        items={[
-          { label: "Páginas web", href: "/web-pages" },
-          { label: page.internal_name, href: `/web-pages/${page.id}` },
-          { label: "Editar" },
-        ]}
-      />
+      {/* No links: leaving goes through the top bar, which saves pending changes first. */}
+      <Breadcrumbs items={[{ label: "Páginas web" }, { label: page.internal_name }, { label: "Editar" }]} />
       {document.success ? (
         <WebPageEditor
           page={{

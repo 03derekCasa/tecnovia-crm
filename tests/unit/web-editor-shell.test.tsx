@@ -129,6 +129,23 @@ describe("sections panel", () => {
     expect(button(html, "Ocultar Proceso")).toBeUndefined();
   });
 
+  it("numbers repeated section types in every name", () => {
+    const cards = document.sections.find((s) => s.type === "cards")!;
+    const at = document.sections.indexOf(cards);
+    const doubled = { ...document, sections: document.sections.toSpliced(at + 1, 0, { ...cards, id: crypto.randomUUID(), hidden: true }) };
+    const html = panel(doubled);
+    for (const action of ["Subir", "Bajar", "Duplicar", "Ocultar", "Eliminar"]) {
+      expect(button(html, `${action} Servicios`), action).toBeDefined();
+    }
+    for (const action of ["Subir", "Bajar", "Duplicar", "Mostrar", "Eliminar"]) {
+      expect(button(html, `${action} Servicios 2`), action).toBeDefined();
+    }
+    expect(button(html, "Servicios")).toBeDefined();
+    expect(html).toMatch(/<button[^>]*aria-pressed="false"[^>]*>Servicios 2<span/);
+    // Types that appear once keep their plain name.
+    expect(button(html, "Subir Proceso")).toBeDefined();
+  });
+
   it("marks the selected section", () => {
     expect(panel(document, idOf("steps"))).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Proceso/);
   });
@@ -222,6 +239,20 @@ describe("edit page", () => {
     expect(isDisabled(html, "Deshacer")).toBe(true);
     expect(html).toContain('src="/web-render/draft/page-1?v=3"');
     expect(html).not.toContain(PAGE_CONFLICT_MESSAGE);
+  });
+
+  it("shows the parent breadcrumbs as plain text, so leaving goes through the top bar", async () => {
+    const html = await render();
+    const nav = html.match(/<nav aria-label="Migas de pan".*?<\/nav>/)?.[0];
+    expect(nav).toBeDefined();
+    expect(nav).toContain("Páginas web");
+    expect(nav).toContain("Campaña primavera");
+    expect(nav).not.toContain("<a");
+  });
+
+  it("returns not found for an archived page", async () => {
+    state.page = { ...basePage, status: "archived" };
+    await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
   });
 
   it("returns not found for a missing page", async () => {

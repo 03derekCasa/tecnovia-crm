@@ -43,12 +43,14 @@ export default async function WebPageDetailPage(props: {
             <StatusBadge status={badge.status} label={badge.label} />
           </h2>
         </div>
-        <Link
-          href={`/web-pages/${page.id}/edit`}
-          className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"
-        >
-          <PenLine size={15} aria-hidden="true" /> Editar contenido
-        </Link>
+        {page.status !== "archived" && (
+          <Link
+            href={`/web-pages/${page.id}/edit`}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"
+          >
+            <PenLine size={15} aria-hidden="true" /> Editar contenido
+          </Link>
+        )}
       </header>
 
       <UnsavedSettingsProvider>
