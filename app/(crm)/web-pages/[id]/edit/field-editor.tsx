@@ -20,8 +20,8 @@ import {
   type LinkDraft,
 } from "@/lib/web/editor/field-edit";
 import type { FieldDescriptor } from "@/lib/web/editor/fields";
-import { demoMediaResolver } from "@/lib/web/media/resolver";
 import { TextField } from "../../text-field";
+import { ImagePicker, type ImageValue } from "./image-picker";
 import { IconButton } from "./sections-panel";
 
 /** An in-page destination offered by link fields: `#anchor` and the section's name. */
@@ -33,6 +33,8 @@ export type FieldContext = {
   disabled: boolean;
   /** `group` names the text control being typed in, so its keystrokes are one undo step. */
   onChange: (section: Section, group?: string) => void;
+  /** Replaces the desktop or mobile image at `path` (one undo step). */
+  onImage: (path: FieldPath, value: ImageValue, slot: "desktop" | "mobile") => void;
 };
 
 type FieldProps = { field: FieldDescriptor; path: FieldPath; context: FieldContext };
@@ -177,15 +179,16 @@ function LinkEditor({ field, path, context }: FieldProps) {
 function ImageEditor({ field, path, context }: FieldProps) {
   const id = controlId(context, path);
   const image = valueAt(context.section, path) as ImageField | undefined;
-  const src = image ? demoMediaResolver(image.media, "desktop")?.src : null;
+  const { disabled, onImage } = context;
   return (
     <Group label={field.label}>
-      {src ? (
-        // Read-only thumbnail of the current image; the alt text below describes it.
-        <img src={src} alt="" className="aspect-[4/3] w-full rounded-lg border border-line-soft bg-panel object-cover" />
-      ) : (
-        <p className="grid aspect-[4/3] place-items-center rounded-lg border border-line-soft bg-panel text-xs text-muted">Sin imagen</p>
-      )}
+      <ImagePicker
+        ratio={field.ratio!}
+        value={{ media: image?.media ?? null, crop: image?.crop ?? null }}
+        removable={field.optional === true}
+        disabled={disabled}
+        onChange={(value) => onImage(path, value, "desktop")}
+      />
       {image && (
         <TextField
           id={`${id}-alt`}
@@ -193,11 +196,26 @@ function ImageEditor({ field, path, context }: FieldProps) {
           value={image.alt}
           maxLength={DOCUMENT_LIMITS.item}
           counter
-          disabled={context.disabled}
+          disabled={disabled}
           onChange={(alt) => context.onChange(setField(context.section, path, { ...image, alt }), `${id}-alt`)}
         />
       )}
-      <p className="crm-help">Podrás cambiar la imagen en la siguiente versión.</p>
+      {field.mobileRatio && (
+        <Group label="Imagen para móvil">
+          <ImagePicker
+            ratio={field.mobileRatio}
+            value={{ media: image?.mobileMedia ?? null, crop: image?.mobileCrop ?? null }}
+            removable={false}
+            disabled={disabled}
+            emptyLabel="Se usa la imagen de escritorio"
+            onChange={(value) => onImage(path, value, "mobile")}
+          >
+            <Button type="button" variant="ghost" size="sm" disabled={disabled || !image?.mobileMedia} onClick={() => onImage(path, { media: null, crop: null }, "mobile")}>
+              Usar la misma que en escritorio
+            </Button>
+          </ImagePicker>
+        </Group>
+      )}
     </Group>
   );
 }

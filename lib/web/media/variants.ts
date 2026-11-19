@@ -104,3 +104,20 @@ export function isCropTooSmall(ratio: ImageRatio, sourceWidth: number, sourceHei
   const cropWidth = crop.width * sourceWidth;
   return cropWidth < Math.max(MIN_CROP_WIDTH, Math.min(...variantWidths(ratio, sourceWidth, sourceHeight, crop)));
 }
+
+/** Rectangle in percentages (0..100) of the image, as react-easy-crop reports and accepts it. */
+export type PercentArea = { x: number; y: number; width: number; height: number };
+
+const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
+
+/** A react-easy-crop area as a crop in fractions, kept inside the image (the library may overshoot by a rounding). */
+export function cropFromPercentages(area: PercentArea): Crop {
+  const x = clamp01(area.x / 100);
+  const y = clamp01(area.y / 100);
+  return { x, y, width: Math.min(clamp01(area.width / 100), 1 - x), height: Math.min(clamp01(area.height / 100), 1 - y) };
+}
+
+/** A stored crop as the area react-easy-crop opens with. */
+export function cropToPercentages(crop: Crop): PercentArea {
+  return { x: crop.x * 100, y: crop.y * 100, width: crop.width * 100, height: crop.height * 100 };
+}

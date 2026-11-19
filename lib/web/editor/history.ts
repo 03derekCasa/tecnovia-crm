@@ -48,6 +48,13 @@ export function historyReducer(state: History, action: HistoryAction): History {
   }
 }
 
+/** After a template change is saved, the server's document (uploaded images reframed for the new slots) replaces the
+ * one sent, so later saves carry its references; if the document changed meanwhile the newer edits are kept. */
+export function adoptSavedDocument(state: History, sent: WebDocument, saved: WebDocument): History {
+  if (state.present.document !== sent) return state;
+  return historyReducer(state, { type: "reset", snapshot: { ...state.present, document: saved } });
+}
+
 /** The parts of a KeyboardEvent the shortcut needs, so it can be tested without a DOM. */
 export type ShortcutEvent = {
   key: string;

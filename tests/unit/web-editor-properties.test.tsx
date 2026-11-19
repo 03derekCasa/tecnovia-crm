@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/app/(crm)/web-pages/media-actions", () => ({}));
+
 import { DesignDialog, TemplateChangeConfirmation, templateChangeNotes } from "@/app/(crm)/web-pages/[id]/edit/design-dialog";
 import { PropertiesPanel } from "@/app/(crm)/web-pages/[id]/edit/properties-panel";
+import { PageMediaContext } from "@/app/(crm)/web-pages/[id]/media-picker";
 import { demoDocument } from "@/lib/web/demo-content";
 import { sectionSchema, type Section, type SectionType, type WebDocument } from "@/lib/web/document";
 import {
@@ -40,7 +45,11 @@ const expectValid = (section: Section) => {
 };
 
 const panel = (doc: WebDocument, section: Section | null, template: TemplateKey = "services", disabled = false) =>
-  renderToStaticMarkup(<PropertiesPanel template={template} document={doc} section={section} disabled={disabled} onChange={noop} />);
+  renderToStaticMarkup(
+    <PageMediaContext value={{ pageId: "page-1", items: [], error: null, add: noop }}>
+      <PropertiesPanel template={template} document={doc} section={section} disabled={disabled} onChange={noop} />
+    </PageMediaContext>,
+  );
 
 /** Attributes of the <button> whose aria-label or visible text is `name`, or undefined. */
 function button(html: string, name: string): string | undefined {
@@ -86,11 +95,11 @@ describe("properties panel", () => {
     expect(html).toContain("Botón principal");
     expect(controlId(html, "Texto del enlace")).toBeTruthy();
     expect(controlId(html, "Destino")).toBeTruthy();
-    // Image: read-only thumbnail, alt text with counter, and the note.
+    // Image: thumbnail, alt text with counter and the image controls (web-editor-media.test.tsx).
     expect(html).toContain(`src="/web-demo/services-hero.svg"`);
     expect(controlId(html, "Texto alternativo")).toBeTruthy();
     expect(html).toContain(`${hero.image.alt.length}/300`);
-    expect(html).toContain("Podrás cambiar la imagen en la siguiente versión.");
+    expect(button(html, "Cambiar imagen")).toBeDefined();
   });
 
   it("offers existing section anchors as destinations", () => {

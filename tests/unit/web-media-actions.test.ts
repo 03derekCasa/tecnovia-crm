@@ -332,6 +332,7 @@ describe("finalizeMediaUploadAction", () => {
     const thumb = await sharp(buckets["web-media"]!.get(`${PAGE_ID}/${media!.id}/thumb.webp`)!).metadata();
     expect([thumb.format, thumb.width, thumb.height]).toEqual(["webp", 320, 213]);
     expect(media!.thumbnailUrl).toBe(`https://signed.test/${PAGE_ID}/${media!.id}/thumb.webp?e=3600`);
+    expect(media!.sourceUrl).toBe(`https://signed.test/${PAGE_ID}/${media!.id}/source.webp?e=3600`);
   });
 
   it("never enlarges the thumbnail of a small image", async () => {
@@ -345,7 +346,7 @@ describe("finalizeMediaUploadAction", () => {
 });
 
 describe("listPageMediaAction", () => {
-  it("lists the page's media newest first with signed thumbnails in one call", async () => {
+  it("lists the page's media newest first with signed thumbnails and sources in one call", async () => {
     asEmployee(true);
     await seedMedia();
     db.web_media!.push({ ...db.web_media![0]!, id: UPLOAD_ID, created_at: "2026-11-19T12:00:00Z", alt: "Nueva" });
@@ -360,6 +361,7 @@ describe("listPageMediaAction", () => {
       alt: "Nueva",
       originalName: "foto.jpg",
       thumbnailUrl: `https://signed.test/${PAGE_ID}/${UPLOAD_ID}/thumb.webp?e=3600`,
+      sourceUrl: `https://signed.test/${PAGE_ID}/${UPLOAD_ID}/source.webp?e=3600`,
     });
     expect(calls("createSignedUrls")).toHaveLength(1);
   });

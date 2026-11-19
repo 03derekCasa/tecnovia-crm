@@ -158,12 +158,27 @@ describe("createSnapshotSave", () => {
   const doc = { schemaVersion: 1, meta: {}, sections: [] } as unknown as WebDocument;
   const snapshot = (palette: EditorSnapshot["palette"]): EditorSnapshot => ({ document: doc, palette });
 
+  // The document the design action stores (images reframed for the template).
+  const adapted = { ...doc, sections: [] } as WebDocument;
+
   function setupSave() {
     const saveDraft = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
-    const changeDesign = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
+    const changeDesign = vi.fn(
+      async (version: number): Promise<ActionResult<{ version: number; document: WebDocument }>> => ({
+        ok: true,
+        message: "Diseño actualizado",
+        data: { version: version + 1, document: adapted },
+      }),
+    );
+    const onTemplateSaved = vi.fn();
     let template: "services" | "product" = "services";
-    const save = createSnapshotSave({ saveDraft, changeDesign }, { template: "services", palette: "corporate_blue" }, () => template);
-    return { saveDraft, changeDesign, save, setTemplate: (t: typeof template) => (template = t) };
+    const save = createSnapshotSave(
+      { saveDraft, changeDesign },
+      { template: "services", palette: "corporate_blue" },
+      () => template,
+      onTemplateSaved,
+    );
+    return { saveDraft, changeDesign, onTemplateSaved, save, setTemplate: (t: typeof template) => (template = t) };
   }
 
   it("saves the draft while the palette is the saved one", async () => {
@@ -193,10 +208,25 @@ describe("createSnapshotSave", () => {
     expect(saveDraft).not.toHaveBeenCalled();
   });
 
-  it("changes the design when the current template differs from the saved one", async () => {
-    const { changeDesign, save, setTemplate } = setupSave();
+  it("changes the design when the current template differs from the saved one and hands over the saved document", async () => {
+    const { changeDesign, onTemplateSaved, save, setTemplate } = setupSave();
     setTemplate("product");
-    await save(snapshot("corporate_blue"), 4);
+    const sent = snapshot("corporate_blue");
+    await save(sent, 4);
     expect(changeDesign).toHaveBeenCalledWith(4, { template: "product", palette: "corporate_blue", document: doc });
+    expect(onTemplateSaved).toHaveBeenCalledExactlyOnceWith(sent.document, adapted);
+    // Later saves of that template are plain draft saves.
+    await save(sent, 5);
+    expect(onTemplateSaved).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands over no document for a palette change or a failed template change", async () => {
+    const { changeDesign, onTemplateSaved, save, setTemplate } = setupSave();
+    await save(snapshot("natural_earth"), 4);
+    setTemplate("product");
+    changeDesign.mockResolvedValueOnce({ ok: false, message: "No se pudo cambiar el diseño." });
+    await save(snapshot("natural_earth"), 5);
+    expect(changeDesign).toHaveBeenCalledTimes(2);
+    expect(onTemplateSaved).not.toHaveBeenCalled();
   });
 });

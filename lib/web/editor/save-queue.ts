@@ -114,21 +114,26 @@ export function createSaveQueue<T>(
 type DesignInput = { template: TemplateKey; palette: PaletteKey; document: WebDocument };
 
 /** Save function of the editor: a draft save while template and palette are the saved ones, else a design change
- * (so undoing a palette change persists it too). */
+ * (so undoing a palette change persists it too). A saved template change hands the document the server stored
+ * (images reframed for the new slots) to `onTemplateSaved`, with the document that was sent. */
 export function createSnapshotSave(
   actions: {
     saveDraft: (version: number, document: WebDocument) => Promise<SaveResult>;
-    changeDesign: (version: number, input: DesignInput) => Promise<SaveResult>;
+    changeDesign: (version: number, input: DesignInput) => Promise<ActionResult<{ version: number; document: WebDocument }>>;
   },
   saved: { template: TemplateKey; palette: PaletteKey },
   currentTemplate: () => TemplateKey,
+  onTemplateSaved: (sent: WebDocument, saved: WebDocument) => void,
 ): SaveFn<EditorSnapshot> {
   let design = saved;
   return async ({ document, palette }, version) => {
     const template = currentTemplate();
     if (template === design.template && palette === design.palette) return actions.saveDraft(version, document);
     const result = await actions.changeDesign(version, { template, palette, document });
-    if (result.ok) design = { template, palette };
+    if (result.ok) {
+      if (template !== design.template && result.data) onTemplateSaved(document, result.data.document);
+      design = { template, palette };
+    }
     return result;
   };
 }

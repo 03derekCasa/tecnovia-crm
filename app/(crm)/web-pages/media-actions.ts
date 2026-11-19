@@ -14,7 +14,7 @@ import {
 } from "@/lib/services/web/media";
 import { getWebPageTemplate } from "@/lib/services/web/pages";
 import { cropSchema, type MediaRef } from "@/lib/web/document";
-import { MAX_BYTES, SIZE_MESSAGE } from "@/lib/web/media/processing";
+import { MAX_BYTES, SIZE_MESSAGE } from "@/lib/web/media/upload-rules";
 import { isOriginalPath } from "@/lib/web/media/storage-paths";
 import { isCropTooSmall, RATIO_VALUES, type Crop, type ImageRatio } from "@/lib/web/media/variants";
 import { requireWebPermission } from "@/lib/web/permissions";

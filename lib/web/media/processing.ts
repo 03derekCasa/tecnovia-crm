@@ -1,5 +1,6 @@
 import "server-only";
 import sharp, { type Metadata, type SharpOptions } from "sharp";
+import { FORMAT_MESSAGE, MAX_BYTES, SIZE_MESSAGE } from "./upload-rules";
 import { defaultCrop, RATIO_VALUES, type Crop, type ImageRatio } from "./variants";
 
 /** Error whose message can be shown to the user as is. */
@@ -10,11 +11,8 @@ export class MediaError extends Error {
   }
 }
 
-const FORMAT_MESSAGE = "Formato no admitido. Sube una imagen JPG, PNG o WebP.";
-export const SIZE_MESSAGE = "La imagen supera los 10 MB.";
 const DIMENSION_MESSAGE = "La imagen es demasiado grande (máximo 8000 px por lado).";
 
-export const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_SIDE = 8000;
 const MAX_PIXELS = 40_000_000;
 const SOURCE_MAX_SIDE = 2560;

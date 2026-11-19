@@ -27,7 +27,10 @@ export type WebMediaItem = {
   height: number;
   alt: string;
   originalName: string | null;
+  /** Signed library thumbnail; "" when it could not be signed. */
   thumbnailUrl: string;
+  /** Signed normalised source the editor frames; "" when it could not be signed. */
+  sourceUrl: string;
 };
 
 /** Rendered widths per variant key. */
@@ -74,14 +77,19 @@ async function signedUrls(paths: string[]): Promise<Map<string, string>> {
   return new Map(signed.flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
 }
 
-const toItem = (row: MediaRow, thumbnailUrl: string): WebMediaItem => ({
-  id: row.id,
-  width: row.width,
-  height: row.height,
-  alt: row.alt,
-  originalName: row.original_name,
-  thumbnailUrl,
-});
+/** Items of the page's rows with their signed thumbnail and source (one signing call). */
+async function toItems(pageId: string, rows: MediaRow[]): Promise<WebMediaItem[]> {
+  const urls = await signedUrls(rows.flatMap((row) => [thumbnailPath(pageId, row.id), sourcePath(pageId, row.id)]));
+  return rows.map((row) => ({
+    id: row.id,
+    width: row.width,
+    height: row.height,
+    alt: row.alt,
+    originalName: row.original_name,
+    thumbnailUrl: urls.get(thumbnailPath(pageId, row.id)) ?? "",
+    sourceUrl: urls.get(sourcePath(pageId, row.id)) ?? "",
+  }));
+}
 
 /** The page's media rows, newest first. */
 export async function pageMediaRows(pageId: string): Promise<MediaRow[]> {
@@ -164,8 +172,8 @@ export async function finalizeMediaUpload(
       .select(ROW_COLUMNS)
       .single();
     if (error) throw new Error(dbErrorMessage(error));
-    const urls = await signedUrls([thumbnail]);
-    return toItem(data as MediaRow, urls.get(thumbnail) ?? "");
+    const [item] = await toItems(pageId, [data as MediaRow]);
+    return item!;
   } catch (error) {
     if (stored.length > 0) await removeQuietly(bucket, stored);
     throw error;
@@ -174,11 +182,9 @@ export async function finalizeMediaUpload(
   }
 }
 
-/** The page's media, newest first, with signed URLs of their thumbnails (one signing call). */
+/** The page's media, newest first, with signed URLs of their thumbnails and sources. */
 export async function listPageMedia(pageId: string): Promise<WebMediaItem[]> {
-  const rows = await pageMediaRows(pageId);
-  const urls = await signedUrls(rows.map((row) => thumbnailPath(pageId, row.id)));
-  return rows.map((row) => toItem(row, urls.get(thumbnailPath(pageId, row.id)) ?? ""));
+  return toItems(pageId, await pageMediaRows(pageId));
 }
 
 /**

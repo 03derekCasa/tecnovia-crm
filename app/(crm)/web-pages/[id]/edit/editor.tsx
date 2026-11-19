@@ -4,13 +4,21 @@ import { useEffect, useEffectEvent, useRef, useState, useTransition } from "reac
 import { useRouter } from "next/navigation";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { sectionAnchors, type WebDocument } from "@/lib/web/document";
-import { createHistory, historyReducer, historyShortcut, type EditorSnapshot, type HistoryAction } from "@/lib/web/editor/history";
+import {
+  adoptSavedDocument,
+  createHistory,
+  historyReducer,
+  historyShortcut,
+  type EditorSnapshot,
+  type HistoryAction,
+} from "@/lib/web/editor/history";
 import { createSaveQueue, createSnapshotSave, hasUnsavedChanges, type SaveState } from "@/lib/web/editor/save-queue";
 import type { PaletteKey } from "@/lib/web/palettes";
 import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
 import type { TemplateKey } from "@/lib/web/templates";
 import { changeDesignAction, saveDraftAction } from "../../actions";
 import type { Device } from "../../devices";
+import { PageMediaProvider } from "../media-picker";
 import { DesignDialog, type TemplateSwitch } from "./design-dialog";
 import { PreviewPane } from "./preview-pane";
 import { PropertiesPanel } from "./properties-panel";
@@ -64,6 +72,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         },
         { template: page.template, palette: page.palette },
         () => templateRef.current,
+        (sent, saved) => setHistory((current) => adoptSavedDocument(current, sent, saved)),
       ),
       page.version,
       (state, version) => setSave({ state, version }),
@@ -73,8 +82,11 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
   const [device, setDevice] = useState<Device>("desktop");
   const [designOpen, setDesignOpen] = useState(false);
   const [confirmLeave, setConfirmLeave] = useState(false);
+  // Until a template change is saved nothing is edited, so no edit is built on references the server reframes.
+  const [switching, setSwitching] = useState(false);
 
-  const locked = save.state === "conflict";
+  const conflict = save.state === "conflict";
+  const locked = conflict || switching;
   const { document } = history.present;
   const selected = document.sections.find((s) => s.id === selectedId) ?? null;
   const anchor = selected ? (sectionAnchors(document.sections)[selected.id] ?? null) : null;
@@ -99,7 +111,8 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
     setTemplate(to);
     setDesignOpen(false);
     apply({ type: "reset", snapshot: { ...history.present, document: result.document } });
-    void queue.flush();
+    setSwitching(true);
+    void queue.flush().finally(() => setSwitching(false));
   };
 
   // The detail page reads the stored draft: navigate once pending changes are saved, else ask first (client-side
@@ -152,7 +165,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         onDesign={locked ? undefined : () => setDesignOpen(true)}
         onLeave={leave}
       />
-      {locked && <ConflictBanner message={PAGE_CONFLICT_MESSAGE} reloading={reloading} onReload={onReload} />}
+      {conflict && <ConflictBanner message={PAGE_CONFLICT_MESSAGE} reloading={reloading} onReload={onReload} />}
       <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px]">
         <SectionsPanel
           template={template}
@@ -164,13 +177,15 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         />
         <PreviewPane pageId={page.id} version={save.version} anchor={anchor} device={device} />
         <aside aria-label="Propiedades" className="lg:col-span-2 xl:col-span-1">
-          <PropertiesPanel
-            template={template}
-            document={document}
-            section={selected}
-            disabled={locked}
-            onChange={(next, group) => change({ ...history.present, document: next }, group)}
-          />
+          <PageMediaProvider pageId={page.id}>
+            <PropertiesPanel
+              template={template}
+              document={document}
+              section={selected}
+              disabled={locked}
+              onChange={(next, group) => change({ ...history.present, document: next }, group)}
+            />
+          </PageMediaProvider>
         </aside>
       </div>
       <ConfirmDialog

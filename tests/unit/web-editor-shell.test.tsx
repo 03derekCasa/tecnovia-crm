@@ -5,6 +5,7 @@ import { demoDocument } from "@/lib/web/demo-content";
 import type { WebDocument } from "@/lib/web/document";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/app/(crm)/web-pages/media-actions", () => ({ listPageMediaAction: vi.fn() }));
 
 const { state, requireUser } = vi.hoisted(() => ({
   state: { page: null as unknown as WebPageDetail | null },

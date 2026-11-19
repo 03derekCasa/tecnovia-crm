@@ -4,6 +4,7 @@ import { ScaledFrame } from "@/app/(crm)/web-pages/scaled-frame";
 import type { WebPageDetail, WebPageRow } from "@/lib/services/web/pages";
 
 vi.mock("server-only", () => ({}));
+vi.mock("@/app/(crm)/web-pages/media-actions", () => ({ listPageMediaAction: vi.fn() }));
 
 const { state, requireUser } = vi.hoisted(() => ({
   state: { page: null as unknown as WebPageDetail, list: [] as WebPageRow[] },
@@ -159,12 +160,17 @@ describe("web page detail", () => {
 });
 
 describe("unsaved settings guard", () => {
-  const saved = { seoTitle: "a", seoDescription: "b", privacyUrl: "c", slug: "d" };
+  const image = { media: null, crop: null };
+  const saved = { seoTitle: "a", seoDescription: "b", privacyUrl: "c", slug: "d", ogImage: image, favicon: image };
 
   it("detects any changed settings field", () => {
     expect(isSettingsDirty(saved, { ...saved })).toBe(false);
-    for (const key of Object.keys(saved) as (keyof typeof saved)[]) {
+    for (const key of ["seoTitle", "seoDescription", "privacyUrl", "slug"] as const) {
       expect(isSettingsDirty(saved, { ...saved, [key]: "x" }), key).toBe(true);
+    }
+    for (const key of ["ogImage", "favicon"] as const) {
+      const media = { source: "demo" as const, key: "services-hero" as const };
+      expect(isSettingsDirty(saved, { ...saved, [key]: { media, crop: null } }), key).toBe(true);
     }
   });
 
