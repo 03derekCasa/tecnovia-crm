@@ -19,8 +19,8 @@ type Meta = WebDocument["meta"];
 const EMPTY_META: Meta = {
   seoTitle: "",
   seoDescription: "",
-  ogImage: { media: null },
-  favicon: { media: null },
+  ogImage: { media: null, crop: null },
+  favicon: { media: null, crop: null },
   privacyUrl: "",
 };
 

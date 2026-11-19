@@ -139,7 +139,7 @@ describe("web page detail", () => {
   it("fills the settings form from the stored meta, or empty when it is invalid", async () => {
     state.page = {
       ...basePage,
-      meta: { seoTitle: "Reformas en primavera", seoDescription: "", ogImage: { media: null }, favicon: { media: null }, privacyUrl: "https://example.com/privacidad" },
+      meta: { seoTitle: "Reformas en primavera", seoDescription: "", ogImage: { media: null, crop: null }, favicon: { media: null, crop: null }, privacyUrl: "https://example.com/privacidad" },
     };
     const html = await render();
     expect(html).toContain('value="Reformas en primavera"');

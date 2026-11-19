@@ -51,8 +51,8 @@ const CONFLICT = "Otra persona ha modificado esta landing. Recarga para ver los 
 const validMeta = {
   seoTitle: "Reformas Primavera",
   seoDescription: "Reformas integrales en primavera",
-  ogImage: { media: null },
-  favicon: { media: null },
+  ogImage: { media: null, crop: null },
+  favicon: { media: null, crop: null },
   privacyUrl: "https://example.com/privacidad",
 };
 const pageRow = (draftDocument: unknown) => ({

@@ -106,13 +106,14 @@ export const imageFieldSchema = z.object({
   mobileCrop: cropSchema.nullable().optional(),
 });
 
-// Social image and favicon of the page. Documents stored before uploads (phases 1-3) hold the bare reference or null:
-// it is read as the same image without a crop.
-const metaImageObject = z.object({ media: mediaRefSchema.nullable(), crop: cropSchema.nullable().optional() });
-const metaImageSchema = z.union([
-  metaImageObject,
-  mediaRefSchema.nullable().transform((media): z.infer<typeof metaImageObject> => ({ media, crop: null })),
-]);
+// Social image and favicon of the page, always parsed to { media, crop }. Documents stored before uploads (phases
+// 1-3) hold the bare reference or null: it is wrapped as the same image without a crop.
+const isLegacyMetaImage = (value: unknown) =>
+  value === null || (typeof value === "object" && "source" in value);
+const metaImageSchema = z.preprocess(
+  (value) => (isLegacyMetaImage(value) ? { media: value, crop: null } : value),
+  z.object({ media: mediaRefSchema.nullable(), crop: cropSchema.nullable().default(null) }),
+);
 
 export const linkFieldSchema = z.object({
   label: text(DOCUMENT_LIMITS.label).min(1, "El texto del enlace es obligatorio"),

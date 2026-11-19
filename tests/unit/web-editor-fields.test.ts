@@ -211,6 +211,14 @@ describe("documentIssueMessage", () => {
     expect(message(longTitle("stats"), "product")).toBe("Cifras · Título: máximo 120 caracteres.");
   });
 
+  it("reports a meta image crop outside the image with the crop message", () => {
+    const crop = { x: 0.5, y: 0, width: 0.6, height: 1 };
+    const input = { ...doc(), meta: { ...doc().meta, ogImage: { media: null, crop } } };
+    const parsed = webDocumentSchema.safeParse(input);
+    expect(parsed.error?.issues[0]?.path).toEqual(["meta", "ogImage", "crop"]);
+    expect(message(input)).toBe("El encuadre se sale de la imagen");
+  });
+
   it("falls back to a Spanish message when the path cannot be mapped", () => {
     expect(message({ ...doc(), sections: "nope" })).toBe("El contenido de la landing no es válido.");
     expect(message(null)).toBe("El contenido de la landing no es válido.");

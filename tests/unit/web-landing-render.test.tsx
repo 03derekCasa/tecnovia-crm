@@ -494,8 +494,10 @@ describe("resolved images", () => {
     const html = render(demoDocument("campaign", "Tu empresa"), "corporate_blue", "campaign", responsive);
     const hero = html.slice(html.indexOf('id="hero"'), html.indexOf('id="value"'));
     expect(hero).toContain(
-      '<picture><source media="(max-width: 767px)" srcSet="/img/campaign-hero-mobile-mobile-640.webp 640w, /img/campaign-hero-mobile-mobile-1280.webp 1280w" sizes="100vw"/><img src="/img/campaign-hero-desktop-640.webp"',
+      '<picture><source media="(max-width: 767px)" srcSet="/img/campaign-hero-mobile-mobile-640.webp 640w, /img/campaign-hero-mobile-mobile-1280.webp 1280w" sizes="100vw" width="1280" height="960"/><img src="/img/campaign-hero-desktop-640.webp"',
     );
+    // The mobile source carries the size of the mobile image.
+    expect(hero).toMatch(/<source media="\(max-width: 767px\)"[^>]* width="1280" height="960"\/>/);
     // Without a mobile image the mobile slot of the desktop image still differs, so the picture stays.
     const doc = withSection(demoDocument("campaign", "Tu empresa"), "hero", (s) => {
       s.image.mobileMedia = null;

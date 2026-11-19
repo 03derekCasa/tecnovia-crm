@@ -47,7 +47,13 @@ export function WebImage({
     <div className={className} style={style}>
       {differs ? (
         <picture>
-          <source media={MOBILE_QUERY} srcSet={mobile.srcSet ?? mobile.src} sizes={sizes(mobile)} />
+          <source
+            media={MOBILE_QUERY}
+            srcSet={mobile.srcSet ?? mobile.src}
+            sizes={sizes(mobile)}
+            width={mobile.width}
+            height={mobile.height}
+          />
           {img}
         </picture>
       ) : (

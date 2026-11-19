@@ -265,6 +265,9 @@ describe("media references", () => {
       favicon: { media: null, crop: null },
     };
     expect(parse({ ...doc, meta }).meta).toEqual(meta);
+    // Without a crop the image parses to the same shape, with a null crop.
+    const bare = parse({ ...doc, meta: { ...meta, ogImage: { media: meta.ogImage.media } } });
+    expect(bare.meta.ogImage).toEqual({ media: meta.ogImage.media, crop: null });
     expect(webDocumentSchema.safeParse({ ...doc, meta: { ...meta, ogImage: { media: "https://x.es/a.png" } } }).success).toBe(
       false,
     );
@@ -289,6 +292,7 @@ describe("media references", () => {
     const ref = { source: "demo", key: "campaign-hero" };
     const parsed = parse({ ...doc, meta: { ...doc.meta, ogImage: ref, favicon: null } });
     expect(parsed.meta.ogImage).toEqual({ media: ref, crop: null });
+    expect(parsed.meta.favicon).toEqual({ media: null, crop: null });
   });
 });
 
