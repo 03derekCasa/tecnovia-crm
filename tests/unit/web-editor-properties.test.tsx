@@ -14,6 +14,7 @@ import {
   moveItem,
   removeItem,
   setField,
+  setImage,
   UNSAFE_LINK_MESSAGE,
   withSection,
 } from "@/lib/web/editor/field-edit";
@@ -30,7 +31,8 @@ function sectionOf<T extends SectionType>(doc: WebDocument, type: T): Extract<Se
   return section as Extract<Section, { type: T }>;
 }
 
-const field = (type: SectionType, key: string): FieldDescriptor => SECTION_FIELDS[type].find((f) => f.key === key)!;
+const field = (type: SectionType, key: string): FieldDescriptor =>
+  SECTION_FIELDS.services[type].find((f) => f.key === key)!;
 
 const expectValid = (section: Section) => {
   const parsed = sectionSchema.safeParse(section);
@@ -227,6 +229,36 @@ describe("field edits", () => {
     const gallery = sectionOf(galleryDoc, "gallery");
     const image = (addItem(removeItem(gallery, ["items"], 0), ["items"], field("gallery", "items")) as typeof gallery).items.at(-1);
     expect(image).toEqual({ media: null, alt: "" });
+  });
+
+  it("sets desktop and mobile images immutably, keeping the alt text", () => {
+    const campaign = demoDocument("campaign", "Acme");
+    const before = structuredClone(campaign);
+    const hero = sectionOf(campaign, "hero");
+    const media = { source: "upload" as const, id: crypto.randomUUID(), variant: "16x9-0123456789abcd" };
+    const crop = { x: 0, y: 0.1, width: 1, height: 0.8 };
+    const desktop = setImage(campaign, hero.id, ["image"], { media, crop }, "desktop");
+    expect(sectionOf(desktop, "hero").image).toEqual({ ...hero.image, media, crop });
+    expect(campaign).toEqual(before);
+    // Only the edited section is copied.
+    expect(desktop.sections.filter((s, i) => s !== campaign.sections[i]).map((s) => s.type)).toEqual(["hero"]);
+
+    const mobileMedia = { ...media, variant: "4x5-0123456789abcd" };
+    const mobile = setImage(desktop, hero.id, ["image"], { media: mobileMedia }, "mobile");
+    expect(sectionOf(mobile, "hero").image).toEqual({ ...hero.image, media, crop, mobileMedia, mobileCrop: null });
+    const noMobile = setImage(mobile, hero.id, ["image"], { media: null }, "mobile");
+    expect(sectionOf(noMobile, "hero").image).toMatchObject({ media, mobileMedia: null, mobileCrop: null });
+    expect(sectionOf(mobile, "hero").image.mobileMedia).toEqual(mobileMedia);
+    expectValid(sectionOf(noMobile, "hero"));
+
+    // An absent optional image is created with an empty alt text.
+    const services = demoDocument("services", "Acme");
+    const cards = sectionOf(services, "cards");
+    const bare = withSection(services, { ...cards, items: cards.items.map(({ title, text }) => ({ title, text })) });
+    const card = setImage(bare, cards.id, ["items", 1, "image"], { media, crop: null }, "desktop");
+    expect(sectionOf(card, "cards").items[1]!.image).toEqual({ media, crop: null, alt: "" });
+    expectValid(sectionOf(card, "cards"));
+    expect(() => setImage(services, crypto.randomUUID(), ["image"], { media }, "desktop")).toThrow();
   });
 
   it("removes and moves items", () => {

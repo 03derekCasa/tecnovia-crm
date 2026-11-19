@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import { Landing } from "@/components/web/landing";
 import { getCompanyName, getWebPage } from "@/lib/services/web/pages";
 import { webDocumentSchema } from "@/lib/web/document";
-import { demoMediaResolver } from "@/lib/web/media";
+import { demoMediaResolver } from "@/lib/web/media/resolver";
 
 // Current draft of a page, as shown by the CRM preview. Uploaded media arrive in phase 4.
 export default async function DraftLandingPage({ params }: { params: Promise<{ id: string }> }) {

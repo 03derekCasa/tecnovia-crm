@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { VARIANT_KEY_RE, type Crop } from "./media/variants";
 
 // Landing document stored in web_pages.draft_document and in revisions.
 // No HTML anywhere: every string is rendered as React text.
@@ -74,16 +75,44 @@ export function isSafeHref(href: string, anchors: string[]): boolean {
 const text = (max: number) => z.string().trim().max(max);
 const list = <T extends z.ZodType>(item: T, max: number = DOCUMENT_LIMITS.items) => z.array(item).max(max);
 
+// Images are referenced by id, never by URL or Base64: an upload names the web_media row and the variant (slot
+// ratio + crop) rendered for it.
 export const mediaRefSchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("demo"), key: z.enum(DEMO_MEDIA_KEYS) }),
-  z.object({ source: z.literal("upload"), id: z.uuid() }),
+  z.object({ source: z.literal("upload"), id: z.uuid(), variant: z.string().regex(VARIANT_KEY_RE) }),
 ]);
+
+// Float rounding allowance for crops that touch the right or bottom edge.
+const CROP_EPSILON = 1e-6;
+
+// Crop rectangle as fractions of the source image; it never leaves the image. z.number() rejects NaN and Infinity.
+export const cropSchema: z.ZodType<Crop> = z
+  .object({
+    x: z.number().min(0).lt(1),
+    y: z.number().min(0).lt(1),
+    width: z.number().gt(0).max(1),
+    height: z.number().gt(0).max(1),
+  })
+  .refine(
+    (crop) => crop.x + crop.width <= 1 + CROP_EPSILON && crop.y + crop.height <= 1 + CROP_EPSILON,
+    "El encuadre se sale de la imagen",
+  );
 
 export const imageFieldSchema = z.object({
   media: mediaRefSchema.nullable(),
   alt: text(DOCUMENT_LIMITS.item),
+  crop: cropSchema.nullable().optional(),
   mobileMedia: mediaRefSchema.nullable().optional(),
+  mobileCrop: cropSchema.nullable().optional(),
 });
+
+// Social image and favicon of the page. Documents stored before uploads (phases 1-3) hold the bare reference or null:
+// it is read as the same image without a crop.
+const metaImageObject = z.object({ media: mediaRefSchema.nullable(), crop: cropSchema.nullable().optional() });
+const metaImageSchema = z.union([
+  metaImageObject,
+  mediaRefSchema.nullable().transform((media): z.infer<typeof metaImageObject> => ({ media, crop: null })),
+]);
 
 export const linkFieldSchema = z.object({
   label: text(DOCUMENT_LIMITS.label).min(1, "El texto del enlace es obligatorio"),
@@ -255,8 +284,8 @@ export const sectionSchema = z.discriminatedUnion("type", [
 export const webPageMetaSchema = z.object({
   seoTitle: text(70),
   seoDescription: text(160),
-  ogImage: mediaRefSchema.nullable(),
-  favicon: mediaRefSchema.nullable(),
+  ogImage: metaImageSchema,
+  favicon: metaImageSchema,
   privacyUrl: text(300).refine(
     (url) => url === "" || (/^https:/i.test(url) && hrefKind(url) === "external"),
     "La URL debe empezar por https://",

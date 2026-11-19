@@ -20,7 +20,7 @@ import {
   type LinkDraft,
 } from "@/lib/web/editor/field-edit";
 import type { FieldDescriptor } from "@/lib/web/editor/fields";
-import { demoMediaResolver } from "@/lib/web/media";
+import { demoMediaResolver } from "@/lib/web/media/resolver";
 import { TextField } from "../../text-field";
 import { IconButton } from "./sections-panel";
 
@@ -177,7 +177,7 @@ function LinkEditor({ field, path, context }: FieldProps) {
 function ImageEditor({ field, path, context }: FieldProps) {
   const id = controlId(context, path);
   const image = valueAt(context.section, path) as ImageField | undefined;
-  const src = image ? demoMediaResolver(image.media, "desktop") : null;
+  const src = image ? demoMediaResolver(image.media, "desktop")?.src : null;
   return (
     <Group label={field.label}>
       {src ? (

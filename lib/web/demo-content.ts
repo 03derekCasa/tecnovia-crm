@@ -333,8 +333,8 @@ export function demoDocument(template: TemplateKey, publicName: string): WebDocu
     meta: {
       seoTitle: publicName.slice(0, 70),
       seoDescription: `${publicName}: información, preguntas frecuentes y contacto.`.slice(0, 160),
-      ogImage: null,
-      favicon: null,
+      ogImage: { media: null },
+      favicon: { media: null },
       privacyUrl: "",
     },
     sections: build(BUILDERS[template](publicName)),

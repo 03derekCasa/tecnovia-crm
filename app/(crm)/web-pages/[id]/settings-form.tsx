@@ -16,7 +16,13 @@ import { isSettingsDirty, useUnsavedSettings, type SettingsFields } from "./unsa
 type Meta = WebDocument["meta"];
 
 // Invalid stored meta arrives as null: start empty so the user can save valid values.
-const EMPTY_META: Meta = { seoTitle: "", seoDescription: "", ogImage: null, favicon: null, privacyUrl: "" };
+const EMPTY_META: Meta = {
+  seoTitle: "",
+  seoDescription: "",
+  ogImage: { media: null },
+  favicon: { media: null },
+  privacyUrl: "",
+};
 
 export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLocked }: {
   pageId: string;

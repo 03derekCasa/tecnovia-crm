@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { ImageField } from "@/lib/web/document";
-import type { MediaResolver } from "@/lib/web/media";
+import type { MediaResolver, ResolvedImage } from "@/lib/web/media/resolver";
 
 // Same breakpoint as the templates' md: (768px).
 const MOBILE_QUERY = "(max-width: 767px)";
@@ -27,20 +27,27 @@ export function WebImage({
   const desktop = resolveMedia(image.media, "desktop");
   if (!desktop) return null;
   const mobile = resolveMedia(image.mobileMedia ?? image.media, "mobile");
+  // Templates frame images up to the viewport width; the browser picks the width from the set.
+  const sizes = (resolved: ResolvedImage) => (resolved.srcSet ? "100vw" : undefined);
   const img = (
     <img
-      src={desktop}
+      src={desktop.src}
+      srcSet={desktop.srcSet}
+      sizes={sizes(desktop)}
+      width={desktop.width}
+      height={desktop.height}
       alt={image.alt}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
       className="block h-full w-full object-cover"
     />
   );
+  const differs = mobile && (mobile.src !== desktop.src || mobile.srcSet !== desktop.srcSet);
   return (
     <div className={className} style={style}>
-      {mobile && mobile !== desktop ? (
+      {differs ? (
         <picture>
-          <source media={MOBILE_QUERY} srcSet={mobile} />
+          <source media={MOBILE_QUERY} srcSet={mobile.srcSet ?? mobile.src} sizes={sizes(mobile)} />
           {img}
         </picture>
       ) : (

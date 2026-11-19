@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Landing } from "@/components/web/landing";
 import { getPreviewPage } from "@/lib/services/web/public";
-import { demoMediaResolver } from "@/lib/web/media";
+import { demoMediaResolver } from "@/lib/web/media/resolver";
 
 type Props = { params: Promise<{ token: string }> };
 

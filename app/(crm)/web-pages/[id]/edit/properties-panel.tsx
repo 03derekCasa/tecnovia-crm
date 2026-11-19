@@ -47,7 +47,7 @@ export function PropertiesPanel({
       <h3 className="text-xs font-bold text-ink">{sectionLabel(template, section.type)}</h3>
       {/* Keyed by section so link drafts do not leak into another section. */}
       <div key={section.id} className="space-y-4">
-        {SECTION_FIELDS[section.type].map((field) => (
+        {SECTION_FIELDS[template][section.type].map((field) => (
           <FieldEditor key={field.key} field={field} path={[field.key]} context={context} />
         ))}
       </div>

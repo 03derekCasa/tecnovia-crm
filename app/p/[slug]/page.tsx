@@ -3,7 +3,7 @@ import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { Landing } from "@/components/web/landing";
 import { getPublishedPage } from "@/lib/services/web/public";
-import { demoMediaResolver } from "@/lib/web/media";
+import { demoMediaResolver } from "@/lib/web/media/resolver";
 import { publicPageUrl } from "@/lib/web/site-url";
 
 type Props = { params: Promise<{ slug: string }> };

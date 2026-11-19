@@ -10,6 +10,7 @@ import {
   type Section,
   type WebDocument,
 } from "@/lib/web/document";
+import { variantKey } from "@/lib/web/media/variants";
 import { slugSchema, slugify } from "@/lib/web/slug";
 import { checkSections, TEMPLATE_KEYS, TEMPLATES } from "@/lib/web/templates";
 
@@ -181,6 +182,113 @@ describe("web document", () => {
     const sections = doc.sections.map((s) => (s.type === "hero" ? { ...s, title: "  Hola  " } : s));
     const hero = parse(withSections(doc, sections)).sections.find((s) => s.type === "hero");
     expect(hero?.type === "hero" && hero.title).toBe("Hola");
+  });
+});
+
+describe("media references", () => {
+  const upload = (variant = variantKey("4x3", null)) => ({ source: "upload", id: crypto.randomUUID(), variant });
+  const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.6 };
+  const withHeroImage = (image: object) => {
+    const doc = demoDocument("services", "Tu empresa");
+    return { ...doc, sections: doc.sections.map((s) => (s.type === "hero" ? { ...s, image } : s)) };
+  };
+  const heroImageValid = (image: object) => webDocumentSchema.safeParse(withHeroImage(image)).success;
+
+  it("accepts upload refs with a variant key, crops and a mobile image", () => {
+    const image = {
+      media: upload(variantKey("16x9", crop)),
+      alt: "Foto",
+      crop,
+      mobileMedia: upload(variantKey("4x5", null)),
+      mobileCrop: null,
+    };
+    const hero = parse(withHeroImage(image)).sections.find((s) => s.type === "hero");
+    expect(hero?.type === "hero" && hero.image).toEqual(image);
+    for (const ratio of ["4x3", "16x9", "1x1", "4x5", "1.91x1"] as const) {
+      expect(heroImageValid({ media: upload(variantKey(ratio, crop)), alt: "" }), ratio).toBe(true);
+    }
+  });
+
+  it("rejects upload refs without a well-formed variant", () => {
+    const id = crypto.randomUUID();
+    expect(heroImageValid({ media: { source: "upload", id }, alt: "" })).toBe(false);
+    for (const variant of ["", "4x3", "4x3-", "9x9-0123456789abcd", "4x3-../../secret", "4x3-0123456789ABCD", " 4x3-0123456789abcd"]) {
+      expect(heroImageValid({ media: { source: "upload", id, variant }, alt: "" }), variant).toBe(false);
+    }
+    expect(heroImageValid({ media: { source: "upload", id: "not-a-uuid", variant: variantKey("4x3", null) }, alt: "" })).toBe(
+      false,
+    );
+  });
+
+  it("rejects URLs and Base64 strings as media", () => {
+    for (const media of [
+      "https://example.com/a.webp",
+      "/web-demo/services-hero.svg",
+      "data:image/png;base64,iVBORw0KGgo=",
+      { source: "url", url: "https://example.com/a.webp" },
+      { source: "upload", id: crypto.randomUUID(), variant: "data:image/png;base64,iVBORw0KGgo=" },
+    ]) {
+      expect(heroImageValid({ media, alt: "" }), JSON.stringify(media)).toBe(false);
+    }
+  });
+
+  it("bounds crops to the source image", () => {
+    const valid = (c: object) => heroImageValid({ media: upload(), alt: "", crop: c });
+    expect(valid(crop)).toBe(true);
+    expect(valid({ x: 0, y: 0, width: 1, height: 1 })).toBe(true);
+    // Float rounding of a crop that touches the edge.
+    expect(valid({ x: 0.7, y: 0.1, width: 0.30000000000000004, height: 0.9 })).toBe(true);
+    for (const bad of [
+      { ...crop, x: -0.1 },
+      { ...crop, x: 1, width: 0.1 },
+      { ...crop, y: -0.01 },
+      { ...crop, width: 0 },
+      { ...crop, height: -0.5 },
+      { ...crop, width: 1.1, x: 0 },
+      { ...crop, x: 0.6, width: 0.5 },
+      { ...crop, y: 0.5, height: 0.6 },
+      { ...crop, x: Number.NaN },
+      { ...crop, width: Number.POSITIVE_INFINITY },
+      { ...crop, x: "0.1" },
+      { x: 0, y: 0, width: 1 },
+    ]) {
+      expect(valid(bad), JSON.stringify(bad)).toBe(false);
+      expect(heroImageValid({ media: upload(), alt: "", mobileCrop: bad }), `mobile ${JSON.stringify(bad)}`).toBe(false);
+    }
+  });
+
+  it("stores the social image and favicon with their crop", () => {
+    const doc = demoDocument("services", "Tu empresa");
+    const meta = {
+      ...doc.meta,
+      ogImage: { media: upload(variantKey("1.91x1", crop)), crop },
+      favicon: { media: null, crop: null },
+    };
+    expect(parse({ ...doc, meta }).meta).toEqual(meta);
+    expect(webDocumentSchema.safeParse({ ...doc, meta: { ...meta, ogImage: { media: "https://x.es/a.png" } } }).success).toBe(
+      false,
+    );
+    expect(webDocumentSchema.safeParse({ ...doc, meta: { ...meta, favicon: { media: null, crop: { ...crop, x: 2 } } } }).success).toBe(
+      false,
+    );
+  });
+
+  it("still parses documents stored before uploads existed (phases 1-3)", () => {
+    // A phase-3 draft as stored: demo refs (with a mobile one in the campaign hero) and bare null meta images.
+    for (const template of TEMPLATE_KEYS) {
+      const doc = demoDocument(template, "Tu empresa");
+      const stored = JSON.parse(JSON.stringify({ ...doc, meta: { ...doc.meta, ogImage: null, favicon: null } }));
+      const parsed = webDocumentSchema.safeParse(stored);
+      expect(parsed.success, `${template}: ${JSON.stringify(parsed.error?.issues)}`).toBe(true);
+      expect(parsed.data?.meta.ogImage).toEqual({ media: null, crop: null });
+      expect(parsed.data?.meta.favicon).toEqual({ media: null, crop: null });
+      expect(parsed.data?.sections).toEqual(doc.sections);
+    }
+    // A bare media reference in the old meta shape is wrapped too.
+    const doc = demoDocument("campaign", "Tu empresa");
+    const ref = { source: "demo", key: "campaign-hero" };
+    const parsed = parse({ ...doc, meta: { ...doc.meta, ogImage: ref, favicon: null } });
+    expect(parsed.meta.ogImage).toEqual({ media: ref, crop: null });
   });
 });
 

@@ -1,5 +1,6 @@
 import type { z } from "zod";
 import { DOCUMENT_LIMITS as LIMITS, type SectionType } from "../document";
+import type { ImageRatio } from "../media/variants";
 import { sectionLabel, type TemplateKey } from "../templates";
 
 // What the properties panel shows for each section type. Limits come from the document schema.
@@ -17,17 +18,21 @@ export type FieldDescriptor = {
   itemLabel?: string;
   itemFields?: FieldDescriptor[];
   maxItems?: number;
+  /** Ratio the template frames an image in; every `image` field has one. */
+  ratio?: ImageRatio;
+  /** Ratio of the separate mobile image, only where the template renders `mobileMedia`. */
+  mobileRatio?: ImageRatio;
 };
 
 const text = (key: string, label: string, max: number): FieldDescriptor => ({ key, label, kind: "text", max });
 const textarea = (key: string, label: string, max: number): FieldDescriptor => ({ key, label, kind: "textarea", max });
 const link = (key: string, label: string, optional = true): FieldDescriptor => ({ key, label, kind: "link", optional });
-const image = (key: string, label: string, optional = false): FieldDescriptor => ({
-  key,
-  label,
-  kind: "image",
-  optional,
-});
+const image = (
+  key: string,
+  label: string,
+  ratio: ImageRatio,
+  { optional = false, mobileRatio }: { optional?: boolean; mobileRatio?: ImageRatio } = {},
+): FieldDescriptor => ({ key, label, kind: "image", optional, ratio, ...(mobileRatio ? { mobileRatio } : {}) });
 const items = (
   key: string,
   label: string,
@@ -41,7 +46,13 @@ const body = textarea("text", "Texto", LIMITS.body);
 const navLinks = (maxItems: number) =>
   items("links", "Enlaces", "Enlace", maxItems, [link("", "Enlace", false)]);
 
-export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
+/** Image ratios of a template's slots (the frames its components render). */
+type SlotRatios = { hero: ImageRatio; heroMobile?: ImageRatio; cards: ImageRatio; gallery: ImageRatio };
+
+// Testimonial photos are square in every template.
+const TESTIMONIAL_RATIO: ImageRatio = "1x1";
+
+const sectionFields = (ratios: SlotRatios): Record<SectionType, FieldDescriptor[]> => ({
   header: [text("brand", "Marca", LIMITS.title), navLinks(LIMITS.headerLinks), link("cta", "Botón")],
   hero: [
     text("eyebrow", "Antetítulo", LIMITS.eyebrow),
@@ -49,7 +60,7 @@ export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
     body,
     link("primaryCta", "Botón principal"),
     link("secondaryCta", "Botón secundario"),
-    image("image", "Imagen"),
+    image("image", "Imagen", ratios.hero, { mobileRatio: ratios.heroMobile }),
   ],
   value: [title, body, link("cta", "Botón")],
   cards: [
@@ -58,7 +69,7 @@ export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
     items("items", "Tarjetas", "Tarjeta", LIMITS.items, [
       title,
       textarea("text", "Texto", LIMITS.item),
-      image("image", "Imagen", true),
+      image("image", "Imagen", ratios.cards, { optional: true }),
       link("link", "Enlace"),
     ]),
   ],
@@ -73,14 +84,14 @@ export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
       text("label", "Etiqueta", LIMITS.label),
     ]),
   ],
-  gallery: [title, items("items", "Imágenes", "Imagen", LIMITS.items, [image("", "Imagen")])],
+  gallery: [title, items("items", "Imágenes", "Imagen", LIMITS.items, [image("", "Imagen", ratios.gallery)])],
   testimonials: [
     title,
     items("items", "Testimonios", "Testimonio", LIMITS.items, [
       textarea("quote", "Cita", LIMITS.item),
       text("author", "Autor", LIMITS.title),
       text("role", "Cargo", LIMITS.title),
-      image("image", "Foto", true),
+      image("image", "Foto", TESTIMONIAL_RATIO, { optional: true }),
     ]),
   ],
   plans: [
@@ -113,7 +124,21 @@ export const SECTION_FIELDS: Record<SectionType, FieldDescriptor[]> = {
   cta: [title, body, link("cta", "Botón", false)],
   form: [title, body, text("submitLabel", "Texto del botón", LIMITS.label)],
   footer: [body, navLinks(LIMITS.items), text("legal", "Texto legal", LIMITS.item)],
+});
+
+// Fields per template: the same fields everywhere, with the image ratios each template renders. Section types a
+// template does not use still get the template's ratios, so every descriptor is complete.
+export const SECTION_FIELDS: Record<TemplateKey, Record<SectionType, FieldDescriptor[]>> = {
+  services: sectionFields({ hero: "4x3", cards: "4x3", gallery: "4x3" }),
+  product: sectionFields({ hero: "16x9", cards: "1x1", gallery: "1x1" }),
+  campaign: sectionFields({ hero: "16x9", heroMobile: "4x5", cards: "4x5", gallery: "4x5" }),
 };
+
+/** Images of the page settings (draft_document.meta): the Open Graph social image and the favicon. */
+export const META_IMAGE_FIELDS: FieldDescriptor[] = [
+  image("ogImage", "Imagen para redes sociales", "1.91x1", { optional: true }),
+  image("favicon", "Icono de la pestaña (favicon)", "1x1", { optional: true }),
+];
 
 export const INVALID_DOCUMENT_MESSAGE = "El contenido de la landing no es válido.";
 
@@ -158,8 +183,9 @@ export function documentIssueMessage(
   }
   const sections = (document as { sections?: unknown } | null)?.sections;
   const type = Array.isArray(sections) ? (sections[index] as { type?: unknown } | null)?.type : undefined;
-  if (typeof type !== "string" || !Object.hasOwn(SECTION_FIELDS, type)) return INVALID_DOCUMENT_MESSAGE;
-  const label = fieldLabel(SECTION_FIELDS[type as SectionType], path);
+  const fields = SECTION_FIELDS[template];
+  if (typeof type !== "string" || !Object.hasOwn(fields, type)) return INVALID_DOCUMENT_MESSAGE;
+  const label = fieldLabel(fields[type as SectionType], path);
   if (!label) return INVALID_DOCUMENT_MESSAGE;
   return `${sectionLabel(template, type as SectionType)} · ${label}: ${reason(issue)}`;
 }

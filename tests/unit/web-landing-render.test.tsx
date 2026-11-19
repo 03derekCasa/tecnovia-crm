@@ -5,8 +5,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
 import { Landing, TEMPLATE_RENDERERS } from "@/components/web/landing";
 import { demoDocument } from "@/lib/web/demo-content";
-import type { Section, WebDocument } from "@/lib/web/document";
-import { demoMediaResolver } from "@/lib/web/media";
+import type { MediaRef, Section, WebDocument } from "@/lib/web/document";
+import { demoMediaResolver, type MediaResolver } from "@/lib/web/media/resolver";
 import { PALETTES, paletteCssVars, type PaletteKey } from "@/lib/web/palettes";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
 import tailwindConfig from "@/tailwind.config";
@@ -24,13 +24,18 @@ vi.mock("next/navigation", () => ({ notFound: () => notFound() }));
 
 const HEX = /#[0-9a-f]{6}\b/i;
 
-function render(doc: WebDocument, palette: PaletteKey = "corporate_blue", template: TemplateKey = "services") {
+function render(
+  doc: WebDocument,
+  palette: PaletteKey = "corporate_blue",
+  template: TemplateKey = "services",
+  resolveMedia: MediaResolver = demoMediaResolver,
+) {
   return renderToStaticMarkup(
     <Landing
       document={doc}
       template={template}
       palette={palette}
-      resolveMedia={demoMediaResolver}
+      resolveMedia={resolveMedia}
       companyName="Tu empresa"
     />,
   );
@@ -322,7 +327,7 @@ describe("Landing (campaign)", () => {
   it("skips gallery tiles that cannot be shown and lays out the rest", () => {
     const doc = withSection(demoDocument("campaign", "Tu empresa"), "gallery", (s) => {
       s.items = s.items.slice(0, 2);
-      s.items[0]!.media = { source: "upload", id: crypto.randomUUID() };
+      s.items[0]!.media = { source: "upload", id: crypto.randomUUID(), variant: "4x5-0123456789abcd" };
     });
     const html = campaignHtml(doc);
     const gallery = html.slice(html.indexOf('id="gallery"'), html.indexOf('id="schedule"'));
@@ -453,9 +458,52 @@ describe("web fonts", () => {
 
 describe("demoMediaResolver", () => {
   it("maps demo refs to bundled files and nothing else", () => {
-    expect(demoMediaResolver({ source: "demo", key: "services-hero" }, "desktop")).toBe("/web-demo/services-hero.svg");
-    expect(demoMediaResolver({ source: "upload", id: crypto.randomUUID() }, "mobile")).toBeNull();
+    expect(demoMediaResolver({ source: "demo", key: "services-hero" }, "desktop")).toEqual({
+      src: "/web-demo/services-hero.svg",
+    });
+    expect(demoMediaResolver({ source: "upload", id: crypto.randomUUID(), variant: "4x3-0123456789abcd" }, "mobile")).toBeNull();
     expect(demoMediaResolver(null, "desktop")).toBeNull();
+  });
+});
+
+describe("resolved images", () => {
+  // Stands in for the upload resolver: a responsive set per ref and slot.
+  const responsive: MediaResolver = (ref: MediaRef | null | undefined, slot) => {
+    if (ref?.source !== "demo") return null;
+    const base = `/img/${ref.key}-${slot}`;
+    return { src: `${base}-640.webp`, srcSet: `${base}-640.webp 640w, ${base}-1280.webp 1280w`, width: 1280, height: 960 };
+  };
+
+  it("renders srcset and sizes when the resolver gives a responsive set", () => {
+    const html = render(demoDocument("services", "Tu empresa"), "corporate_blue", "services", responsive);
+    const hero = html.slice(html.indexOf('id="hero"'), html.indexOf("</section>", html.indexOf('id="hero"')));
+    const img = hero.match(/<img [^>]*>/)?.[0] ?? "";
+    expect(img).toContain('src="/img/services-hero-desktop-640.webp"');
+    expect(img).toContain('srcSet="/img/services-hero-desktop-640.webp 640w, /img/services-hero-desktop-1280.webp 1280w"');
+    expect(img).toContain('sizes="100vw"');
+    expect(img).toContain('width="1280"');
+    expect(img).toContain('height="960"');
+  });
+
+  it("omits srcset and sizes for a single source", () => {
+    const html = render(demoDocument("services", "Tu empresa"));
+    expect(html).not.toMatch(/srcSet=|sizes=/);
+  });
+
+  it("feeds the campaign hero mobile source from the mobile resolved image", () => {
+    const html = render(demoDocument("campaign", "Tu empresa"), "corporate_blue", "campaign", responsive);
+    const hero = html.slice(html.indexOf('id="hero"'), html.indexOf('id="value"'));
+    expect(hero).toContain(
+      '<picture><source media="(max-width: 767px)" srcSet="/img/campaign-hero-mobile-mobile-640.webp 640w, /img/campaign-hero-mobile-mobile-1280.webp 1280w" sizes="100vw"/><img src="/img/campaign-hero-desktop-640.webp"',
+    );
+    // Without a mobile image the mobile slot of the desktop image still differs, so the picture stays.
+    const doc = withSection(demoDocument("campaign", "Tu empresa"), "hero", (s) => {
+      s.image.mobileMedia = null;
+    });
+    const plain = render(doc, "corporate_blue", "campaign", responsive);
+    expect(plain.slice(plain.indexOf('id="hero"'), plain.indexOf('id="value"'))).toContain(
+      'srcSet="/img/campaign-hero-mobile-640.webp 640w, /img/campaign-hero-mobile-1280.webp 1280w"',
+    );
   });
 });
 

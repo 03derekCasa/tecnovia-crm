@@ -40,6 +40,11 @@ export function variantKey(ratio: ImageRatio, crop: Crop | null): string {
   return `${ratio}-${cyrb53(JSON.stringify(rounded))}`;
 }
 
+/** Matches what variantKey produces: a known ratio and the 14 hex digits of the crop hash. */
+export const VARIANT_KEY_RE = new RegExp(
+  `^(${Object.keys(RATIO_VALUES).map((ratio) => ratio.replace(".", "\\.")).join("|")})-[0-9a-f]{14}$`,
+);
+
 /** Largest centred rectangle with the ratio inside a source of the given size. */
 export function defaultCrop(ratio: ImageRatio, sourceWidth: number, sourceHeight: number): Crop {
   const target = RATIO_VALUES[ratio];
