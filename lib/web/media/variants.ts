@@ -1,0 +1,65 @@
+// Pure helpers shared by the editor, the document schema and the server image pipeline (no sharp here).
+
+export type ImageRatio = "4x3" | "16x9" | "1x1" | "4x5" | "1.91x1";
+
+/** Width divided by height for each slot ratio. */
+export const RATIO_VALUES: Record<ImageRatio, number> = {
+  "4x3": 4 / 3,
+  "16x9": 16 / 9,
+  "1x1": 1,
+  "4x5": 4 / 5,
+  "1.91x1": 1.91,
+};
+
+/** Crop rectangle as fractions (0..1) of the source width and height. */
+export type Crop = { x: number; y: number; width: number; height: number };
+
+const BASE_WIDTHS = [640, 1280, 1920];
+const SOCIAL_WIDTH = 1200;
+const FAVICON_WIDTHS = [192, 512];
+
+// cyrb53: a small, fast, well-distributed synchronous string hash, so the key stays isomorphic.
+function cyrb53(text: string): string {
+  let h1 = 0xdeadbeef;
+  let h2 = 0x41c6ce57;
+  for (let i = 0; i < text.length; i++) {
+    const code = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ code, 2654435761);
+    h2 = Math.imul(h2 ^ code, 1597334677);
+  }
+  h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+  h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+  return (4294967296 * (2097151 & h2) + (h1 >>> 0)).toString(16).padStart(14, "0");
+}
+
+const round4 = (value: number) => Math.round(value * 10000) / 10000;
+
+/** Content-addressed key `<ratio>-<cropHash>`; a null crop means the centred default crop. */
+export function variantKey(ratio: ImageRatio, crop: Crop | null): string {
+  const rounded = crop && [crop.x, crop.y, crop.width, crop.height].map(round4);
+  return `${ratio}-${cyrb53(JSON.stringify(rounded))}`;
+}
+
+/** Largest centred rectangle with the ratio inside a source of the given size. */
+export function defaultCrop(ratio: ImageRatio, sourceWidth: number, sourceHeight: number): Crop {
+  const target = RATIO_VALUES[ratio];
+  if (sourceWidth / sourceHeight > target) {
+    const width = (sourceHeight * target) / sourceWidth;
+    return { x: (1 - width) / 2, y: 0, width, height: 1 };
+  }
+  const height = sourceWidth / target / sourceHeight;
+  return { x: 0, y: (1 - height) / 2, width: 1, height };
+}
+
+/** Widths to render for a slot: never wider than the source, at least one, plus 1200 for the social image. */
+export function variantWidths(ratio: ImageRatio, sourceWidth: number): number[] {
+  const fitting = BASE_WIDTHS.filter((width) => width <= sourceWidth);
+  const widths = fitting.length > 0 ? fitting : [Math.max(1, Math.floor(sourceWidth))];
+  if (ratio === "1.91x1" && !widths.includes(SOCIAL_WIDTH)) widths.push(SOCIAL_WIDTH);
+  return widths.sort((a, b) => a - b);
+}
+
+/** Square sizes rendered for the favicon. */
+export function faviconWidths(): number[] {
+  return [...FAVICON_WIDTHS];
+}
