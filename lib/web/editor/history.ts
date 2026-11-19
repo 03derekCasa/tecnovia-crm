@@ -48,8 +48,9 @@ export function historyReducer(state: History, action: HistoryAction): History {
   }
 }
 
-/** After a template change is saved, the server's document (uploaded images reframed for the new slots) replaces the
- * one sent, so later saves carry its references; if the document changed meanwhile the newer edits are kept. */
+/** When the server reframed uploaded images while saving (after a template change), its document replaces the one
+ * sent, so later saves carry its references; if the document changed meanwhile the newer edits are kept (their next
+ * save is reframed on the server again). */
 export function adoptSavedDocument(state: History, sent: WebDocument, saved: WebDocument): History {
   if (state.present.document !== sent) return state;
   return historyReducer(state, { type: "reset", snapshot: { ...state.present, document: saved } });

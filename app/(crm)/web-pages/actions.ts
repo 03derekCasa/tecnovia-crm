@@ -56,6 +56,13 @@ function parseDocument(template: TemplateKey, document: unknown) {
   return { ok: false as const, message: documentIssueMessage(template, document, parsed.error.issues[0]) };
 }
 
+/** Uploaded images framed for a ratio other than their slot's in `template` get the slot's default framing (see
+ * adaptImagesToTemplate). The editor gets the document back only when that changed it, to adopt the new references. */
+async function frameImages(id: string, document: WebDocument, template: TemplateKey) {
+  const framed = await adaptImagesToTemplate(id, document, template);
+  return { framed, changed: framed === document ? {} : { document: framed } };
+}
+
 /** The CRM list and detail plus, for public changes, the landing and the sitemap. */
 function revalidateWebPage(id: string, slug?: string) {
   revalidatePath("/web-pages");
@@ -96,12 +103,13 @@ export async function updateWebPageSettingsAction(
   }
 }
 
-/** Autosave and manual save of the editor draft. Only the detail page is revalidated: the editor keeps its state. */
+/** Autosave and manual save of the editor draft. Only the detail page is revalidated: the editor keeps its state.
+ * Images still framed for another template are reframed here too, whatever order the editor's saves arrive in. */
 export async function saveDraftAction(
   id: string,
   expectedVersion: number,
   document: unknown,
-): Promise<ActionResult<{ version: number }>> {
+): Promise<ActionResult<{ version: number; document?: WebDocument }>> {
   await requireWebPermission();
   try {
     const template = await getWebPageTemplate(id);
@@ -110,21 +118,23 @@ export async function saveDraftAction(
     if (!parsed.ok) return parsed;
     const [issue] = checkSections(template, parsed.data);
     if (issue) return { ok: false, message: issue };
-    const version = await saveWebPageDraft(id, expectedVersion, parsed.data);
+    const { framed, changed } = await frameImages(id, parsed.data, template);
+    const version = await saveWebPageDraft(id, expectedVersion, framed);
     revalidatePath(`/web-pages/${id}`);
-    return { ok: true, message: "Borrador guardado", data: { version } };
+    return { ok: true, message: "Borrador guardado", data: { version, ...changed } };
   } catch (error) {
     return actionFailure(error, "No se pudo guardar el borrador.");
   }
 }
 
 /** Template and palette change with the draft already adapted to them (lib/web/editor/template-switch.ts). Uploaded
- * images framed for another ratio are reframed for the template's slots; the saved document is returned. */
+ * images framed for another ratio are reframed for the template's slots; the document is returned when that changed
+ * it. */
 export async function changeDesignAction(
   id: string,
   expectedVersion: number,
   input: { template: TemplateKey; palette: PaletteKey; document: unknown },
-): Promise<ActionResult<{ version: number; document: WebDocument }>> {
+): Promise<ActionResult<{ version: number; document?: WebDocument }>> {
   await requireWebPermission();
   const design = webPageDesignSchema.safeParse({ template: input.template, palette: input.palette });
   if (!design.success) return validationFailure(design.error);
@@ -133,10 +143,10 @@ export async function changeDesignAction(
   const [issue] = checkSections(design.data.template, parsed.data);
   if (issue) return { ok: false, message: issue };
   try {
-    const document = await adaptImagesToTemplate(id, parsed.data, design.data.template);
-    const version = await changeWebPageDesign(id, expectedVersion, { ...design.data, document });
+    const { framed, changed } = await frameImages(id, parsed.data, design.data.template);
+    const version = await changeWebPageDesign(id, expectedVersion, { ...design.data, document: framed });
     revalidateWebPage(id);
-    return { ok: true, message: "Diseño actualizado", data: { version, document } };
+    return { ok: true, message: "Diseño actualizado", data: { version, ...changed } };
   } catch (error) {
     return actionFailure(error, "No se pudo cambiar el diseño.");
   }

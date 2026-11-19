@@ -145,7 +145,7 @@ vi.mock("next/navigation", () => ({
   }),
 }));
 
-import { changeDesignAction, publishWebPageAction } from "@/app/(crm)/web-pages/actions";
+import { changeDesignAction, publishWebPageAction, saveDraftAction } from "@/app/(crm)/web-pages/actions";
 import {
   createMediaUploadAction,
   ensureVariantAction,
@@ -570,5 +570,43 @@ describe("changeDesignAction with uploaded images", () => {
     expect(hero?.type === "hero" && hero.image).toEqual({ media: upload("16x9"), alt: "Reforma", crop: null });
     expect(db.web_media![0]!.variants).toEqual({ [variantKey("16x9", null)]: [640, 1280, 1920] });
     expect(result.ok && result.data?.document).toEqual(saved);
+  });
+
+  it("returns no document when nothing was reframed", async () => {
+    asEmployee(true);
+    const doc = documentWithHero(upload("4x3"));
+    const result = await changeDesignAction(PAGE_ID, 4, { template: "services", palette: "natural_earth", document: doc });
+    expect(result).toEqual({ ok: true, message: "Diseño actualizado", data: { version: 5 } });
+  });
+});
+
+describe("saveDraftAction with uploaded images", () => {
+  // A save that reaches the server after a template change with images still framed for the old template.
+  const productWith4x3Hero = (): WebDocument => {
+    const product = demoDocument("product", "Reformas Primavera");
+    return {
+      ...product,
+      sections: product.sections.map((s) => (s.type === "hero" ? { ...s, image: { media: upload("4x3"), alt: "Reforma", crop: null } } : s)),
+    };
+  };
+
+  it("stores a 4x3 image of a 16x9 slot reframed and returns the stored document", async () => {
+    asEmployee(true);
+    seedPage(productWith4x3Hero(), "product");
+    await seedMedia(2000, 1500);
+    const result = await saveDraftAction(PAGE_ID, 4, productWith4x3Hero());
+    const saved = (rpc.mock.calls[0] as unknown as [string, { p_document: WebDocument }])[1].p_document;
+    const hero = saved.sections.find((s) => s.type === "hero");
+    expect(hero?.type === "hero" && hero.image).toEqual({ media: upload("16x9"), alt: "Reforma", crop: null });
+    expect(result).toEqual({ ok: true, message: "Borrador guardado", data: { version: 5, document: saved } });
+  });
+
+  it("returns no document when every image fits its slot", async () => {
+    asEmployee(true);
+    seedPage(documentWithHero(upload("4x3")));
+    await seedMedia(2000, 1500);
+    const result = await saveDraftAction(PAGE_ID, 4, documentWithHero(upload("4x3")));
+    expect(result).toEqual({ ok: true, message: "Borrador guardado", data: { version: 5 } });
+    expect(calls("upload")).toEqual([]);
   });
 });

@@ -158,27 +158,23 @@ describe("createSnapshotSave", () => {
   const doc = { schemaVersion: 1, meta: {}, sections: [] } as unknown as WebDocument;
   const snapshot = (palette: EditorSnapshot["palette"]): EditorSnapshot => ({ document: doc, palette });
 
-  // The document the design action stores (images reframed for the template).
+  // The document a save stored after reframing uploaded images.
   const adapted = { ...doc, sections: [] } as WebDocument;
+  type DocumentResult = ActionResult<{ version: number; document?: WebDocument }>;
+  const reframed = (version: number): DocumentResult => ({ ok: true, message: "", data: { version, document: adapted } });
 
   function setupSave() {
-    const saveDraft = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
-    const changeDesign = vi.fn(
-      async (version: number): Promise<ActionResult<{ version: number; document: WebDocument }>> => ({
-        ok: true,
-        message: "Diseño actualizado",
-        data: { version: version + 1, document: adapted },
-      }),
-    );
-    const onTemplateSaved = vi.fn();
+    const saveDraft = vi.fn(async (version: number): Promise<DocumentResult> => ok(version + 1));
+    const changeDesign = vi.fn(async (version: number): Promise<DocumentResult> => ok(version + 1));
+    const onReframed = vi.fn();
     let template: "services" | "product" = "services";
     const save = createSnapshotSave(
       { saveDraft, changeDesign },
       { template: "services", palette: "corporate_blue" },
       () => template,
-      onTemplateSaved,
+      onReframed,
     );
-    return { saveDraft, changeDesign, onTemplateSaved, save, setTemplate: (t: typeof template) => (template = t) };
+    return { saveDraft, changeDesign, onReframed, save, setTemplate: (t: typeof template) => (template = t) };
   }
 
   it("saves the draft while the palette is the saved one", async () => {
@@ -208,25 +204,34 @@ describe("createSnapshotSave", () => {
     expect(saveDraft).not.toHaveBeenCalled();
   });
 
-  it("changes the design when the current template differs from the saved one and hands over the saved document", async () => {
-    const { changeDesign, onTemplateSaved, save, setTemplate } = setupSave();
+  it("changes the design when the current template differs from the saved one and hands over a reframed document", async () => {
+    const { changeDesign, onReframed, save, setTemplate } = setupSave();
     setTemplate("product");
+    changeDesign.mockResolvedValueOnce(reframed(5));
     const sent = snapshot("corporate_blue");
     await save(sent, 4);
     expect(changeDesign).toHaveBeenCalledWith(4, { template: "product", palette: "corporate_blue", document: doc });
-    expect(onTemplateSaved).toHaveBeenCalledExactlyOnceWith(sent.document, adapted);
-    // Later saves of that template are plain draft saves.
-    await save(sent, 5);
-    expect(onTemplateSaved).toHaveBeenCalledTimes(1);
+    expect(onReframed).toHaveBeenCalledExactlyOnceWith(sent.document, adapted);
   });
 
-  it("hands over no document for a palette change or a failed template change", async () => {
-    const { changeDesign, onTemplateSaved, save, setTemplate } = setupSave();
+  it("hands over the document a draft save reframed", async () => {
+    const { saveDraft, onReframed, save } = setupSave();
+    saveDraft.mockResolvedValueOnce(reframed(5));
+    const sent = snapshot("corporate_blue");
+    await save(sent, 4);
+    expect(onReframed).toHaveBeenCalledExactlyOnceWith(sent.document, adapted);
+    // A save that changed nothing hands nothing over.
+    await save(sent, 5);
+    expect(onReframed).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands over nothing for a save without reframing or a failed save", async () => {
+    const { changeDesign, onReframed, save, setTemplate } = setupSave();
     await save(snapshot("natural_earth"), 4);
     setTemplate("product");
     changeDesign.mockResolvedValueOnce({ ok: false, message: "No se pudo cambiar el diseño." });
     await save(snapshot("natural_earth"), 5);
     expect(changeDesign).toHaveBeenCalledTimes(2);
-    expect(onTemplateSaved).not.toHaveBeenCalled();
+    expect(onReframed).not.toHaveBeenCalled();
   });
 });

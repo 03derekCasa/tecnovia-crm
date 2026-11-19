@@ -95,15 +95,24 @@ export function MediaPicker({ onChoose, onClose }: { onChoose: (item: WebMediaIt
   const input = useRef<HTMLInputElement>(null);
   const [stage, setStage] = useState<UploadStage | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
+  // Closing the picker during an upload keeps the image in the list but does not go on to frame it.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
 
   const upload = async (file: File | undefined) => {
     if (!file || stage) return;
     setUploadError(null);
     const result = await uploadPageImage(pageId, file, setStage);
+    if (result.ok) add(result.media);
+    if (!open.current) return;
     setStage(null);
     if (input.current) input.current.value = "";
     if (!result.ok) return setUploadError(result.message);
-    add(result.media);
     onChoose(result.media);
   };
 
