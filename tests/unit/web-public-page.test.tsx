@@ -27,7 +27,16 @@ const { tables, queries, publicFrom, adminFrom } = vi.hoisted(() => {
   return { tables, queries, publicFrom: makeFrom("public"), adminFrom: makeFrom("admin") };
 });
 
-vi.mock("@/lib/supabase/public", () => ({ createPublicClient: () => ({ from: publicFrom }) }));
+vi.mock("@/lib/supabase/public", () => ({
+  createPublicClient: () => ({
+    from: publicFrom,
+    storage: {
+      from: (bucket: string) => ({
+        getPublicUrl: (path: string) => ({ data: { publicUrl: `https://public.test/${bucket}/${path}` } }),
+      }),
+    },
+  }),
+}));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ from: adminFrom }) }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "crm.example.com" }) }));
 vi.mock("next/navigation", () => ({
@@ -44,7 +53,10 @@ import { config as proxyConfig, PROTECTED_PREFIXES } from "@/proxy";
 import { getPreviewPage, getPublishedPage, listPublishedSlugs } from "@/lib/services/web/public";
 import { demoDocument } from "@/lib/web/demo-content";
 import type { WebDocument } from "@/lib/web/document";
+import { variantKey } from "@/lib/web/media/variants";
 
+const PAGE_ID = "6f1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
+const MEDIA_ID = "7a1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
 const REVISION_ID = "3a1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
 const TOKEN = "a".repeat(64);
 
@@ -64,6 +76,7 @@ function publishPage(document: unknown, companyName: string | null = "Tecnovia")
   };
   tables.web_page_revisions = {
     data: {
+      page_id: PAGE_ID,
       document,
       template: "services",
       palette: "natural_earth",
@@ -125,6 +138,7 @@ describe("getPublishedPage", () => {
       palette: "natural_earth",
       companyName: "Tecnovia",
       publishedAt: "2026-11-17T10:00:00Z",
+      pageId: PAGE_ID,
     });
     const selected = queries.flatMap((x) => callsOf(x.q, "select").map((c) => String(c[0])));
     expect(selected.join(" ")).not.toMatch(/draft_document|preview_token/);
@@ -165,6 +179,45 @@ describe("/p/[slug] page", () => {
       siteName: "Tecnovia",
     });
     expect(metadata.openGraph).not.toHaveProperty("images");
+    expect(metadata).not.toHaveProperty("icons");
+  });
+
+  it("adds the social image and the favicon from web-public", async () => {
+    const og = variantKey("1.91x1", null);
+    const icon = variantKey("1x1", { x: 0.1, y: 0, width: 0.5, height: 0.5 });
+    publishPage(
+      documentWithHero("Publicado", {
+        ogImage: { media: { source: "upload", id: MEDIA_ID, variant: og }, crop: null },
+        favicon: {
+          media: { source: "upload", id: MEDIA_ID, variant: icon },
+          crop: { x: 0.1, y: 0, width: 0.5, height: 0.5 },
+        },
+      }),
+    );
+    const metadata = await generateMetadata(params({ slug: "reformas-primavera" }));
+    const url = (key: string, w: number) => `https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${key}-${w}.webp`;
+    expect(metadata.openGraph).toMatchObject({ images: [{ url: url(og, 1200), width: 1200, height: 628 }] });
+    expect(metadata.icons).toEqual({
+      icon: [
+        { url: url(icon, 192), sizes: "192x192", type: "image/webp" },
+        { url: url(icon, 512), sizes: "512x512", type: "image/webp" },
+      ],
+    });
+  });
+
+  it("renders uploaded images from web-public", async () => {
+    const key = variantKey("4x3", null);
+    const doc = documentWithHero("Publicado");
+    publishPage({
+      ...doc,
+      sections: doc.sections.map((s) =>
+        s.type === "hero"
+          ? { ...s, image: { media: { source: "upload", id: MEDIA_ID, variant: key }, alt: "Reforma" } }
+          : s,
+      ),
+    });
+    const html = renderToStaticMarkup(await PublicLandingPage(params({ slug: "reformas-primavera" })));
+    expect(html).toContain(`https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${key}-1920.webp 1920w`);
   });
 
   it("falls back to the public name and omits siteName without a company name", async () => {
@@ -186,6 +239,7 @@ describe("/p/[slug] page", () => {
 
 describe("preview", () => {
   const previewRow = (status: string) => ({
+    id: PAGE_ID,
     slug: "reformas-primavera",
     public_name: "Reformas Primavera",
     template: "services",

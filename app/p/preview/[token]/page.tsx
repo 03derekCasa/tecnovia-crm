@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Landing } from "@/components/web/landing";
+import { createDraftMediaResolver } from "@/lib/services/web/media-resolvers";
 import { getPreviewPage } from "@/lib/services/web/public";
-import { demoMediaResolver } from "@/lib/web/media/resolver";
 
 type Props = { params: Promise<{ token: string }> };
 
@@ -29,7 +29,7 @@ export default async function PreviewLandingPage({ params }: Props) {
         document={page.document}
         template={page.template}
         palette={page.palette}
-        resolveMedia={demoMediaResolver}
+        resolveMedia={await createDraftMediaResolver(page.pageId, page.document)}
         companyName={page.companyName}
       />
       <p

@@ -9,6 +9,8 @@ import { slugSchema } from "@/lib/web/slug";
 import type { TemplateKey } from "@/lib/web/templates";
 
 export type PreviewWebPage = {
+  /** Id of the page: names the folder of its images in storage. */
+  pageId: string;
   slug: string;
   template: TemplateKey;
   palette: PaletteKey;
@@ -53,7 +55,7 @@ export const getPublishedPage = cache(async (slug: string): Promise<PublishedWeb
 
   const { data: revision, error: revisionError } = await supabase
     .from("web_page_revisions")
-    .select("document, template, palette, company_name, created_at")
+    .select("page_id, document, template, palette, company_name, created_at")
     .eq("id", page.published_revision_id)
     .maybeSingle();
   if (revisionError) throw new Error(dbErrorMessage(revisionError));
@@ -63,6 +65,7 @@ export const getPublishedPage = cache(async (slug: string): Promise<PublishedWeb
   if (!document) return null;
   const companyName = (revision.company_name as string | null) ?? "";
   return {
+    pageId: revision.page_id as string,
     slug,
     template: revision.template as TemplateKey,
     palette: revision.palette as PaletteKey,
@@ -82,7 +85,7 @@ export const getPreviewPage = cache(async (token: string): Promise<PreviewWebPag
   const supabase = createAdminClient();
   const { data: page, error } = await supabase
     .from("web_pages")
-    .select("slug, public_name, template, palette, draft_document")
+    .select("id, slug, public_name, template, palette, draft_document")
     .eq("preview_token", token)
     .neq("status", "archived")
     // The service role has no statement_timeout of its own: cap the lookup client-side.
@@ -102,6 +105,7 @@ export const getPreviewPage = cache(async (token: string): Promise<PreviewWebPag
   if (settingsError) throw new Error(dbErrorMessage(settingsError));
   const companyName = (settings?.trade_name as string | null | undefined)?.trim() ?? "";
   return {
+    pageId: page.id as string,
     slug: page.slug as string,
     template: page.template as TemplateKey,
     palette: page.palette as PaletteKey,

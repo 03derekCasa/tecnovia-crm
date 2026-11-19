@@ -8,6 +8,7 @@ import { Card } from "@/components/ui/card";
 import { DEVICE_KEYS, DEVICES, deviceSwitchClass, type Device } from "../devices";
 import { ScaledFrame } from "../scaled-frame";
 import { singleParam } from "@/lib/sales/params";
+import { referencedMediaRows } from "@/lib/services/web/media";
 import { getWebPage } from "@/lib/services/web/pages";
 import { PALETTES } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
@@ -31,6 +32,7 @@ export default async function WebPageDetailPage(props: {
   const device: Device = requested && Object.hasOwn(DEVICES, requested) ? (requested as Device) : "desktop";
   const frame = DEVICES[device];
   const badge = WEB_PAGE_STATUS_BADGES[page.status];
+  const media = await referencedMediaRows(page.id, page.draft_document);
 
   return (
     <div className="space-y-5">
@@ -70,7 +72,12 @@ export default async function WebPageDetailPage(props: {
               status={page.status}
               canPublish={permissions.canPublish}
               publicUrl={page.status === "published" ? publicPageUrl(page.slug, host) : null}
-              issues={checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug })}
+              issues={checkForPublish({
+                document: page.draft_document,
+                template: page.template,
+                slug: page.slug,
+                mediaIds: media.map((row) => row.id),
+              })}
             />
             <PreviewLinkCard
               key={page.previewToken}

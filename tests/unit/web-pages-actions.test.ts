@@ -412,7 +412,7 @@ describe("changeDesignAction", () => {
     rpcResult.data = 5;
     const document = productDraft();
     const result = await changeDesignAction(PAGE_ID, 4, { template: "product", palette: "corporate_blue", document });
-    expect(result).toEqual({ ok: true, message: "Diseño actualizado", data: { version: 5 } });
+    expect(result).toEqual({ ok: true, message: "Diseño actualizado", data: { version: 5, document } });
     expect(rpc).toHaveBeenCalledWith("change_web_page_design", {
       p_page_id: PAGE_ID,
       p_expected_version: 4,

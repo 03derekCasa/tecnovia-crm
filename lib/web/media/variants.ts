@@ -15,7 +15,8 @@ export const RATIO_VALUES: Record<ImageRatio, number> = {
 export type Crop = { x: number; y: number; width: number; height: number };
 
 const BASE_WIDTHS = [640, 1280, 1920];
-const SOCIAL_WIDTH = 1200;
+/** Width of the Open Graph image, always rendered for 1.91x1 variants. */
+export const SOCIAL_WIDTH = 1200;
 const FAVICON_WIDTHS = [192, 512];
 
 // cyrb53: a small, fast, well-distributed synchronous string hash, so the key stays isomorphic.
@@ -74,4 +75,41 @@ export function variantWidths(
 /** Square sizes rendered for the favicon. */
 export function faviconWidths(): number[] {
   return [...FAVICON_WIDTHS];
+}
+
+/** Ratio encoded in a variant key, or null for a malformed key. */
+export function variantRatio(key: string): ImageRatio | null {
+  const ratio = key.slice(0, key.indexOf("-"));
+  return Object.hasOwn(RATIO_VALUES, ratio) ? (ratio as ImageRatio) : null;
+}
+
+/** Widths rendered for a variant: the slot widths, plus the favicon squares for square variants (any square image
+ * can be the favicon). */
+export function renderedWidths(
+  ratio: ImageRatio,
+  sourceWidth: number,
+  sourceHeight: number,
+  crop: Crop | null,
+): number[] {
+  const widths = variantWidths(ratio, sourceWidth, sourceHeight, crop);
+  const extra = ratio === "1x1" ? FAVICON_WIDTHS.filter((width) => !widths.includes(width)) : [];
+  return [...widths, ...extra].sort((a, b) => a - b);
+}
+
+/** Widths web-public always holds for a variant, so the public page builds its URLs from the reference alone.
+ * Publishing fills the widths that were not rendered with the largest rendered one. */
+export function publicWidths(ratio: ImageRatio): number[] {
+  const widths = [...BASE_WIDTHS];
+  if (ratio === "1.91x1") widths.push(SOCIAL_WIDTH);
+  if (ratio === "1x1") widths.push(...FAVICON_WIDTHS);
+  return widths.sort((a, b) => a - b);
+}
+
+/** Narrowest crop accepted, in source pixels. */
+export const MIN_CROP_WIDTH = 320;
+
+/** True when the crop is narrower than MIN_CROP_WIDTH or than the smallest width the slot would render. */
+export function isCropTooSmall(ratio: ImageRatio, sourceWidth: number, sourceHeight: number, crop: Crop): boolean {
+  const cropWidth = crop.width * sourceWidth;
+  return cropWidth < Math.max(MIN_CROP_WIDTH, Math.min(...variantWidths(ratio, sourceWidth, sourceHeight, crop)));
 }

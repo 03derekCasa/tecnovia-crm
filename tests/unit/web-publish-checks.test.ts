@@ -4,7 +4,8 @@ import { checkForPublish } from "@/lib/web/publish-checks";
 import { previewPageUrl, publicPageUrl, siteUrl } from "@/lib/web/site-url";
 import { demoDocument } from "@/lib/web/demo-content";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
-import type { WebDocument } from "@/lib/web/document";
+import type { MediaRef, WebDocument } from "@/lib/web/document";
+import { variantKey, type ImageRatio } from "@/lib/web/media/variants";
 
 const PRIVACY = "https://acme.dev/privacidad";
 
@@ -13,8 +14,14 @@ function doc(template: TemplateKey, privacyUrl = PRIVACY): WebDocument {
   return { ...d, meta: { ...d.meta, privacyUrl } };
 }
 
-const run = (document: unknown, template: TemplateKey = "services", slug = "acme") =>
-  checkForPublish({ document, template, slug });
+const MEDIA_ID = "7a1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
+const run = (document: unknown, template: TemplateKey = "services", slug = "acme", mediaIds: string[] = [MEDIA_ID]) =>
+  checkForPublish({ document, template, slug, mediaIds });
+const upload = (ratio: ImageRatio): MediaRef => ({ source: "upload", id: MEDIA_ID, variant: variantKey(ratio, null) });
+const withHeroImage = (d: WebDocument, media: MediaRef, alt = "Foto"): WebDocument => ({
+  ...d,
+  sections: d.sections.map((s) => (s.type === "hero" ? { ...s, image: { media, alt } } : s)),
+});
 const errors = (issues: ReturnType<typeof run>) => issues.filter((i) => i.level === "error");
 
 describe("checkForPublish", () => {
@@ -58,6 +65,63 @@ describe("checkForPublish", () => {
     expect(errors(issues)).toEqual([]);
     const warning = issues.find((i) => i.level === "warning" && i.sectionId === noAlt.sections[1]?.id);
     expect(warning).toBeDefined();
+  });
+
+  it("accepts an uploaded image framed for its slot", () => {
+    expect(errors(run(withHeroImage(doc("services"), upload("4x3"))))).toEqual([]);
+  });
+
+  it("errors on an uploaded image framed with another template's ratio", () => {
+    expect(errors(run(withHeroImage(doc("services"), upload("16x9")))).map((i) => i.message)).toEqual([
+      'La imagen de "Portada · Imagen" no tiene el encuadre de esta plantilla.',
+    ]);
+  });
+
+  it("checks the separate mobile image against the mobile ratio", () => {
+    const d = doc("campaign");
+    const withMobile = {
+      ...d,
+      sections: d.sections.map((s) =>
+        s.type === "hero" ? { ...s, image: { ...s.image, mobileMedia: upload("16x9") } } : s,
+      ),
+    };
+    expect(errors(run(withMobile, "campaign")).map((i) => i.message)).toEqual([
+      'La imagen de "Portada · Imagen (móvil)" no tiene el encuadre de esta plantilla.',
+    ]);
+  });
+
+  it("checks the social image and favicon ratios", () => {
+    const d = doc("services");
+    const meta = { ...d.meta, ogImage: { media: upload("1x1"), crop: null }, favicon: { media: upload("1x1"), crop: null } };
+    expect(errors(run({ ...d, meta })).map((i) => i.message)).toEqual([
+      'La imagen de "Ajustes de la página · Imagen para redes sociales" no tiene el encuadre de esta plantilla.',
+    ]);
+  });
+
+  it("errors on an uploaded image that is not in the page's media", () => {
+    expect(errors(run(withHeroImage(doc("services"), upload("4x3")), "services", "acme", [])).map((i) => i.message)).toEqual([
+      'La imagen de "Portada · Imagen" no está entre las imágenes de esta landing.',
+    ]);
+  });
+
+  it("ignores uploaded images of hidden sections", () => {
+    const withCard = {
+      ...doc("services"),
+      sections: doc("services").sections.map((s) =>
+        s.type === "cards"
+          ? { ...s, hidden: true, items: s.items.map((item) => ({ ...item, image: { media: upload("16x9"), alt: "x" } })) }
+          : s,
+      ),
+    };
+    // Hiding the cards also breaks "#cards" links, so only image issues are asserted.
+    expect(errors(run(withCard, "services", "acme", [])).filter((i) => /imagen/i.test(i.message))).toEqual([]);
+  });
+
+  it("warns on an uploaded image without alt", () => {
+    const d = withHeroImage(doc("services"), upload("4x3"), "");
+    const issues = run(d);
+    expect(errors(issues)).toEqual([]);
+    expect(issues.some((i) => i.level === "warning" && i.sectionId === d.sections[1]?.id)).toBe(true);
   });
 
   it("warns on an empty SEO title", () => {
