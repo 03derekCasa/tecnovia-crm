@@ -4,8 +4,8 @@ import { defaultCrop, RATIO_VALUES, type Crop, type ImageRatio } from "./variant
 
 /** Error whose message can be shown to the user as is. */
 export class MediaError extends Error {
-  constructor(message: string) {
-    super(message);
+  constructor(message: string, options?: ErrorOptions) {
+    super(message, options);
     this.name = "MediaError";
   }
 }
@@ -34,8 +34,8 @@ export async function inspectImage(
   try {
     // Header only (no pixel decode): lift the pixel limit here so oversize images get the dimension message.
     metadata = await sharp(bytes, { ...INPUT_OPTIONS, limitInputPixels: false }).metadata();
-  } catch {
-    throw new MediaError(FORMAT_MESSAGE);
+  } catch (error) {
+    throw new MediaError(FORMAT_MESSAGE, { cause: error });
   }
   const format = metadata.format as string;
   if (!ACCEPTED_FORMATS.includes(format as AcceptedFormat)) throw new MediaError(FORMAT_MESSAGE);
@@ -55,8 +55,8 @@ export async function normaliseSource(bytes: Buffer): Promise<{ data: Buffer; wi
       .webp({ quality: 82 })
       .toBuffer({ resolveWithObject: true });
     return { data, width: info.width, height: info.height };
-  } catch {
-    throw new MediaError(FORMAT_MESSAGE);
+  } catch (error) {
+    throw new MediaError(FORMAT_MESSAGE, { cause: error });
   }
 }
 

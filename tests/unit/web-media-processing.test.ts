@@ -29,6 +29,7 @@ async function expectMediaError(promise: Promise<unknown>, message: string) {
   );
   expect(error).toBeInstanceOf(MediaError);
   expect((error as Error).message).toBe(message);
+  return error as MediaError;
 }
 
 describe("inspectImage", () => {
@@ -57,9 +58,10 @@ describe("inspectImage", () => {
     await expectMediaError(inspectImage(html), FORMAT_MESSAGE);
   });
 
-  it("rejects random bytes", async () => {
+  it("rejects random bytes and keeps the decoder error as cause", async () => {
     const random = Buffer.from(Array.from({ length: 2048 }, (_, i) => (i * 7919 + 13) % 256));
-    await expectMediaError(inspectImage(random), FORMAT_MESSAGE);
+    const error = await expectMediaError(inspectImage(random), FORMAT_MESSAGE);
+    expect(error.cause).toBeInstanceOf(Error);
   });
 
   it("rejects other image formats such as GIF", async () => {
@@ -173,16 +175,25 @@ describe("variantKey", () => {
 });
 
 describe("variantWidths", () => {
-  it("keeps only widths up to the source width and is never empty", () => {
-    expect(variantWidths("4x3", 800)).toEqual([640]);
-    expect(variantWidths("4x3", 2560)).toEqual([640, 1280, 1920]);
-    expect(variantWidths("16x9", 1280)).toEqual([640, 1280]);
-    expect(variantWidths("1x1", 300)).toEqual([300]);
+  const full = { x: 0, y: 0, width: 1, height: 1 };
+
+  it("keeps only widths up to the crop width in source pixels and is never empty", () => {
+    expect(variantWidths("4x3", 800, 600, full)).toEqual([640]);
+    expect(variantWidths("4x3", 2560, 1920, full)).toEqual([640, 1280, 1920]);
+    expect(variantWidths("16x9", 1280, 720, null)).toEqual([640, 1280]);
+    expect(variantWidths("1x1", 300, 300, null)).toEqual([300]);
+  });
+
+  it("filters by the crop, not the whole source", () => {
+    // 4x5 default crop of a 2560x1707 source is about 1366 px wide.
+    expect(variantWidths("4x5", 2560, 1707, null)).toEqual([640, 1280]);
+    expect(variantWidths("4x3", 2560, 1920, { x: 0.25, y: 0.25, width: 0.5, height: 0.5 })).toEqual([640, 1280]);
+    expect(variantWidths("16x9", 2560, 1440, { x: 0, y: 0, width: 1, height: 1 })).toEqual([640, 1280, 1920]);
   });
 
   it("adds 1200 for the social image ratio", () => {
-    expect(variantWidths("1.91x1", 2560)).toEqual([640, 1200, 1280, 1920]);
-    expect(variantWidths("1.91x1", 800)).toEqual([640, 1200]);
+    expect(variantWidths("1.91x1", 2560, 1340, full)).toEqual([640, 1200, 1280, 1920]);
+    expect(variantWidths("1.91x1", 800, 419, full)).toEqual([640, 1200]);
   });
 
   it("lists the favicon sizes", () => {

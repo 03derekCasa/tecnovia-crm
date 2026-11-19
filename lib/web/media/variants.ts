@@ -34,7 +34,7 @@ function cyrb53(text: string): string {
 
 const round4 = (value: number) => Math.round(value * 10000) / 10000;
 
-/** Content-addressed key `<ratio>-<cropHash>`; a null crop means the centred default crop. */
+/** Content-addressed key `<ratio>-<cropHash>`, unique per media item; a null crop means the centred default crop. */
 export function variantKey(ratio: ImageRatio, crop: Crop | null): string {
   const rounded = crop && [crop.x, crop.y, crop.width, crop.height].map(round4);
   return `${ratio}-${cyrb53(JSON.stringify(rounded))}`;
@@ -51,10 +51,17 @@ export function defaultCrop(ratio: ImageRatio, sourceWidth: number, sourceHeight
   return { x: 0, y: (1 - height) / 2, width: 1, height };
 }
 
-/** Widths to render for a slot: never wider than the source, at least one, plus 1200 for the social image. */
-export function variantWidths(ratio: ImageRatio, sourceWidth: number): number[] {
-  const fitting = BASE_WIDTHS.filter((width) => width <= sourceWidth);
-  const widths = fitting.length > 0 ? fitting : [Math.max(1, Math.floor(sourceWidth))];
+/** Widths to render for a slot: never wider than the crop in source pixels, at least one. */
+export function variantWidths(
+  ratio: ImageRatio,
+  sourceWidth: number,
+  sourceHeight: number,
+  crop: Crop | null,
+): number[] {
+  const cropWidth = Math.round((crop ?? defaultCrop(ratio, sourceWidth, sourceHeight)).width * sourceWidth);
+  const fitting = BASE_WIDTHS.filter((width) => width <= cropWidth);
+  const widths = fitting.length > 0 ? fitting : [Math.max(1, cropWidth)];
+  // The social image always gets the 1200 px width Open Graph expects, even if that means enlarging.
   if (ratio === "1.91x1" && !widths.includes(SOCIAL_WIDTH)) widths.push(SOCIAL_WIDTH);
   return widths.sort((a, b) => a - b);
 }
