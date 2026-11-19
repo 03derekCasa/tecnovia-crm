@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, type FormEvent } from "react";
+import { useEffect, useState, useTransition, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { Save } from "lucide-react";
 import { toast } from "sonner";
@@ -10,9 +10,10 @@ import { validationFailure } from "@/lib/sales/errors";
 import { webPageSettingsSchema } from "@/lib/validations/web";
 import type { WebDocument } from "@/lib/web/document";
 import { updateWebPageSettingsAction } from "../actions";
+import { TextField } from "../text-field";
+import { isSettingsDirty, useUnsavedSettings, type SettingsFields } from "./unsaved-settings";
 
 type Meta = WebDocument["meta"];
-type Fields = { seoTitle: string; seoDescription: string; privacyUrl: string; slug: string };
 
 // Invalid stored meta arrives as null: start empty so the user can save valid values.
 const EMPTY_META: Meta = { seoTitle: "", seoDescription: "", ogImage: null, favicon: null, privacyUrl: "" };
@@ -26,17 +27,26 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
 }) {
   const router = useRouter();
   const current = meta ?? EMPTY_META;
-  const [fields, setFields] = useState<Fields>({
+  const [saved] = useState<SettingsFields>({
     seoTitle: current.seoTitle,
     seoDescription: current.seoDescription,
     privacyUrl: current.privacyUrl,
     slug,
   });
+  const [fields, setFields] = useState<SettingsFields>(saved);
+  const { setDirty } = useUnsavedSettings();
+  const dirty = isSettingsDirty(saved, fields);
+
+  // The form remounts after a save, so the cleanup also clears the flag then.
+  useEffect(() => {
+    setDirty(dirty);
+    return () => setDirty(false);
+  }, [dirty, setDirty]);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const setField = (field: keyof Fields) => (value: string) => setFields((f) => ({ ...f, [field]: value }));
+  const setField = (field: keyof SettingsFields) => (value: string) => setFields((f) => ({ ...f, [field]: value }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
@@ -74,12 +84,12 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
           <h3 className="crm-form-title">Ajustes de la página</h3>
           <p className="crm-form-copy">Lo que muestran los buscadores y la dirección pública de la landing.</p>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
-            <Field id="settings-seo-title" label="Título SEO" value={fields.seoTitle} maxLength={70} counter error={errors["meta.seoTitle"]} onChange={setField("seoTitle")} />
-            <Field id="settings-privacy-url" label="URL de la política de privacidad" value={fields.privacyUrl} maxLength={300} type="url" placeholder="https://" error={errors["meta.privacyUrl"]} onChange={setField("privacyUrl")} />
+            <TextField id="settings-seo-title" label="Título SEO" value={fields.seoTitle} maxLength={70} counter error={errors["meta.seoTitle"]} onChange={setField("seoTitle")} />
+            <TextField id="settings-privacy-url" label="URL de la política de privacidad" value={fields.privacyUrl} maxLength={300} type="url" placeholder="https://" error={errors["meta.privacyUrl"]} onChange={setField("privacyUrl")} />
             <div className="sm:col-span-2">
-              <Field id="settings-seo-description" label="Descripción SEO" value={fields.seoDescription} maxLength={160} counter multiline error={errors["meta.seoDescription"]} onChange={setField("seoDescription")} />
+              <TextField id="settings-seo-description" label="Descripción SEO" value={fields.seoDescription} maxLength={160} counter multiline error={errors["meta.seoDescription"]} onChange={setField("seoDescription")} />
             </div>
-            <Field
+            <TextField
               id="settings-slug"
               label="Dirección"
               value={fields.slug}
@@ -97,43 +107,5 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
         </div>
       </form>
     </Card>
-  );
-}
-
-function Field({ id, label, value, onChange, maxLength, error, help, counter, multiline, readOnly, type, placeholder }: {
-  id: string;
-  label: string;
-  value: string;
-  onChange: (value: string) => void;
-  maxLength: number;
-  error?: string;
-  help?: string;
-  counter?: boolean;
-  multiline?: boolean;
-  readOnly?: boolean;
-  type?: string;
-  placeholder?: string;
-}) {
-  const describedBy = [error ? `${id}-error` : help && `${id}-help`, counter && `${id}-count`].filter(Boolean).join(" ") || undefined;
-  const props = {
-    id,
-    value,
-    maxLength,
-    readOnly,
-    placeholder,
-    onChange: (e: { target: { value: string } }) => onChange(e.target.value),
-    "aria-invalid": error ? true : undefined,
-    "aria-describedby": describedBy,
-    className: "crm-field",
-  };
-  return (
-    <div>
-      <div className="flex items-baseline justify-between gap-2">
-        <label htmlFor={id} className="crm-label">{label}</label>
-        {counter && <span id={`${id}-count`} className="crm-help tabular-nums">{value.length}/{maxLength}</span>}
-      </div>
-      {multiline ? <textarea rows={3} {...props} /> : <input type={type ?? "text"} {...props} />}
-      {error ? <p id={`${id}-error`} className="crm-error">{error}</p> : help && <p id={`${id}-help`} className="crm-help">{help}</p>}
-    </div>
   );
 }

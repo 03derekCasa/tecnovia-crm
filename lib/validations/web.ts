@@ -32,3 +32,11 @@ export const webPageSettingsSchema = z.object({
 });
 
 export type WebPageSettingsData = z.output<typeof webPageSettingsSchema>;
+
+// Template and palette change; the draft adapted to them is validated with webDocumentSchema.
+export const webPageDesignSchema = z.object({
+  template: z.enum(TEMPLATE_KEYS, "Elige una plantilla"),
+  palette: z.enum(PALETTE_KEYS, "Elige una paleta"),
+});
+
+export type WebPageDesignData = z.output<typeof webPageDesignSchema>;

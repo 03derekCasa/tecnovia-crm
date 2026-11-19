@@ -11,6 +11,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { PublishIssue } from "@/lib/web/publish-checks";
 import { WEB_PAGE_STATUS_BADGES, type WebPageStatus } from "@/lib/web/status";
 import { createPreviewLinkAction, publishWebPageAction, unpublishWebPageAction } from "../actions";
+import { useUnsavedSettings } from "./unsaved-settings";
 
 export function PreviewLinkCard({ pageId, url: initialUrl }: { pageId: string; url: string | null }) {
   const router = useRouter();
@@ -70,7 +71,8 @@ export function PublishPanel({ pageId, draftVersion, status, canPublish, publicU
   const router = useRouter();
   const badge = WEB_PAGE_STATUS_BADGES[status];
   const published = status === "published";
-  const blocked = issues.some((issue) => issue.level === "error");
+  const { dirty } = useUnsavedSettings();
+  const blocked = dirty || issues.some((issue) => issue.level === "error");
   const publishLabel = published ? "Publicar cambios" : "Publicar";
 
   // Throwing keeps the dialog open with the server message (conflicts, blocking issues) shown as is.
@@ -114,6 +116,8 @@ export function PublishPanel({ pageId, draftVersion, status, canPublish, publicU
             ))}
           </ul>
         )}
+
+        {canPublish && dirty && status !== "archived" && <p className="crm-help mt-4">Guarda los ajustes antes de publicar.</p>}
 
         {!canPublish ? (
           <p className="crm-help mt-4">Solo un administrador puede publicar.</p>

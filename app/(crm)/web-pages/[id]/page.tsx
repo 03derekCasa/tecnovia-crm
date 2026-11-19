@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { clsx } from "clsx";
-import { Monitor, Smartphone, Tablet } from "lucide-react";
+import { PenLine } from "lucide-react";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
+import { DEVICE_KEYS, DEVICES, deviceSwitchClass, type Device } from "../devices";
 import { ScaledFrame } from "../scaled-frame";
 import { singleParam } from "@/lib/sales/params";
 import { getWebPage } from "@/lib/services/web/pages";
@@ -17,14 +17,7 @@ import { WEB_PAGE_STATUS_BADGES } from "@/lib/web/status";
 import { TEMPLATES } from "@/lib/web/templates";
 import { PreviewLinkCard, PublishPanel } from "./publish-panel";
 import { WebPageSettingsForm } from "./settings-form";
-
-// Real viewport widths; desktop is shown scaled down to fit the CRM content area.
-const DEVICES = {
-  desktop: { label: "Escritorio", icon: Monitor, width: 1280, height: 900, scale: 0.7 },
-  tablet: { label: "Tableta", icon: Tablet, width: 768, height: 900, scale: 1 },
-  mobile: { label: "Móvil", icon: Smartphone, width: 390, height: 800, scale: 1 },
-} as const;
-type Device = keyof typeof DEVICES;
+import { UnsavedSettingsProvider } from "./unsaved-settings";
 
 export default async function WebPageDetailPage(props: {
   params: Promise<{ id: string }>;
@@ -49,35 +42,44 @@ export default async function WebPageDetailPage(props: {
             {page.internal_name}
             <StatusBadge status={badge.status} label={badge.label} />
           </h2>
-          <p className="mt-1 text-xs text-secondary">La edición del contenido llegará próximamente.</p>
         </div>
+        {page.status !== "archived" && (
+          <Link
+            href={`/web-pages/${page.id}/edit`}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"
+          >
+            <PenLine size={15} aria-hidden="true" /> Editar contenido
+          </Link>
+        )}
       </header>
 
-      <div className="grid gap-5 lg:grid-cols-2">
-        <WebPageSettingsForm
-          key={page.draftVersion}
-          pageId={page.id}
-          draftVersion={page.draftVersion}
-          meta={page.meta}
-          slug={page.slug}
-          slugLocked={page.everPublished}
-        />
-        <div className="space-y-5">
-          <PublishPanel
+      <UnsavedSettingsProvider>
+        <div className="grid gap-5 lg:grid-cols-2">
+          <WebPageSettingsForm
+            key={page.draftVersion}
             pageId={page.id}
             draftVersion={page.draftVersion}
-            status={page.status}
-            canPublish={permissions.canPublish}
-            publicUrl={page.status === "published" ? publicPageUrl(page.slug, host) : null}
-            issues={checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug })}
+            meta={page.meta}
+            slug={page.slug}
+            slugLocked={page.everPublished}
           />
-          <PreviewLinkCard
-            key={page.previewToken}
-            pageId={page.id}
-            url={page.previewToken ? previewPageUrl(page.previewToken, host) : null}
-          />
+          <div className="space-y-5">
+            <PublishPanel
+              pageId={page.id}
+              draftVersion={page.draftVersion}
+              status={page.status}
+              canPublish={permissions.canPublish}
+              publicUrl={page.status === "published" ? publicPageUrl(page.slug, host) : null}
+              issues={checkForPublish({ document: page.draft_document, template: page.template, slug: page.slug })}
+            />
+            <PreviewLinkCard
+              key={page.previewToken}
+              pageId={page.id}
+              url={page.previewToken ? previewPageUrl(page.previewToken, host) : null}
+            />
+          </div>
         </div>
-      </div>
+      </UnsavedSettingsProvider>
 
       <Card className="p-5">
         <dl className="grid gap-x-6 gap-y-3 text-xs sm:grid-cols-2 lg:grid-cols-4">
@@ -97,17 +99,14 @@ export default async function WebPageDetailPage(props: {
 
       <Card className="space-y-4 p-5">
         <nav aria-label="Dispositivo" className="flex flex-wrap gap-2">
-          {(Object.keys(DEVICES) as Device[]).map((key) => {
+          {DEVICE_KEYS.map((key) => {
             const { label, icon: Icon, width } = DEVICES[key];
             return (
               <Link
                 key={key}
                 href={`/web-pages/${page.id}?device=${key}`}
                 aria-current={key === device ? "page" : undefined}
-                className={clsx(
-                  "inline-flex min-h-9 items-center gap-2 rounded-[10px] px-3 text-xs font-semibold",
-                  key === device ? "bg-ink text-white" : "border border-line-strong bg-white text-secondary hover:bg-card hover:text-ink",
-                )}
+                className={deviceSwitchClass(key === device)}
               >
                 <Icon size={14} aria-hidden="true" /> {label} <span className="tabular-nums opacity-70">{width}px</span>
               </Link>

@@ -3,7 +3,8 @@ import { z } from "zod";
 // Landing document stored in web_pages.draft_document and in revisions.
 // No HTML anywhere: every string is rendered as React text.
 
-const MAX = {
+// Length limits of texts and lists, shared with the editor's field descriptors.
+export const DOCUMENT_LIMITS = {
   title: 120,
   eyebrow: 40,
   body: 600,
@@ -11,6 +12,11 @@ const MAX = {
   label: 40,
   href: 500,
   items: 12,
+  headerLinks: 5,
+  steps: 6,
+  stats: 6,
+  plans: 3,
+  planFeatures: 8,
 } as const;
 
 // Placeholder illustrations bundled in public/web-demo/<key>.svg.
@@ -66,7 +72,7 @@ export function isSafeHref(href: string, anchors: string[]): boolean {
 }
 
 const text = (max: number) => z.string().trim().max(max);
-const list = <T extends z.ZodType>(item: T, max: number = MAX.items) => z.array(item).max(max);
+const list = <T extends z.ZodType>(item: T, max: number = DOCUMENT_LIMITS.items) => z.array(item).max(max);
 
 export const mediaRefSchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("demo"), key: z.enum(DEMO_MEDIA_KEYS) }),
@@ -75,13 +81,13 @@ export const mediaRefSchema = z.discriminatedUnion("source", [
 
 export const imageFieldSchema = z.object({
   media: mediaRefSchema.nullable(),
-  alt: text(MAX.item),
+  alt: text(DOCUMENT_LIMITS.item),
   mobileMedia: mediaRefSchema.nullable().optional(),
 });
 
 export const linkFieldSchema = z.object({
-  label: text(MAX.label).min(1, "El texto del enlace es obligatorio"),
-  href: text(MAX.href).refine((href) => hrefKind(href) !== null, "Enlace no permitido"),
+  label: text(DOCUMENT_LIMITS.label).min(1, "El texto del enlace es obligatorio"),
+  href: text(DOCUMENT_LIMITS.href).refine((href) => hrefKind(href) !== null, "Enlace no permitido"),
 });
 
 const base = { id: z.uuid(), hidden: z.boolean() };
@@ -89,17 +95,17 @@ const base = { id: z.uuid(), hidden: z.boolean() };
 const headerSchema = z.object({
   ...base,
   type: z.literal("header"),
-  brand: text(MAX.title),
-  links: list(linkFieldSchema, 5),
+  brand: text(DOCUMENT_LIMITS.title),
+  links: list(linkFieldSchema, DOCUMENT_LIMITS.headerLinks),
   cta: linkFieldSchema.nullable(),
 });
 
 const heroSchema = z.object({
   ...base,
   type: z.literal("hero"),
-  eyebrow: text(MAX.eyebrow),
-  title: text(MAX.title),
-  text: text(MAX.body),
+  eyebrow: text(DOCUMENT_LIMITS.eyebrow),
+  title: text(DOCUMENT_LIMITS.title),
+  text: text(DOCUMENT_LIMITS.body),
   primaryCta: linkFieldSchema.nullable(),
   secondaryCta: linkFieldSchema.nullable(),
   image: imageFieldSchema,
@@ -108,20 +114,20 @@ const heroSchema = z.object({
 const valueSchema = z.object({
   ...base,
   type: z.literal("value"),
-  title: text(MAX.title),
-  text: text(MAX.body),
+  title: text(DOCUMENT_LIMITS.title),
+  text: text(DOCUMENT_LIMITS.body),
   cta: linkFieldSchema.nullable(),
 });
 
 const cardsSchema = z.object({
   ...base,
   type: z.literal("cards"),
-  title: text(MAX.title),
-  intro: text(MAX.body),
+  title: text(DOCUMENT_LIMITS.title),
+  intro: text(DOCUMENT_LIMITS.body),
   items: list(
     z.object({
-      title: text(MAX.title),
-      text: text(MAX.item),
+      title: text(DOCUMENT_LIMITS.title),
+      text: text(DOCUMENT_LIMITS.item),
       image: imageFieldSchema.optional(),
       link: linkFieldSchema.optional(),
     }),
@@ -131,33 +137,39 @@ const cardsSchema = z.object({
 const stepsSchema = z.object({
   ...base,
   type: z.literal("steps"),
-  title: text(MAX.title),
-  items: list(z.object({ title: text(MAX.title), text: text(MAX.item) }), 6),
+  title: text(DOCUMENT_LIMITS.title),
+  items: list(
+    z.object({ title: text(DOCUMENT_LIMITS.title), text: text(DOCUMENT_LIMITS.item) }),
+    DOCUMENT_LIMITS.steps,
+  ),
 });
 
 const statsSchema = z.object({
   ...base,
   type: z.literal("stats"),
-  title: text(MAX.title),
-  items: list(z.object({ value: text(MAX.label), label: text(MAX.label) }), 6),
+  title: text(DOCUMENT_LIMITS.title),
+  items: list(
+    z.object({ value: text(DOCUMENT_LIMITS.label), label: text(DOCUMENT_LIMITS.label) }),
+    DOCUMENT_LIMITS.stats,
+  ),
 });
 
 const gallerySchema = z.object({
   ...base,
   type: z.literal("gallery"),
-  title: text(MAX.title),
+  title: text(DOCUMENT_LIMITS.title),
   items: list(imageFieldSchema),
 });
 
 const testimonialsSchema = z.object({
   ...base,
   type: z.literal("testimonials"),
-  title: text(MAX.title),
+  title: text(DOCUMENT_LIMITS.title),
   items: list(
     z.object({
-      quote: text(MAX.item),
-      author: text(MAX.title),
-      role: text(MAX.title),
+      quote: text(DOCUMENT_LIMITS.item),
+      author: text(DOCUMENT_LIMITS.title),
+      role: text(DOCUMENT_LIMITS.title),
       image: imageFieldSchema.optional(),
     }),
   ),
@@ -166,55 +178,61 @@ const testimonialsSchema = z.object({
 const plansSchema = z.object({
   ...base,
   type: z.literal("plans"),
-  title: text(MAX.title),
+  title: text(DOCUMENT_LIMITS.title),
   items: list(
     z.object({
-      name: text(MAX.title),
-      price: text(MAX.label),
-      features: list(text(MAX.title), 8),
+      name: text(DOCUMENT_LIMITS.title),
+      price: text(DOCUMENT_LIMITS.label),
+      features: list(text(DOCUMENT_LIMITS.title), DOCUMENT_LIMITS.planFeatures),
       cta: linkFieldSchema.nullable(),
       featured: z.boolean(),
     }),
-    3,
+    DOCUMENT_LIMITS.plans,
   ),
 });
 
 const scheduleSchema = z.object({
   ...base,
   type: z.literal("schedule"),
-  title: text(MAX.title),
-  items: list(z.object({ time: text(MAX.label), title: text(MAX.title), text: text(MAX.item) })),
+  title: text(DOCUMENT_LIMITS.title),
+  items: list(
+    z.object({
+      time: text(DOCUMENT_LIMITS.label),
+      title: text(DOCUMENT_LIMITS.title),
+      text: text(DOCUMENT_LIMITS.item),
+    }),
+  ),
 });
 
 const faqSchema = z.object({
   ...base,
   type: z.literal("faq"),
-  title: text(MAX.title),
-  items: list(z.object({ question: text(MAX.item), answer: text(MAX.body) })),
+  title: text(DOCUMENT_LIMITS.title),
+  items: list(z.object({ question: text(DOCUMENT_LIMITS.item), answer: text(DOCUMENT_LIMITS.body) })),
 });
 
 const ctaSchema = z.object({
   ...base,
   type: z.literal("cta"),
-  title: text(MAX.title),
-  text: text(MAX.body),
+  title: text(DOCUMENT_LIMITS.title),
+  text: text(DOCUMENT_LIMITS.body),
   cta: linkFieldSchema,
 });
 
 const formSchema = z.object({
   ...base,
   type: z.literal("form"),
-  title: text(MAX.title),
-  text: text(MAX.body),
-  submitLabel: text(MAX.label).min(1, "El texto del botón es obligatorio"),
+  title: text(DOCUMENT_LIMITS.title),
+  text: text(DOCUMENT_LIMITS.body),
+  submitLabel: text(DOCUMENT_LIMITS.label).min(1, "El texto del botón es obligatorio"),
 });
 
 const footerSchema = z.object({
   ...base,
   type: z.literal("footer"),
-  text: text(MAX.body),
+  text: text(DOCUMENT_LIMITS.body),
   links: list(linkFieldSchema),
-  legal: text(MAX.item),
+  legal: text(DOCUMENT_LIMITS.item),
 });
 
 export const sectionSchema = z.discriminatedUnion("type", [
@@ -245,12 +263,14 @@ export const webPageMetaSchema = z.object({
   ),
 });
 
+export const MAX_SECTIONS = 40;
+
 export const webDocumentSchema = z.object({
   schemaVersion: z.literal(1),
   meta: webPageMetaSchema,
   sections: z
     .array(sectionSchema)
-    .max(40)
+    .max(MAX_SECTIONS)
     .refine(
       (sections) => new Set(sections.map((s) => s.id)).size === sections.length,
       "Hay secciones con el mismo identificador.",
@@ -277,24 +297,44 @@ export function sectionAnchors(sections: Section[]): Record<string, string> {
   return anchors;
 }
 
-// Every link in a section, for anchor and scheme checks.
-export function sectionLinks(section: Section): LinkField[] {
+// The single place that knows which fields of each section type are links. Returns the section with every link
+// passed through `fn`; null drops an optional link, while a mandatory one keeps its label and points to the hero,
+// which every document has.
+export function mapSectionLinks(section: Section, fn: (link: LinkField) => LinkField | null): Section {
+  const optional = (link: LinkField | null | undefined) => (link ? fn(link) : null);
+  const all = (links: LinkField[]) => links.flatMap((link) => fn(link) ?? []);
   switch (section.type) {
     case "header":
-      return [...section.links, ...(section.cta ? [section.cta] : [])];
+      return { ...section, links: all(section.links), cta: optional(section.cta) };
     case "hero":
-      return [section.primaryCta, section.secondaryCta].filter((l): l is LinkField => l !== null);
+      return { ...section, primaryCta: optional(section.primaryCta), secondaryCta: optional(section.secondaryCta) };
     case "value":
-      return section.cta ? [section.cta] : [];
+      return { ...section, cta: optional(section.cta) };
     case "cards":
-      return section.items.flatMap((item) => (item.link ? [item.link] : []));
+      return {
+        ...section,
+        items: section.items.map(({ link, ...item }) => {
+          const mapped = optional(link);
+          return mapped ? { ...item, link: mapped } : item;
+        }),
+      };
     case "plans":
-      return section.items.flatMap((item) => (item.cta ? [item.cta] : []));
+      return { ...section, items: section.items.map((item) => ({ ...item, cta: optional(item.cta) })) };
     case "cta":
-      return [section.cta];
+      return { ...section, cta: fn(section.cta) ?? { ...section.cta, href: "#hero" } };
     case "footer":
-      return section.links;
+      return { ...section, links: all(section.links) };
     default:
-      return [];
+      return section;
   }
+}
+
+// Every link in a section, for anchor and scheme checks.
+export function sectionLinks(section: Section): LinkField[] {
+  const links: LinkField[] = [];
+  mapSectionLinks(section, (link) => {
+    links.push(link);
+    return link;
+  });
+  return links;
 }

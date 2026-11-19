@@ -25,6 +25,7 @@ export type TemplateDef = {
   sections: SectionRule[];
 };
 
+// Default section names; a template may rename a section in its rules.
 const SECTION_LABELS: Record<SectionType, string> = {
   header: "Cabecera",
   hero: "Portada",
@@ -42,19 +43,19 @@ const SECTION_LABELS: Record<SectionType, string> = {
   footer: "Pie de página",
 };
 
-const FIXED: SectionType[] = ["header", "hero", "footer"];
-const SINGLE: SectionType[] = [...FIXED, "form"];
+const FIXED_SECTIONS: SectionType[] = ["header", "hero", "footer"];
+const SINGLE: SectionType[] = [...FIXED_SECTIONS, "form"];
 // List-like sections that can be duplicated (spec section 5).
-const DUPLICABLE: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
+const DUPLICABLE_SECTIONS: SectionType[] = ["cards", "gallery", "testimonials", "faq"];
 
-function rule(type: SectionType, label = SECTION_LABELS[type], required = FIXED.includes(type)): SectionRule {
+function rule(type: SectionType, label = SECTION_LABELS[type], required = FIXED_SECTIONS.includes(type)): SectionRule {
   return {
     type,
     label,
     required,
     single: SINGLE.includes(type),
-    movable: !FIXED.includes(type),
-    duplicable: DUPLICABLE.includes(type),
+    movable: !FIXED_SECTIONS.includes(type),
+    duplicable: DUPLICABLE_SECTIONS.includes(type),
   };
 }
 
@@ -116,6 +117,11 @@ export const TEMPLATES: Record<TemplateKey, TemplateDef> = {
 
 export const TEMPLATE_KEYS = Object.keys(TEMPLATES) as TemplateKey[];
 
+/** Name of a section type in a template ("Servicios" for cards in services), else the default name. */
+export function sectionLabel(template: TemplateKey, type: SectionType): string {
+  return TEMPLATES[template].sections.find((r) => r.type === type)?.label ?? SECTION_LABELS[type];
+}
+
 // Structural issues of a schema-valid document for a template. Empty = valid.
 export function checkSections(template: TemplateKey, doc: WebDocument): string[] {
   const def = TEMPLATES[template];
@@ -125,16 +131,17 @@ export function checkSections(template: TemplateKey, doc: WebDocument): string[]
 
   for (const type of new Set(sections.map((s) => s.type))) {
     if (!rules.has(type)) {
-      issues.push(`La plantilla "${def.label}" no admite la sección "${SECTION_LABELS[type]}".`);
+      issues.push(`La plantilla "${def.label}" no admite la sección "${sectionLabel(template, type)}".`);
     }
   }
 
   for (const r of def.sections) {
     const matches = sections.filter((s) => s.type === r.type);
-    if (r.required && matches.length === 0) issues.push(`Falta la sección obligatoria "${r.label}".`);
+    const label = sectionLabel(template, r.type);
+    if (r.required && matches.length === 0) issues.push(`Falta la sección obligatoria "${label}".`);
     // Single sections are never duplicable, so this also covers `single`.
-    if (!r.duplicable && matches.length > 1) issues.push(`Solo puede haber una sección "${r.label}".`);
-    if (r.required && matches.some((s) => s.hidden)) issues.push(`La sección "${r.label}" no se puede ocultar.`);
+    if (!r.duplicable && matches.length > 1) issues.push(`Solo puede haber una sección "${label}".`);
+    if (r.required && matches.some((s) => s.hidden)) issues.push(`La sección "${label}" no se puede ocultar.`);
   }
 
   const expectedAt: [number, SectionType][] = [
@@ -145,7 +152,7 @@ export function checkSections(template: TemplateKey, doc: WebDocument): string[]
   for (const [index, type] of expectedAt) {
     const present = sections.some((s) => s.type === type);
     if (present && sections[index]?.type !== type) {
-      issues.push(`La sección "${rules.get(type)?.label ?? SECTION_LABELS[type]}" está fuera de su posición fija.`);
+      issues.push(`La sección "${sectionLabel(template, type)}" está fuera de su posición fija.`);
     }
   }
 
@@ -154,7 +161,7 @@ export function checkSections(template: TemplateKey, doc: WebDocument): string[]
     if (section.hidden) continue;
     for (const link of sectionLinks(section)) {
       if (!isSafeHref(link.href, anchors)) {
-        issues.push(`El enlace "${link.href}" de la sección "${SECTION_LABELS[section.type]}" no es válido o apunta a una sección que no existe.`);
+        issues.push(`El enlace "${link.href}" de la sección "${sectionLabel(template, section.type)}" no es válido o apunta a una sección que no existe.`);
       }
     }
   }

@@ -2,7 +2,7 @@ import "server-only";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { isUuid } from "@/lib/sales/params";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
-import type { CreateWebPageData, WebPageSettingsData } from "@/lib/validations/web";
+import type { CreateWebPageData, WebPageDesignData, WebPageSettingsData } from "@/lib/validations/web";
 import { demoDocument } from "@/lib/web/demo-content";
 import { webPageMetaSchema, type WebDocument } from "@/lib/web/document";
 import type { PaletteKey } from "@/lib/web/palettes";
@@ -14,8 +14,6 @@ import type { TemplateKey } from "@/lib/web/templates";
 export const SLUG_TAKEN_MESSAGE = "Ya existe una landing con ese slug";
 /** Raised by update_web_page_settings (migration 0018) once the page has been published. */
 export const SLUG_LOCKED_MESSAGE = "El slug no se puede cambiar después de publicar.";
-/** Raised by the versioned draft RPCs (migration 0018) when expectedVersion is stale. */
-export const PAGE_CONFLICT_MESSAGE = "Otra persona ha modificado esta landing. Recarga para ver los cambios.";
 
 export type WebPageRow = {
   id: string;
@@ -96,6 +94,16 @@ export async function getWebPage(id: string): Promise<WebPageDetail | null> {
   };
 }
 
+/** Template of a page, or null when it does not exist (the editor save validates the draft against it). */
+export async function getWebPageTemplate(id: string): Promise<TemplateKey | null> {
+  await requireWebPermission();
+  if (!isUuid(id)) return null;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.from("web_pages").select("template").eq("id", id).maybeSingle();
+  if (error) throw new Error(dbErrorMessage(error));
+  return (data?.template as TemplateKey | undefined) ?? null;
+}
+
 /** Creates the page with the template's demo content as its first draft; returns its id. */
 export async function createWebPage(input: CreateWebPageData): Promise<string> {
   await requireWebPermission();
@@ -127,6 +135,38 @@ export async function updateWebPageSettings(
     p_expected_version: expectedVersion,
     p_meta: input.meta,
     p_slug: input.slug,
+  });
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as number;
+}
+
+/** Replaces the draft document (migration 0019); returns the new draft version. */
+export async function saveWebPageDraft(id: string, expectedVersion: number, document: WebDocument): Promise<number> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("save_web_page_draft", {
+    p_page_id: id,
+    p_expected_version: expectedVersion,
+    p_document: document,
+  });
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as number;
+}
+
+/** Sets template, palette and the adapted draft in one write (migration 0019); returns the new draft version. */
+export async function changeWebPageDesign(
+  id: string,
+  expectedVersion: number,
+  input: WebPageDesignData & { document: WebDocument },
+): Promise<number> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase.rpc("change_web_page_design", {
+    p_page_id: id,
+    p_expected_version: expectedVersion,
+    p_template: input.template,
+    p_palette: input.palette,
+    p_document: input.document,
   });
   if (error) throw new Error(dbErrorMessage(error));
   return data as number;

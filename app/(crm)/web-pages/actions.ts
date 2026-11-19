@@ -5,20 +5,32 @@ import { headers } from "next/headers";
 import { actionFailure, validationFailure } from "@/lib/sales/errors";
 import type { ActionResult } from "@/lib/sales/types";
 import {
+  changeWebPageDesign,
   createWebPage,
   createWebPagePreviewToken,
   getWebPage,
-  PAGE_CONFLICT_MESSAGE,
+  getWebPageTemplate,
   publishWebPage,
+  saveWebPageDraft,
   SLUG_LOCKED_MESSAGE,
   SLUG_TAKEN_MESSAGE,
   unpublishWebPage,
   updateWebPageSettings,
 } from "@/lib/services/web/pages";
-import { createWebPageSchema, webPageSettingsSchema, type CreateWebPageInput } from "@/lib/validations/web";
+import {
+  createWebPageSchema,
+  webPageDesignSchema,
+  webPageSettingsSchema,
+  type CreateWebPageInput,
+} from "@/lib/validations/web";
+import { webDocumentSchema } from "@/lib/web/document";
+import { documentIssueMessage } from "@/lib/web/editor/fields";
+import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
 import { previewPageUrl } from "@/lib/web/site-url";
+import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
+import { checkSections, type TemplateKey } from "@/lib/web/templates";
 
 const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";
 
@@ -33,6 +45,13 @@ function slugAwareFailure(error: unknown, fallback: string) {
     return { ok: false as const, message: error.message, fieldErrors: { slug: error.message } };
   }
   return actionFailure(error, fallback);
+}
+
+/** Parses an editor document; on failure the first issue becomes a Spanish message naming section and field. */
+function parseDocument(template: TemplateKey, document: unknown) {
+  const parsed = webDocumentSchema.safeParse(document);
+  if (parsed.success) return { ok: true as const, data: parsed.data };
+  return { ok: false as const, message: documentIssueMessage(template, document, parsed.error.issues[0]) };
 }
 
 /** The CRM list and detail plus, for public changes, the landing and the sitemap. */
@@ -72,6 +91,50 @@ export async function updateWebPageSettingsAction(
     return { ok: true, message: "Ajustes guardados", data: { version } };
   } catch (error) {
     return slugAwareFailure(error, "No se pudieron guardar los ajustes.");
+  }
+}
+
+/** Autosave and manual save of the editor draft. Only the detail page is revalidated: the editor keeps its state. */
+export async function saveDraftAction(
+  id: string,
+  expectedVersion: number,
+  document: unknown,
+): Promise<ActionResult<{ version: number }>> {
+  await requireWebPermission();
+  try {
+    const template = await getWebPageTemplate(id);
+    if (!template) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    const parsed = parseDocument(template, document);
+    if (!parsed.ok) return parsed;
+    const [issue] = checkSections(template, parsed.data);
+    if (issue) return { ok: false, message: issue };
+    const version = await saveWebPageDraft(id, expectedVersion, parsed.data);
+    revalidatePath(`/web-pages/${id}`);
+    return { ok: true, message: "Borrador guardado", data: { version } };
+  } catch (error) {
+    return actionFailure(error, "No se pudo guardar el borrador.");
+  }
+}
+
+/** Template and palette change with the draft already adapted to them (lib/web/editor/template-switch.ts). */
+export async function changeDesignAction(
+  id: string,
+  expectedVersion: number,
+  input: { template: TemplateKey; palette: PaletteKey; document: unknown },
+): Promise<ActionResult<{ version: number }>> {
+  await requireWebPermission();
+  const design = webPageDesignSchema.safeParse({ template: input.template, palette: input.palette });
+  if (!design.success) return validationFailure(design.error);
+  const parsed = parseDocument(design.data.template, input.document);
+  if (!parsed.ok) return parsed;
+  const [issue] = checkSections(design.data.template, parsed.data);
+  if (issue) return { ok: false, message: issue };
+  try {
+    const version = await changeWebPageDesign(id, expectedVersion, { ...design.data, document: parsed.data });
+    revalidateWebPage(id);
+    return { ok: true, message: "Diseño actualizado", data: { version } };
+  } catch (error) {
+    return actionFailure(error, "No se pudo cambiar el diseño.");
   }
 }
 

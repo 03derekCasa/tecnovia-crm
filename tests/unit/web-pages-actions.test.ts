@@ -20,9 +20,11 @@ vi.mock("next/navigation", () => ({
 }));
 
 import {
+  changeDesignAction,
   createPreviewLinkAction,
   createWebPageAction,
   publishWebPageAction,
+  saveDraftAction,
   unpublishWebPageAction,
   updateWebPageSettingsAction,
 } from "@/app/(crm)/web-pages/actions";
@@ -305,5 +307,131 @@ describe("unpublishWebPageAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith("/sitemap.xml");
     expect(revalidatePath).toHaveBeenCalledWith("/web-pages");
     expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+});
+
+describe("saveDraftAction", () => {
+  const draft = () => servicesDocument(validMeta);
+
+  it("refuses users without the web permission", async () => {
+    asEmployee(false);
+    await expect(saveDraftAction(PAGE_ID, 4, draft())).rejects.toThrow("NEXT_REDIRECT /dashboard");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses an invalid document without calling the RPC", async () => {
+    pageResult.data = pageRow(draft());
+    const document = draft();
+    const sections = document.sections.map((s) => (s.type === "hero" ? { ...s, title: "x".repeat(121) } : s));
+    const result = await saveDraftAction(PAGE_ID, 4, { ...document, sections });
+    expect(result).toEqual({ ok: false, message: "Portada · Título: máximo 120 caracteres." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a link to a missing section with the first issue as message", async () => {
+    pageResult.data = pageRow(draft());
+    const document = draft();
+    const sections = document.sections.map((s) =>
+      s.type === "hero" ? { ...s, primaryCta: { label: "Ir", href: "#plans" } } : s,
+    );
+    const result = await saveDraftAction(PAGE_ID, 4, { ...document, sections });
+    expect(result).toEqual({
+      ok: false,
+      message: 'El enlace "#plans" de la sección "Portada" no es válido o apunta a una sección que no existe.',
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes the conflict message through", async () => {
+    pageResult.data = pageRow(draft());
+    rpcResult.data = null;
+    rpcResult.error = { code: "P0001", message: CONFLICT };
+    const result = await saveDraftAction(PAGE_ID, 4, draft());
+    expect(result).toEqual({ ok: false, message: CONFLICT });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("saves the document and returns the new version", async () => {
+    pageResult.data = pageRow(draft());
+    rpcResult.data = 5;
+    const document = draft();
+    const result = await saveDraftAction(PAGE_ID, 4, document);
+    expect(result).toEqual({ ok: true, message: "Borrador guardado", data: { version: 5 } });
+    expect(rpc).toHaveBeenCalledWith("save_web_page_draft", {
+      p_page_id: PAGE_ID,
+      p_expected_version: 4,
+      p_document: document,
+    });
+    expect(revalidatePath).toHaveBeenCalledTimes(1);
+    expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+
+  it("fails when the page does not exist", async () => {
+    const result = await saveDraftAction(PAGE_ID, 4, draft());
+    expect(result).toEqual({ ok: false, message: "La landing no existe." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+describe("changeDesignAction", () => {
+  const productDraft = () => ({ ...demoDocument("product", "Reformas Primavera"), meta: validMeta });
+
+  it("refuses users without the web permission", async () => {
+    asEmployee(false);
+    await expect(
+      changeDesignAction(PAGE_ID, 4, { template: "product", palette: "corporate_blue", document: productDraft() }),
+    ).rejects.toThrow("NEXT_REDIRECT /dashboard");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a document that does not fit the new template without calling the RPC", async () => {
+    const result = await changeDesignAction(PAGE_ID, 4, {
+      template: "product",
+      palette: "corporate_blue",
+      document: servicesDocument(validMeta),
+    });
+    expect(result).toMatchObject({ ok: false, message: expect.stringContaining("no admite la sección") });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses an unknown template without calling the RPC", async () => {
+    const result = await changeDesignAction(PAGE_ID, 4, {
+      template: "blog" as never,
+      palette: "corporate_blue",
+      document: productDraft(),
+    });
+    expect(result).toEqual({
+      ok: false,
+      message: "Revisa los campos marcados.",
+      fieldErrors: { template: "Elige una plantilla" },
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("calls the RPC with template, palette and document and returns the new version", async () => {
+    rpcResult.data = 5;
+    const document = productDraft();
+    const result = await changeDesignAction(PAGE_ID, 4, { template: "product", palette: "corporate_blue", document });
+    expect(result).toEqual({ ok: true, message: "Diseño actualizado", data: { version: 5 } });
+    expect(rpc).toHaveBeenCalledWith("change_web_page_design", {
+      p_page_id: PAGE_ID,
+      p_expected_version: 4,
+      p_template: "product",
+      p_palette: "corporate_blue",
+      p_document: document,
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/web-pages");
+    expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+
+  it("passes the conflict message through", async () => {
+    rpcResult.data = null;
+    rpcResult.error = { code: "P0001", message: CONFLICT };
+    const result = await changeDesignAction(PAGE_ID, 4, {
+      template: "product",
+      palette: "corporate_blue",
+      document: productDraft(),
+    });
+    expect(result).toEqual({ ok: false, message: CONFLICT });
   });
 });
