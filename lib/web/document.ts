@@ -75,11 +75,23 @@ export function isSafeHref(href: string, anchors: string[]): boolean {
 const text = (max: number) => z.string().trim().max(max);
 const list = <T extends z.ZodType>(item: T, max: number = DOCUMENT_LIMITS.items) => z.array(item).max(max);
 
-// Images are referenced by id, never by URL or Base64: an upload names the web_media row and the variant (slot
-// ratio + crop) rendered for it.
+// Widths rendered for a variant (at most 5 today: 1x1 adds the favicon squares), ascending and unique.
+const variantWidthsSchema = z
+  .array(z.number().int().positive())
+  .min(1)
+  .max(6)
+  .refine((widths) => widths.every((w, i) => i === 0 || w > widths[i - 1]!), "Anchos de imagen no válidos");
+
+// Images are referenced by id, never by URL or Base64: an upload names the web_media row, the variant (slot
+// ratio + crop) rendered for it and the widths that exist, so renderers never point at a missing file.
 export const mediaRefSchema = z.discriminatedUnion("source", [
   z.object({ source: z.literal("demo"), key: z.enum(DEMO_MEDIA_KEYS) }),
-  z.object({ source: z.literal("upload"), id: z.uuid(), variant: z.string().regex(VARIANT_KEY_RE) }),
+  z.object({
+    source: z.literal("upload"),
+    id: z.uuid(),
+    variant: z.string().regex(VARIANT_KEY_RE),
+    widths: variantWidthsSchema,
+  }),
 ]);
 
 // Float rounding allowance for crops that touch the right or bottom edge.

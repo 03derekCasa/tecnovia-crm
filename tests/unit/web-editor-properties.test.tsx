@@ -235,7 +235,7 @@ describe("field edits", () => {
     const campaign = demoDocument("campaign", "Acme");
     const before = structuredClone(campaign);
     const hero = sectionOf(campaign, "hero");
-    const media = { source: "upload" as const, id: crypto.randomUUID(), variant: "16x9-0123456789abcd" };
+    const media = { source: "upload" as const, id: crypto.randomUUID(), variant: "16x9-0123456789abcd", widths: [640] };
     const crop = { x: 0, y: 0.1, width: 1, height: 0.8 };
     const desktop = setImage(campaign, hero.id, ["image"], { media, crop }, "desktop");
     expect(sectionOf(desktop, "hero").image).toEqual({ ...hero.image, media, crop });

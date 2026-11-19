@@ -27,10 +27,7 @@ const MEDIA_NOT_FOUND_MESSAGE = "La imagen no existe.";
 const INVALID_UPLOAD_MESSAGE = "El archivo subido no es válido.";
 const CROP_TOO_SMALL_MESSAGE = "El encuadre es demasiado pequeño para esta imagen.";
 
-const uploadSchema = z.object({
-  fileName: z.string().max(500),
-  size: z.number().int().positive(),
-});
+const uploadSchema = z.object({ size: z.number().int().positive() });
 
 const variantSchema = z.object({
   mediaId: z.uuid(),
@@ -41,7 +38,7 @@ const variantSchema = z.object({
 /** Signed upload URL for one original under `<pageId>/originals/`; files over 10 MB are refused first. */
 export async function createMediaUploadAction(
   pageId: string,
-  input: { fileName: string; size: number },
+  input: { size: number },
 ): Promise<ActionResult<{ path: string; token: string }>> {
   await requireWebPermission();
   const parsed = uploadSchema.safeParse(input);

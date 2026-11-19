@@ -18,6 +18,7 @@ export const MAX_BYTES = 10 * 1024 * 1024;
 const MAX_SIDE = 8000;
 const MAX_PIXELS = 40_000_000;
 const SOURCE_MAX_SIDE = 2560;
+const THUMBNAIL_WIDTH = 320;
 const ACCEPTED_FORMATS = ["jpeg", "png", "webp"] as const;
 type AcceptedFormat = (typeof ACCEPTED_FORMATS)[number];
 
@@ -58,6 +59,14 @@ export async function normaliseSource(bytes: Buffer): Promise<{ data: Buffer; wi
   } catch (error) {
     throw new MediaError(FORMAT_MESSAGE, { cause: error });
   }
+}
+
+/** Library thumbnail of a normalised source: 320 px wide (never enlarged), whole image, WebP. */
+export async function renderThumbnail(source: Buffer): Promise<Buffer> {
+  return sharp(source, INPUT_OPTIONS)
+    .resize({ width: THUMBNAIL_WIDTH, withoutEnlargement: true })
+    .webp({ quality: 75 })
+    .toBuffer();
 }
 
 /** Crops a normalised source (null = centred default crop) and renders it at `width` x `width / ratio` WebP. */

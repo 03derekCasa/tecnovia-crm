@@ -186,7 +186,12 @@ describe("web document", () => {
 });
 
 describe("media references", () => {
-  const upload = (variant = variantKey("4x3", null)) => ({ source: "upload", id: crypto.randomUUID(), variant });
+  const upload = (variant = variantKey("4x3", null)) => ({
+    source: "upload",
+    id: crypto.randomUUID(),
+    variant,
+    widths: [640, 1280],
+  });
   const crop = { x: 0.1, y: 0.2, width: 0.5, height: 0.6 };
   const withHeroImage = (image: object) => {
     const doc = demoDocument("services", "Tu empresa");
@@ -211,13 +216,22 @@ describe("media references", () => {
 
   it("rejects upload refs without a well-formed variant", () => {
     const id = crypto.randomUUID();
-    expect(heroImageValid({ media: { source: "upload", id }, alt: "" })).toBe(false);
+    expect(heroImageValid({ media: { source: "upload", id, widths: [640] }, alt: "" })).toBe(false);
     for (const variant of ["", "4x3", "4x3-", "9x9-0123456789abcd", "4x3-../../secret", "4x3-0123456789ABCD", " 4x3-0123456789abcd"]) {
-      expect(heroImageValid({ media: { source: "upload", id, variant }, alt: "" }), variant).toBe(false);
+      expect(heroImageValid({ media: { source: "upload", id, variant, widths: [640] }, alt: "" }), variant).toBe(false);
     }
-    expect(heroImageValid({ media: { source: "upload", id: "not-a-uuid", variant: variantKey("4x3", null) }, alt: "" })).toBe(
+    expect(heroImageValid({ media: { source: "upload", id: "not-a-uuid", variant: variantKey("4x3", null), widths: [640] }, alt: "" })).toBe(
       false,
     );
+  });
+
+  it("requires 1 to 6 ascending, unique, positive integer widths on upload refs", () => {
+    const withWidths = (widths: unknown) => heroImageValid({ media: { ...upload(), widths }, alt: "" });
+    expect(withWidths([640])).toBe(true);
+    expect(withWidths([192, 512, 640, 1280, 1920, 2560])).toBe(true);
+    for (const widths of [undefined, [], [1280, 640], [640, 640], [0], [-640], [640.5], [1, 2, 3, 4, 5, 6, 7], ["640"]]) {
+      expect(withWidths(widths), JSON.stringify(widths)).toBe(false);
+    }
   });
 
   it("rejects URLs and Base64 strings as media", () => {
@@ -226,7 +240,7 @@ describe("media references", () => {
       "/web-demo/services-hero.svg",
       "data:image/png;base64,iVBORw0KGgo=",
       { source: "url", url: "https://example.com/a.webp" },
-      { source: "upload", id: crypto.randomUUID(), variant: "data:image/png;base64,iVBORw0KGgo=" },
+      { source: "upload", id: crypto.randomUUID(), variant: "data:image/png;base64,iVBORw0KGgo=", widths: [640] },
     ]) {
       expect(heroImageValid({ media, alt: "" }), JSON.stringify(media)).toBe(false);
     }

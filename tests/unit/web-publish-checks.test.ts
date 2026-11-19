@@ -17,7 +17,12 @@ function doc(template: TemplateKey, privacyUrl = PRIVACY): WebDocument {
 const MEDIA_ID = "7a1c2b9e-3d4a-4b5c-8d7e-9f0a1b2c3d4e";
 const run = (document: unknown, template: TemplateKey = "services", slug = "acme", mediaIds: string[] = [MEDIA_ID]) =>
   checkForPublish({ document, template, slug, mediaIds });
-const upload = (ratio: ImageRatio): MediaRef => ({ source: "upload", id: MEDIA_ID, variant: variantKey(ratio, null) });
+const upload = (ratio: ImageRatio): MediaRef => ({
+  source: "upload",
+  id: MEDIA_ID,
+  variant: variantKey(ratio, null),
+  widths: [640],
+});
 const withHeroImage = (d: WebDocument, media: MediaRef, alt = "Foto"): WebDocument => ({
   ...d,
   sections: d.sections.map((s) => (s.type === "hero" ? { ...s, image: { media, alt } } : s)),

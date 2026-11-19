@@ -20,6 +20,8 @@ export const mediaFolder = (pageId: string, mediaId: string) => `${pageId}/${med
 
 export const sourcePath = (pageId: string, mediaId: string) => `${mediaFolder(pageId, mediaId)}/source.webp`;
 
+export const thumbnailPath = (pageId: string, mediaId: string) => `${mediaFolder(pageId, mediaId)}/thumb.webp`;
+
 export const variantFileName = (variant: string, width: number) => `${variant}-${width}.webp`;
 
 export const variantPath = (pageId: string, mediaId: string, variant: string, width: number) =>

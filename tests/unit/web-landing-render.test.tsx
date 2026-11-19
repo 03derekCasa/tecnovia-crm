@@ -327,7 +327,7 @@ describe("Landing (campaign)", () => {
   it("skips gallery tiles that cannot be shown and lays out the rest", () => {
     const doc = withSection(demoDocument("campaign", "Tu empresa"), "gallery", (s) => {
       s.items = s.items.slice(0, 2);
-      s.items[0]!.media = { source: "upload", id: crypto.randomUUID(), variant: "4x5-0123456789abcd" };
+      s.items[0]!.media = { source: "upload", id: crypto.randomUUID(), variant: "4x5-0123456789abcd", widths: [640] };
     });
     const html = campaignHtml(doc);
     const gallery = html.slice(html.indexOf('id="gallery"'), html.indexOf('id="schedule"'));
@@ -461,7 +461,7 @@ describe("demoMediaResolver", () => {
     expect(demoMediaResolver({ source: "demo", key: "services-hero" }, "desktop")).toEqual({
       src: "/web-demo/services-hero.svg",
     });
-    expect(demoMediaResolver({ source: "upload", id: crypto.randomUUID(), variant: "4x3-0123456789abcd" }, "mobile")).toBeNull();
+    expect(demoMediaResolver({ source: "upload", id: crypto.randomUUID(), variant: "4x3-0123456789abcd", widths: [640] }, "mobile")).toBeNull();
     expect(demoMediaResolver(null, "desktop")).toBeNull();
   });
 });

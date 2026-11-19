@@ -1,81 +1,49 @@
 import "server-only";
-import { dbErrorMessage } from "@/lib/sales/errors";
-import { createAdminClient } from "@/lib/supabase/admin";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { MediaRef, WebDocument } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
 import { demoMediaResolver, type MediaResolver, type ResolvedImage } from "@/lib/web/media/resolver";
 import { MEDIA_BUCKET, PUBLIC_BUCKET, variantPath } from "@/lib/web/media/storage-paths";
-import {
-  faviconWidths,
-  publicWidths,
-  RATIO_VALUES,
-  SOCIAL_WIDTH,
-  variantRatio,
-  type ImageRatio,
-} from "@/lib/web/media/variants";
-import { mediaStorage, SIGNED_URL_SECONDS, storageData, type MediaVariants } from "./media";
+import { faviconWidths, RATIO_VALUES, SOCIAL_WIDTH, variantRatio } from "@/lib/web/media/variants";
+import { mediaStorage, SIGNED_URL_SECONDS, storageData } from "./media";
 
 // Media resolvers of the server-rendered landing: signed URLs of web-media for the draft and the preview, public
-// URLs of web-public for the published page.
-
-// The service role reads the rows: the preview visitor has no session. Same cap as the preview lookup (public.ts).
-const DB_TIMEOUT_MS = 5000;
+// URLs of web-public for the published page. Both list only the widths the reference carries, which exist.
 
 type UploadRef = Extract<MediaRef, { source: "upload" }>;
 
-/** srcSet over the widths (ascending); src is the 1280 width or the largest below it. */
-function responsive(ratio: ImageRatio, widths: number[], url: (w: number) => string) {
-  const src = widths.filter((w) => w <= 1280).at(-1) ?? widths[0]!;
-  const largest = widths.at(-1)!;
+/** srcSet over the reference's widths (ascending); src and the intrinsic size are the largest width. */
+function responsive(ref: UploadRef, url: (width: number) => string | undefined): ResolvedImage | null {
+  const ratio = variantRatio(ref.variant);
+  const urls = ref.widths.map(url);
+  if (!ratio || urls.some((u) => !u)) return null;
+  const largest = ref.widths.at(-1)!;
   return {
-    src: url(src),
-    srcSet: widths.map((w) => `${url(w)} ${w}w`).join(", "),
+    src: urls.at(-1)!,
+    srcSet: ref.widths.map((w, i) => `${urls[i]} ${w}w`).join(", "),
     width: largest,
     height: Math.round(largest / RATIO_VALUES[ratio]),
-  } satisfies ResolvedImage;
+  };
 }
 
 /**
- * Resolver for the draft and preview routes: one signing call for every width of every uploaded variant the
- * document references, valid for an hour. References to unknown media or variants resolve to null.
+ * Resolver for the draft and preview routes: one signing call (valid for an hour) for every width of every uploaded
+ * image the document references. Paths are built under the page's folder, so only its own files can be signed;
+ * a file that does not exist is not signed and its image resolves to null.
  */
 export async function createDraftMediaResolver(pageId: string, document: WebDocument): Promise<MediaResolver> {
-  const refs = documentUploadRefs(document);
+  const paths = new Set(
+    documentUploadRefs(document).flatMap((ref) => ref.widths.map((w) => variantPath(pageId, ref.id, ref.variant, w))),
+  );
   const urls = new Map<string, string>();
-  const widthsOf = new Map<string, number[]>();
-  if (refs.length > 0) {
-    const { data, error } = await createAdminClient()
-      .from("web_media")
-      .select("id, variants")
-      .eq("page_id", pageId)
-      .in("id", [...new Set(refs.map((ref) => ref.id))])
-      .abortSignal(AbortSignal.timeout(DB_TIMEOUT_MS));
-    if (error) throw new Error(dbErrorMessage(error));
-    const variants = new Map(((data ?? []) as { id: string; variants: MediaVariants }[]).map((r) => [r.id, r.variants]));
-    const paths = new Set<string>();
-    for (const ref of refs) {
-      const widths = variants.get(ref.id)?.[ref.variant];
-      if (!widths?.length) continue;
-      widthsOf.set(`${ref.id}/${ref.variant}`, widths);
-      for (const width of widths) paths.add(variantPath(pageId, ref.id, ref.variant, width));
-    }
-    if (paths.size > 0) {
-      const signed = storageData(
-        await mediaStorage().from(MEDIA_BUCKET).createSignedUrls([...paths], SIGNED_URL_SECONDS),
-      );
-      for (const s of signed) if (s.path && s.signedUrl) urls.set(s.path, s.signedUrl);
-    }
+  if (paths.size > 0) {
+    const signed = storageData(await mediaStorage().from(MEDIA_BUCKET).createSignedUrls([...paths], SIGNED_URL_SECONDS));
+    for (const s of signed) if (s.path && s.signedUrl && !s.error) urls.set(s.path, s.signedUrl);
   }
-  return (ref, slot) => {
-    if (ref?.source !== "upload") return demoMediaResolver(ref, slot);
-    const widths = widthsOf.get(`${ref.id}/${ref.variant}`);
-    const ratio = variantRatio(ref.variant);
-    if (!widths || !ratio) return null;
-    const url = (w: number) => urls.get(variantPath(pageId, ref.id, ref.variant, w));
-    if (widths.some((w) => !url(w))) return null;
-    return responsive(ratio, widths, (w) => url(w)!);
-  };
+  return (ref, slot) =>
+    ref?.source === "upload"
+      ? responsive(ref, (w) => urls.get(variantPath(pageId, ref.id, ref.variant, w)))
+      : demoMediaResolver(ref, slot);
 }
 
 /** Builds public URLs of published variant widths (string building only, no request). */
@@ -85,17 +53,15 @@ function publicVariantUrls(pageId: string) {
     bucket.getPublicUrl(variantPath(pageId, ref.id, ref.variant, width)).data.publicUrl;
 }
 
-/** Resolver for the published page: publishing put every public width in web-public, so no read is needed. */
+/** Resolver for the published page: publishing copied every width of each reference to web-public. */
 export function publicMediaResolver(pageId: string): MediaResolver {
   const url = publicVariantUrls(pageId);
-  return (ref, slot) => {
-    if (ref?.source !== "upload") return demoMediaResolver(ref, slot);
-    const ratio = variantRatio(ref.variant);
-    return ratio && responsive(ratio, publicWidths(ratio), (w) => url(ref, w));
-  };
+  return (ref, slot) =>
+    ref?.source === "upload" ? responsive(ref, (w) => url(ref, w)) : demoMediaResolver(ref, slot);
 }
 
-/** Open Graph image (the 1200 px wide 1.91x1 width) and favicons (192 and 512 squares) of a published page, when set. */
+/** Open Graph image (the 1200 px wide 1.91x1 width) and favicons (192 and 512 squares) of a published page, when
+ * the references carry those widths. */
 export function publicMetaImages(
   pageId: string,
   meta: WebDocument["meta"],
@@ -108,12 +74,14 @@ export function publicMetaImages(
   const icon = meta.favicon.media;
   return {
     ogImage:
-      og?.source === "upload" && variantRatio(og.variant) === "1.91x1"
+      og?.source === "upload" && variantRatio(og.variant) === "1.91x1" && og.widths.includes(SOCIAL_WIDTH)
         ? { url: url(og, SOCIAL_WIDTH), width: SOCIAL_WIDTH, height: Math.round(SOCIAL_WIDTH / RATIO_VALUES["1.91x1"]) }
         : null,
     icons:
       icon?.source === "upload" && variantRatio(icon.variant) === "1x1"
-        ? faviconWidths().map((w) => ({ url: url(icon, w), sizes: `${w}x${w}`, type: "image/webp" }))
+        ? faviconWidths()
+            .filter((w) => icon.widths.includes(w))
+            .map((w) => ({ url: url(icon, w), sizes: `${w}x${w}`, type: "image/webp" }))
         : [],
   };
 }

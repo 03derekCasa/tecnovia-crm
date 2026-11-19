@@ -5,8 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { webDocumentSchema, type MediaRef } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
-import { normaliseSource, renderVariant } from "@/lib/web/media/processing";
-import { MEDIA_BUCKET, originalPath, sourcePath, variantPath } from "@/lib/web/media/storage-paths";
+import { normaliseSource, renderThumbnail, renderVariant } from "@/lib/web/media/processing";
+import { MEDIA_BUCKET, originalPath, sourcePath, thumbnailPath, variantPath } from "@/lib/web/media/storage-paths";
 import { renderedWidths, variantKey, type Crop, type ImageRatio } from "@/lib/web/media/variants";
 
 // Landing images: rows through the session client (RLS: can_manage_web), files through the service role, as the
@@ -123,7 +123,8 @@ export async function createMediaUpload(pageId: string): Promise<{ path: string;
 
 /**
  * Turns an uploaded original (already checked to be `<pageId>/originals/<uuid>`) into a media item: the real type is
- * read from the bytes, the source is normalised to WebP and the original deleted, whatever the outcome.
+ * read from the bytes, the source is normalised to WebP with a library thumbnail, and the original deleted, whatever
+ * the outcome.
  */
 export async function finalizeMediaUpload(
   pageId: string,
@@ -132,11 +133,18 @@ export async function finalizeMediaUpload(
   const bucket = mediaStorage().from(MEDIA_BUCKET);
   const mediaId = randomUUID();
   const source = sourcePath(pageId, mediaId);
-  let sourceStored = false;
+  const thumbnail = thumbnailPath(pageId, mediaId);
+  const stored: string[] = [];
   try {
     const normalised = await normaliseSource(await download(bucket, input.path));
-    storageData(await bucket.upload(source, normalised.data, { contentType: "image/webp" }));
-    sourceStored = true;
+    const thumbnailData = await renderThumbnail(normalised.data);
+    for (const [path, data] of [
+      [source, normalised.data],
+      [thumbnail, thumbnailData],
+    ] as const) {
+      storageData(await bucket.upload(path, data, { contentType: "image/webp" }));
+      stored.push(path);
+    }
     const supabase = await createServerSupabaseClient();
     const { data, error } = await supabase
       .from("web_media")
@@ -156,26 +164,26 @@ export async function finalizeMediaUpload(
       .select(ROW_COLUMNS)
       .single();
     if (error) throw new Error(dbErrorMessage(error));
-    const urls = await signedUrls([source]);
-    return toItem(data as MediaRow, urls.get(source) ?? "");
+    const urls = await signedUrls([thumbnail]);
+    return toItem(data as MediaRow, urls.get(thumbnail) ?? "");
   } catch (error) {
-    if (sourceStored) await removeQuietly(bucket, [source]);
+    if (stored.length > 0) await removeQuietly(bucket, stored);
     throw error;
   } finally {
     await removeQuietly(bucket, [input.path]);
   }
 }
 
-/** The page's media, newest first, with signed URLs of their sources (one signing call). */
+/** The page's media, newest first, with signed URLs of their thumbnails (one signing call). */
 export async function listPageMedia(pageId: string): Promise<WebMediaItem[]> {
   const rows = await pageMediaRows(pageId);
-  const urls = await signedUrls(rows.map((row) => sourcePath(pageId, row.id)));
-  return rows.map((row) => toItem(row, urls.get(sourcePath(pageId, row.id)) ?? ""));
+  const urls = await signedUrls(rows.map((row) => thumbnailPath(pageId, row.id)));
+  return rows.map((row) => toItem(row, urls.get(thumbnailPath(pageId, row.id)) ?? ""));
 }
 
 /**
  * Renders the widths of the variant (ratio + crop) the row does not have yet and records them. Returns the
- * reference to store in the document and the updated row.
+ * reference to store in the document, carrying the widths that exist, and the updated row.
  */
 export async function ensureVariant(
   pageId: string,
@@ -184,9 +192,9 @@ export async function ensureVariant(
   crop: Crop | null,
 ): Promise<{ ref: Extract<MediaRef, { source: "upload" }>; row: MediaRow }> {
   const key = variantKey(ratio, crop);
-  const ref = { source: "upload" as const, id: row.id, variant: key };
   const existing = row.variants[key] ?? [];
   const widths = renderedWidths(ratio, row.width, row.height, crop);
+  const ref = { source: "upload" as const, id: row.id, variant: key, widths };
   const missing = widths.filter((width) => !existing.includes(width));
   if (missing.length === 0) return { ref, row };
 

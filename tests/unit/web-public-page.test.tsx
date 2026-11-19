@@ -187,9 +187,9 @@ describe("/p/[slug] page", () => {
     const icon = variantKey("1x1", { x: 0.1, y: 0, width: 0.5, height: 0.5 });
     publishPage(
       documentWithHero("Publicado", {
-        ogImage: { media: { source: "upload", id: MEDIA_ID, variant: og }, crop: null },
+        ogImage: { media: { source: "upload", id: MEDIA_ID, variant: og, widths: [640, 1200] }, crop: null },
         favicon: {
-          media: { source: "upload", id: MEDIA_ID, variant: icon },
+          media: { source: "upload", id: MEDIA_ID, variant: icon, widths: [192, 512, 640] },
           crop: { x: 0.1, y: 0, width: 0.5, height: 0.5 },
         },
       }),
@@ -212,12 +212,14 @@ describe("/p/[slug] page", () => {
       ...doc,
       sections: doc.sections.map((s) =>
         s.type === "hero"
-          ? { ...s, image: { media: { source: "upload", id: MEDIA_ID, variant: key }, alt: "Reforma" } }
+          ? { ...s, image: { media: { source: "upload", id: MEDIA_ID, variant: key, widths: [640, 1280] }, alt: "Reforma" } }
           : s,
       ),
     });
     const html = renderToStaticMarkup(await PublicLandingPage(params({ slug: "reformas-primavera" })));
-    expect(html).toContain(`https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${key}-1920.webp 1920w`);
+    const url = (w: number) => `https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${key}-${w}.webp`;
+    expect(html).toContain(`${url(640)} 640w, ${url(1280)} 1280w`);
+    expect(html).not.toContain(`${key}-1920`);
   });
 
   it("falls back to the public name and omits siteName without a company name", async () => {

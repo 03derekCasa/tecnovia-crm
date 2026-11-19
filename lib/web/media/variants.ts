@@ -96,15 +96,6 @@ export function renderedWidths(
   return [...widths, ...extra].sort((a, b) => a - b);
 }
 
-/** Widths web-public always holds for a variant, so the public page builds its URLs from the reference alone.
- * Publishing fills the widths that were not rendered with the largest rendered one. */
-export function publicWidths(ratio: ImageRatio): number[] {
-  const widths = [...BASE_WIDTHS];
-  if (ratio === "1.91x1") widths.push(SOCIAL_WIDTH);
-  if (ratio === "1x1") widths.push(...FAVICON_WIDTHS);
-  return widths.sort((a, b) => a - b);
-}
-
 /** Narrowest crop accepted, in source pixels. */
 export const MIN_CROP_WIDTH = 320;
 

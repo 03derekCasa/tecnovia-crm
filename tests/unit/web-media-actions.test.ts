@@ -220,10 +220,11 @@ function seedPage(document: WebDocument, template = "services") {
   });
 }
 
-const upload = (ratio: ImageRatio, crop: Crop | null = null, id = MEDIA_ID): MediaRef => ({
+const upload = (ratio: ImageRatio, crop: Crop | null = null, widths = [640, 1280, 1920]): MediaRef => ({
   source: "upload",
-  id,
+  id: MEDIA_ID,
   variant: variantKey(ratio, crop),
+  widths,
 });
 
 /** Services demo with the hero image replaced and a privacy URL, so it passes the publish checks. */
@@ -251,14 +252,14 @@ describe("createMediaUploadAction", () => {
   it("refuses an 11 MB file before issuing an upload URL", async () => {
     asEmployee(true);
     seedPage(demoDocument("services", "Reformas Primavera"));
-    const result = await createMediaUploadAction(PAGE_ID, { fileName: "foto.jpg", size: 11 * 1024 * 1024 });
+    const result = await createMediaUploadAction(PAGE_ID, { size: 11 * 1024 * 1024 });
     expect(result).toEqual({ ok: false, message: "La imagen supera los 10 MB." });
     expect(calls("createSignedUploadUrl")).toEqual([]);
   });
 
   it("refuses users without the web permission", async () => {
     asEmployee(false);
-    await expect(createMediaUploadAction(PAGE_ID, { fileName: "foto.jpg", size: 1000 })).rejects.toThrow(
+    await expect(createMediaUploadAction(PAGE_ID, { size: 1000 })).rejects.toThrow(
       "NEXT_REDIRECT /dashboard",
     );
     expect(calls("createSignedUploadUrl")).toEqual([]);
@@ -266,7 +267,7 @@ describe("createMediaUploadAction", () => {
 
   it("refuses a page that does not exist", async () => {
     asEmployee(true);
-    const result = await createMediaUploadAction(PAGE_ID, { fileName: "foto.jpg", size: 1000 });
+    const result = await createMediaUploadAction(PAGE_ID, { size: 1000 });
     expect(result).toEqual({ ok: false, message: "La landing no existe." });
     expect(calls("createSignedUploadUrl")).toEqual([]);
   });
@@ -274,7 +275,7 @@ describe("createMediaUploadAction", () => {
   it("issues a signed upload URL under the page's originals folder", async () => {
     asEmployee(true);
     seedPage(demoDocument("services", "Reformas Primavera"));
-    const result = await createMediaUploadAction(PAGE_ID, { fileName: "foto.jpg", size: 1000 });
+    const result = await createMediaUploadAction(PAGE_ID, { size: 1000 });
     expect(result.ok).toBe(true);
     const data = result.ok ? result.data! : null;
     expect(data?.path).toMatch(new RegExp(`^${PAGE_ID}/originals/[0-9a-f-]{36}$`));
@@ -328,7 +329,18 @@ describe("finalizeMediaUploadAction", () => {
       original_name: "foto.jpg",
       variants: {},
     });
-    expect(media!.thumbnailUrl).toBe(`https://signed.test/${PAGE_ID}/${media!.id}/source.webp?e=3600`);
+    const thumb = await sharp(buckets["web-media"]!.get(`${PAGE_ID}/${media!.id}/thumb.webp`)!).metadata();
+    expect([thumb.format, thumb.width, thumb.height]).toEqual(["webp", 320, 213]);
+    expect(media!.thumbnailUrl).toBe(`https://signed.test/${PAGE_ID}/${media!.id}/thumb.webp?e=3600`);
+  });
+
+  it("never enlarges the thumbnail of a small image", async () => {
+    asEmployee(true);
+    buckets["web-media"]!.set(ORIGINAL, await image(200, 100).png().toBuffer());
+    const result = await finalizeMediaUploadAction(PAGE_ID, { path: ORIGINAL, fileName: "icono.png" });
+    const id = result.ok ? result.data!.media.id : "";
+    const thumb = await sharp(buckets["web-media"]!.get(`${PAGE_ID}/${id}/thumb.webp`)!).metadata();
+    expect([thumb.width, thumb.height]).toEqual([200, 100]);
   });
 });
 
@@ -347,7 +359,7 @@ describe("listPageMediaAction", () => {
       height: 1500,
       alt: "Nueva",
       originalName: "foto.jpg",
-      thumbnailUrl: `https://signed.test/${PAGE_ID}/${UPLOAD_ID}/source.webp?e=3600`,
+      thumbnailUrl: `https://signed.test/${PAGE_ID}/${UPLOAD_ID}/thumb.webp?e=3600`,
     });
     expect(calls("createSignedUrls")).toHaveLength(1);
   });
@@ -359,7 +371,11 @@ describe("ensureVariantAction", () => {
     const key = variantKey("4x3", null);
     await seedMedia(2000, 1500, { [key]: [640] });
     const result = await ensureVariantAction(PAGE_ID, { mediaId: MEDIA_ID, ratio: "4x3", crop: null });
-    expect(result).toMatchObject({ ok: true, data: { ref: { source: "upload", id: MEDIA_ID, variant: key } } });
+    expect(result).toEqual({
+      ok: true,
+      message: "Encuadre aplicado",
+      data: { ref: { source: "upload", id: MEDIA_ID, variant: key, widths: [640, 1280, 1920] } },
+    });
     expect(calls("upload").map((c) => c.args[0])).toEqual([
       `${PAGE_ID}/${MEDIA_ID}/${key}-1280.webp`,
       `${PAGE_ID}/${MEDIA_ID}/${key}-1920.webp`,
@@ -382,8 +398,9 @@ describe("ensureVariantAction", () => {
   it("adds the favicon squares to square variants", async () => {
     asEmployee(true);
     await seedMedia(2000, 1500);
-    await ensureVariantAction(PAGE_ID, { mediaId: MEDIA_ID, ratio: "1x1", crop: null });
+    const result = await ensureVariantAction(PAGE_ID, { mediaId: MEDIA_ID, ratio: "1x1", crop: null });
     expect(db.web_media![0]!.variants).toEqual({ [variantKey("1x1", null)]: [192, 512, 640, 1280] });
+    expect(result.ok && result.data!.ref).toMatchObject({ widths: [192, 512, 640, 1280] });
   });
 
   it("refuses a crop narrower than 320 px of the source", async () => {
@@ -413,7 +430,6 @@ describe("ensureVariantAction", () => {
 describe("media resolvers", () => {
   it("signs every referenced width of the draft in one call and keeps demo images", async () => {
     const key = variantKey("4x3", null);
-    await seedMedia(2000, 1500, { [key]: [640, 1280, 1920] });
     const doc = documentWithHero(upload("4x3"));
     const resolve = await createDraftMediaResolver(PAGE_ID, doc);
     const signed = calls("createSignedUrls");
@@ -424,26 +440,30 @@ describe("media resolvers", () => {
     expect(resolved?.srcSet).toBe(
       [640, 1280, 1920].map((w) => `https://signed.test/${PAGE_ID}/${MEDIA_ID}/${key}-${w}.webp?e=3600 ${w}w`).join(", "),
     );
-    expect(resolved).toMatchObject({ width: 1920, height: 1440 });
+    expect(resolved).toMatchObject({
+      src: `https://signed.test/${PAGE_ID}/${MEDIA_ID}/${key}-1920.webp?e=3600`,
+      width: 1920,
+      height: 1440,
+    });
+    expect(adminFrom).not.toHaveBeenCalled();
     expect(resolve({ source: "demo", key: "services-hero" }, "desktop")).toEqual({ src: "/web-demo/services-hero.svg" });
     expect(resolve(upload("16x9"), "desktop")).toBeNull();
   });
 
-  it("reads no media when the draft has no uploads", async () => {
+  it("signs nothing when the draft has no uploads", async () => {
     await createDraftMediaResolver(PAGE_ID, demoDocument("services", "Acme"));
-    expect(adminFrom).not.toHaveBeenCalled();
     expect(calls("createSignedUrls")).toEqual([]);
   });
 
-  it("builds public URLs from the reference alone", () => {
+  it("builds public URLs from the reference alone, only for its widths", () => {
     const key = variantKey("16x9", null);
-    const resolved = publicMediaResolver(PAGE_ID)(upload("16x9"), "desktop");
+    const resolved = publicMediaResolver(PAGE_ID)(upload("16x9", null, [640, 1280]), "desktop");
     const url = (w: number) => `https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${key}-${w}.webp`;
     expect(resolved).toEqual({
       src: url(1280),
-      srcSet: [640, 1280, 1920].map((w) => `${url(w)} ${w}w`).join(", "),
-      width: 1920,
-      height: 1080,
+      srcSet: [640, 1280].map((w) => `${url(w)} ${w}w`).join(", "),
+      width: 1280,
+      height: 720,
     });
     expect(adminFrom).not.toHaveBeenCalled();
     expect(sessionFrom).not.toHaveBeenCalled();
@@ -451,20 +471,18 @@ describe("media resolvers", () => {
 });
 
 describe("publishWebPageAction with uploaded images", () => {
-  it("copies every public width of the variants to web-public before publishing", async () => {
+  it("renders a missing variant and copies exactly the reference's widths to web-public", async () => {
     asAdmin();
     const key = variantKey("4x3", null);
-    // A 1000 px wide source only renders 640: the public names above it point at the largest rendered width.
+    // A 1000 px wide source only renders 640.
     await seedMedia(1000, 750);
-    seedPage(documentWithHero(upload("4x3")));
+    seedPage(documentWithHero(upload("4x3", null, [640])));
     const result = await publishWebPageAction(PAGE_ID, 4);
     expect(result.ok).toBe(true);
     const variant = (w: number) => `${PAGE_ID}/${MEDIA_ID}/${key}-${w}.webp`;
     expect(db.web_media![0]!.variants).toEqual({ [key]: [640] });
     expect(calls("copy", "web-media").map((c) => [c.args[0], c.args[1], c.args[2]])).toEqual([
       [variant(640), variant(640), { destinationBucket: "web-public" }],
-      [variant(640), variant(1280), { destinationBucket: "web-public" }],
-      [variant(640), variant(1920), { destinationBucket: "web-public" }],
     ]);
     expect(rpc).toHaveBeenCalledWith("publish_web_page", { p_page_id: PAGE_ID, p_expected_version: 4 });
   });
@@ -484,6 +502,16 @@ describe("publishWebPageAction with uploaded images", () => {
       `${PAGE_ID}/${MEDIA_ID}/${key}-1920.webp`,
     ]);
     expect(calls("upload")).toEqual([]);
+  });
+
+  it("blocks a reference claiming widths that were never rendered", async () => {
+    asAdmin();
+    await seedMedia(1000, 750);
+    seedPage(documentWithHero(upload("4x3", null, [640, 1280])));
+    const result = await publishWebPageAction(PAGE_ID, 4);
+    expect(result).toEqual({ ok: false, message: PREPARE_MESSAGE });
+    expect(calls("copy")).toEqual([]);
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("blocks the publish when a copy fails", async () => {
