@@ -52,6 +52,8 @@ const basePage: WebPageDetail = {
   draftVersion: 3,
   meta: null,
   everPublished: false,
+  publishedRevisionId: null,
+  previousPublishedRevisionId: null,
   previewToken: null,
 };
 

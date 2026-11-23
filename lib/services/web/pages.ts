@@ -39,10 +39,16 @@ export type WebPageDetail = WebPageRow & {
   meta: WebDocument["meta"] | null;
   /** True once the page has been published at least once: the slug is then locked. */
   everPublished: boolean;
+  /** Revisions the public page shows now and showed before the last publish (history markers, rollback). */
+  publishedRevisionId: string | null;
+  previousPublishedRevisionId: string | null;
   previewToken: string | null;
 };
 
-type WebPageDetailRow = Omit<WebPageDetail, "draftVersion" | "meta" | "everPublished" | "previewToken"> & {
+type WebPageDetailRow = Omit<
+  WebPageDetail,
+  "draftVersion" | "meta" | "everPublished" | "previewToken" | "publishedRevisionId" | "previousPublishedRevisionId"
+> & {
   draft_version: number;
   preview_token: string | null;
   published_revision_id: string | null;
@@ -91,6 +97,8 @@ export async function getWebPage(id: string): Promise<WebPageDetail | null> {
     meta: meta.success ? meta.data : null,
     // Publishing sets published_revision_id and nothing clears both pointers, so either one marks a past publish.
     everPublished: published_revision_id !== null || previous_published_revision_id !== null,
+    publishedRevisionId: published_revision_id,
+    previousPublishedRevisionId: previous_published_revision_id,
     previewToken: preview_token,
   };
 }

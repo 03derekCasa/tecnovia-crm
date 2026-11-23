@@ -54,6 +54,8 @@ const basePage: WebPageDetail = {
   draftVersion: 1,
   meta: null,
   everPublished: false,
+  publishedRevisionId: null,
+  previousPublishedRevisionId: null,
   previewToken: null,
 };
 
@@ -86,6 +88,12 @@ describe("web page detail", () => {
 
   it("links to the content editor", async () => {
     expect(await render()).toMatch(/<a[^>]*href="\/web-pages\/page-1\/edit"[^>]*>.*?Editar contenido<\/a>/);
+  });
+
+  it("links to the history, also on an archived page", async () => {
+    expect(await render()).toMatch(/<a[^>]*href="\/web-pages\/page-1\/history"[^>]*>.*?Historial<\/a>/);
+    state.page = { ...basePage, status: "archived" };
+    expect(await render()).toContain('href="/web-pages/page-1/history"');
   });
 
   it("hides Editar contenido on an archived page", async () => {

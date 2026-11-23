@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
-import { PenLine } from "lucide-react";
+import { History, PenLine } from "lucide-react";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { StatusBadge } from "@/components/ui/badge";
 import { Card } from "@/components/ui/card";
@@ -45,14 +45,22 @@ export default async function WebPageDetailPage(props: {
             <StatusBadge status={badge.status} label={badge.label} />
           </h2>
         </div>
-        {page.status !== "archived" && (
+        <div className="flex flex-wrap gap-2">
           <Link
-            href={`/web-pages/${page.id}/edit`}
-            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"
+            href={`/web-pages/${page.id}/history`}
+            className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card hover:text-ink"
           >
-            <PenLine size={15} aria-hidden="true" /> Editar contenido
+            <History size={15} aria-hidden="true" /> Historial
           </Link>
-        )}
+          {page.status !== "archived" && (
+            <Link
+              href={`/web-pages/${page.id}/edit`}
+              className="inline-flex min-h-10 items-center justify-center gap-2 rounded-[10px] bg-ink px-4 text-xs font-bold text-white hover:bg-ink-hover"
+            >
+              <PenLine size={15} aria-hidden="true" /> Editar contenido
+            </Link>
+          )}
+        </div>
       </header>
 
       <UnsavedSettingsProvider>
