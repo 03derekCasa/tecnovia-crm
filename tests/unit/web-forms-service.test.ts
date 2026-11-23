@@ -146,9 +146,12 @@ describe("submitWebForm", () => {
 
   it("logs and swallows a returned insert error", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    insert.mockResolvedValue({ error: { message: "boom" } });
+    insert.mockResolvedValue({
+      error: { code: "23505", message: "boom", details: "Key (email)=(ana@example.com) already exists." },
+    });
     await expect(submitWebForm(target, input)).resolves.toEqual({ requestId: "req-1" });
-    expect(spy).toHaveBeenCalledWith("Could not record web form submission", { message: "boom" });
+    // Never the details: they can quote the failing row.
+    expect(spy).toHaveBeenCalledWith("Could not record web form submission", { code: "23505", message: "boom" });
     spy.mockRestore();
   });
 
@@ -157,7 +160,7 @@ describe("submitWebForm", () => {
     const failure = new Error("boom");
     insert.mockRejectedValue(failure);
     await expect(submitWebForm(target, input)).resolves.toEqual({ requestId: "req-1" });
-    expect(spy).toHaveBeenCalledWith("Could not record web form submission", failure);
+    expect(spy).toHaveBeenCalledWith("Could not record web form submission", { name: "Error", message: "boom" });
     spy.mockRestore();
   });
 

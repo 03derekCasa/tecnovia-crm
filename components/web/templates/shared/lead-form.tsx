@@ -124,6 +124,8 @@ export function LeadForm({
     // method="post": should a native submit ever happen, the data must not end up in a URL.
     <form
       method="post"
+      // The Spanish Zod messages and aria-invalid replace the browser bubbles; `required` stays for semantics.
+      noValidate
       className={c.form}
       onSubmit={
         enabled

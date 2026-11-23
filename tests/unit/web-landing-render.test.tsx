@@ -420,6 +420,8 @@ describe("landing form modes", () => {
       // renderToStaticMarkup is the server render: no submit handler is attached yet.
       const form = formHtml(mode);
       expect(form).toMatch(/<form [^>]*method="post"/);
+      // Native bubbles would pre-empt the Spanish Zod messages and aria-invalid.
+      expect(form).toMatch(/<form [^>]*noValidate=""/);
       expect(form).toMatch(/<fieldset [^>]*disabled=""/);
       // Disabled only until hydration, not unavailable: no note describing it.
       expect(form).not.toMatch(/<fieldset[^>]*aria-describedby/);

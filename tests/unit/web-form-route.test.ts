@@ -109,4 +109,32 @@ describe("POST /api/public/web-forms/[slug]", () => {
     expect(await res.json()).toEqual({ error: "No se pudo enviar la solicitud. Inténtalo más tarde." });
     spy.mockRestore();
   });
+
+  it("logs only non-personal error fields", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
+    submitWebForm.mockRejectedValue({ code: "23505", message: "dup", details: "Key (email)=(ana@example.com)" });
+    await call(valid);
+    expect(spy).toHaveBeenCalledWith("Error procesando formulario de landing:", { code: "23505", message: "dup" });
+    spy.mockRestore();
+  });
+
+  it("rejects a declared body over 16 KB with 413", async () => {
+    const res = await call(valid, { origin: "http://localhost:3000", "content-length": "16385" });
+    expect(res.status).toBe(413);
+    expect(await res.json()).toEqual({ error: "Datos no válidos" });
+    expect(submitWebForm).not.toHaveBeenCalled();
+  });
+
+  it("rejects an oversized body whatever content-length says", async () => {
+    const big = JSON.stringify({ ...valid, message: "x".repeat(17000) });
+    const res = await call(big, { origin: "http://localhost:3000", "content-length": "10" }, true);
+    expect(res.status).toBe(413);
+    expect(submitWebForm).not.toHaveBeenCalled();
+  });
+
+  it("checks the rate limit before the body size", async () => {
+    checkRateLimit.mockReturnValue({ allowed: false, retryAfterMs: 1000 });
+    const res = await call(valid, { origin: "http://localhost:3000", "content-length": "99999" });
+    expect(res.status).toBe(429);
+  });
 });

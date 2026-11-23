@@ -2,6 +2,7 @@ import "server-only";
 import { dbErrorMessage } from "@/lib/sales/errors";
 import { processPublicRequest } from "@/lib/services/leadIntake";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { describeError } from "@/lib/utils/safeError";
 import type { WebFormInput } from "@/lib/validations/webForm";
 import { webDocumentSchema } from "@/lib/web/document";
 import type { PaletteKey } from "@/lib/web/palettes";
@@ -95,9 +96,9 @@ export async function submitWebForm(target: WebFormTarget, input: WebFormInput):
         campaign: target.campaign,
       })
       .abortSignal(AbortSignal.timeout(5000));
-    if (error) console.error("Could not record web form submission", error);
+    if (error) console.error("Could not record web form submission", describeError(error));
   } catch (err) {
-    console.error("Could not record web form submission", err);
+    console.error("Could not record web form submission", describeError(err));
   }
   return { requestId };
 }
