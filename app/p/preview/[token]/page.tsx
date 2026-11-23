@@ -31,6 +31,7 @@ export default async function PreviewLandingPage({ params }: Props) {
         palette={page.palette}
         resolveMedia={await createDraftMediaResolver(page.pageId, page.document)}
         companyName={page.companyName}
+        form={{ kind: "preview" }}
       />
       <p
         role="status"

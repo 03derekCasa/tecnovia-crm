@@ -159,6 +159,13 @@ describe("/p/[slug] page", () => {
     expect(html).not.toContain("Vista previa del borrador");
   });
 
+  it("renders the live form", async () => {
+    publishPage(documentWithHero("Publicado"));
+    const html = renderToStaticMarkup(await PublicLandingPage(params({ slug: "reformas-primavera" })));
+    expect(html).toContain('name="website"');
+    expect(html).not.toContain("El envío del formulario todavía no está disponible.");
+  });
+
   it("is a 404 when the page is not published", async () => {
     tables.web_pages = { data: null, error: null };
     await expect(PublicLandingPage(params({ slug: "reformas-primavera" }))).rejects.toThrow("NEXT_NOT_FOUND");
@@ -281,6 +288,9 @@ describe("preview", () => {
     expect(html).toContain("Borrador");
     expect(html).toContain("Vista previa del borrador");
     expect(html.match(/<h1[\s>]/g)).toHaveLength(1);
+    // The preview form validates locally, so it is not the unavailable (disabled) form.
+    expect(html).toContain('name="website"');
+    expect(html).not.toContain("El envío del formulario todavía no está disponible.");
   });
 
   it("is a 404 for an unknown token", async () => {

@@ -9,6 +9,7 @@ import type { MediaRef, Section, WebDocument } from "@/lib/web/document";
 import { demoMediaResolver, type MediaResolver } from "@/lib/web/media/resolver";
 import { PALETTES, paletteCssVars, type PaletteKey } from "@/lib/web/palettes";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
+import type { LeadFormMode } from "@/components/web/templates/shared/types";
 import tailwindConfig from "@/tailwind.config";
 
 // next/font/google only works through the Next compiler, not under Vitest.
@@ -29,6 +30,7 @@ function render(
   palette: PaletteKey = "corporate_blue",
   template: TemplateKey = "services",
   resolveMedia: MediaResolver = demoMediaResolver,
+  form?: LeadFormMode,
 ) {
   return renderToStaticMarkup(
     <Landing
@@ -37,6 +39,7 @@ function render(
       palette={palette}
       resolveMedia={resolveMedia}
       companyName="Tu empresa"
+      form={form}
     />,
   );
 }
@@ -146,6 +149,9 @@ describe("Landing (services)", () => {
     expect(form).toMatch(/<fieldset[^>]*aria-describedby="form-note"/);
     expect(form).not.toMatch(/<form[^>]*aria-describedby/);
     expect(form).toContain('id="form-note"');
+    expect(form).toContain("El envío del formulario todavía no está disponible.");
+    expect(form).not.toContain('required=""');
+    expect(form).not.toContain('name="website"');
   });
 
   it("uses only palette variables", () => {
@@ -380,6 +386,66 @@ describe("Landing (campaign)", () => {
     }
     expect(form).toMatch(/<fieldset[^>]*disabled/);
     expect(form).toContain("Inscribirme");
+  });
+});
+
+describe("landing form modes", () => {
+  // Templates whose demo document has a form section (the product template has none).
+  const FORM_TEMPLATES = TEMPLATE_KEYS.filter((key) => demoDocument(key, "Tu empresa").sections.some((s) => s.type === "form"));
+  const formHtml = (form?: LeadFormMode, template: TemplateKey = "services") => {
+    const html = render(demoDocument(template, "Tu empresa"), "corporate_blue", template, demoMediaResolver, form);
+    const start = html.indexOf('id="form"');
+    return html.slice(start, html.indexOf("</section>", start));
+  };
+
+  // The input or textarea opening tag carrying a field name, whatever the attribute order.
+  const control = (form: string, name: string) =>
+    form.match(new RegExp(`<(?:input|textarea) [^>]*name="${name}"[^>]*>`))?.[0] ?? "";
+
+  it("covers every template with a form", () => {
+    expect(FORM_TEMPLATES).toEqual(["services", "campaign"]);
+  });
+
+  it.each(FORM_TEMPLATES)("%s renders the companyName input", (template) => {
+    for (const mode of [undefined, { kind: "preview" }, { kind: "live", slug: "x" }] as const) {
+      const form = formHtml(mode, template);
+      expect(form).toMatch(/<input [^>]*name="companyName"/);
+      expect(form).not.toContain('name="company"');
+    }
+  });
+
+  it.each([{ kind: "preview" }, { kind: "live", slug: "x" }] as const)(
+    "keeps the $kind form inert and post-only until hydration",
+    (mode) => {
+      // renderToStaticMarkup is the server render: no submit handler is attached yet.
+      const form = formHtml(mode);
+      expect(form).toMatch(/<form [^>]*method="post"/);
+      // Native bubbles would pre-empt the Spanish Zod messages and aria-invalid.
+      expect(form).toMatch(/<form [^>]*noValidate=""/);
+      expect(form).toMatch(/<fieldset [^>]*disabled=""/);
+      // Disabled only until hydration, not unavailable: no note describing it.
+      expect(form).not.toMatch(/<fieldset[^>]*aria-describedby/);
+    },
+  );
+
+  it("prepares the live form with required fields and a hidden honeypot", () => {
+    const form = formHtml({ kind: "live", slug: "x" });
+    expect(form).not.toContain("El envío del formulario todavía no está disponible.");
+    for (const name of ["firstName", "lastName", "email", "message", "consent"]) {
+      expect(control(form, name), name).toContain('required=""');
+    }
+    expect(control(form, "consent")).toContain('type="checkbox"');
+    for (const name of ["phone", "companyName"]) expect(control(form, name), name).not.toContain('required=""');
+    const honeypot = form.match(/<div aria-hidden="true"[^>]*>(?:(?!<\/div>).)*name="website"(?:(?!<\/div>).)*<\/div>/)?.[0] ?? "";
+    expect(honeypot).toMatch(/<input [^>]*tabindex="-1"/i);
+    expect(honeypot).toContain('autoComplete="off"');
+  });
+
+  it("prepares the preview form", () => {
+    const form = formHtml({ kind: "preview" });
+    expect(form).not.toContain("El envío del formulario todavía no está disponible.");
+    expect(control(form, "firstName")).toContain('required=""');
+    expect(form).toContain('name="website"');
   });
 });
 

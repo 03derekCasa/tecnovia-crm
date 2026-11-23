@@ -8,7 +8,7 @@ import type { TemplateKey } from "@/lib/web/templates";
 import { CampaignTemplate } from "./templates/campaign";
 import { ProductTemplate } from "./templates/product";
 import { ServicesTemplate } from "./templates/services";
-import type { TemplateProps } from "./templates/shared/types";
+import type { LeadFormMode, TemplateProps } from "./templates/shared/types";
 
 export const TEMPLATE_RENDERERS: Record<TemplateKey, (props: TemplateProps) => JSX.Element> = {
   services: ServicesTemplate,
@@ -32,13 +32,24 @@ type LandingProps = {
   resolveMedia: MediaResolver;
   // Empty until the trade name is configured; the landing then uses neutral wording.
   companyName: string | null;
+  // Public pages post the form, the draft preview only simulates it; CRM renders keep it disabled.
+  form?: LeadFormMode;
 };
+
+const DISABLED_FORM: LeadFormMode = { kind: "disabled" };
 
 const COMPANY_NAME_FALLBACK = "la empresa";
 
 // Server-rendered landing. The root carries the palette as CSS variables; templates read only those.
 // Focus ring: `primary` on light sections; dark sections override --web-focus with `onPrimary`.
-export function Landing({ document, template, palette, resolveMedia, companyName }: LandingProps) {
+export function Landing({
+  document,
+  template,
+  palette,
+  resolveMedia,
+  companyName,
+  form = DISABLED_FORM,
+}: LandingProps) {
   const Template = TEMPLATE_RENDERERS[template];
   const anchors = sectionAnchors(document.sections);
   const sections = document.sections
@@ -64,6 +75,7 @@ export function Landing({ document, template, palette, resolveMedia, companyName
           resolveMedia,
           companyName: companyName || COMPANY_NAME_FALLBACK,
           privacyUrl: document.meta.privacyUrl,
+          form,
         }}
       />
     </div>

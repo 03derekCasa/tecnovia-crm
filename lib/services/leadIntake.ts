@@ -12,7 +12,12 @@ import type { PublicRequestInput } from "@/lib/validations/publicRequest";
  *   - vincularlo a uno existente,
  *   - convertir la solicitud en oportunidad.
  */
-export async function processPublicRequest(input: PublicRequestInput) {
+export type RequestOrigin = { source: "public_form" } | { source: "landing"; sourceRef: string };
+
+export async function processPublicRequest(
+  input: Omit<PublicRequestInput, "website">,
+  origin: RequestOrigin = { source: "public_form" },
+) {
   const supabase = createAdminClient();
 
   const { data: request, error } = await supabase
@@ -28,8 +33,10 @@ export async function processPublicRequest(input: PublicRequestInput) {
       subject: input.subject,
       message: input.message,
       status: "NEW",
-      source: "public_form",
+      source: origin.source,
+      source_ref: origin.source === "landing" ? origin.sourceRef : null,
     })
+    .abortSignal(AbortSignal.timeout(5000))
     .select()
     .single();
 

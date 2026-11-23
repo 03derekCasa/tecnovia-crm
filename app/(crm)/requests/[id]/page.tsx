@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { getRequestById } from "@/lib/services/requests";
+import { getRequestById, getRequestLandingOrigin, requestOriginLabel } from "@/lib/services/requests";
 import { listContacts } from "@/lib/services/contacts";
 import { getOpportunityByRequestId } from "@/lib/services/opportunities";
 import { listQuotesForOpportunity } from "@/lib/services/sales/quotes";
@@ -80,6 +80,8 @@ export default async function RequestDetailPage(
 
   if (!request) notFound();
 
+  const landing =
+    request.source === "landing" && request.source_ref ? await getRequestLandingOrigin(request.source_ref) : null;
   const quotes = opportunity ? await listQuotesForOpportunity(opportunity.id) : [];
 
   const contact = request.contacts as any;
@@ -97,7 +99,32 @@ export default async function RequestDetailPage(
               <CalendarDays size={12} />
               {format(new Date(request.created_at), "dd/MM/yyyy · HH:mm")}
               <span>·</span>
-              <span>{request.source === "public_form" ? "Formulario web" : request.source}</span>
+              <span>
+                {request.source === "landing" ? (
+                  <>
+                    Origen: landing
+                    {landing && (
+                      <>
+                        {" "}
+                        {landing.published ? (
+                          <a
+                            href={`/p/${landing.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-ink hover:text-brand-600"
+                          >
+                            {landing.publicName}
+                          </a>
+                        ) : (
+                          <span className="font-bold text-ink">{landing.publicName}</span>
+                        )}
+                      </>
+                    )}
+                  </>
+                ) : (
+                  requestOriginLabel(request.source)
+                )}
+              </span>
               {!request.contact_id && (
                 <>
                   <span>·</span>
