@@ -79,7 +79,7 @@ describe("web history page", () => {
     const first = rowOf(html, "rev-3");
     expect(first).toContain("16/11/2026 11:30");
     expect(first).toContain("Ana Pérez");
-    expect(first).toContain("Publicada");
+    expect(first).toContain('>Publicada</span>');
     expect(first).toContain("Servicios profesionales");
     expect(first).toContain("Azul corporativo");
     expect(rowOf(html, "rev-2")).toContain("—");
@@ -120,7 +120,7 @@ describe("web history page", () => {
     const html = await render();
     expect(buttons(html)).not.toContain("Restaurar en el borrador");
     expect(buttons(html)).not.toContain("Volver a la versión publicada anterior");
-    expect(html).toContain("Ver");
+    expect(html).toMatch(/<a href="\/web-render\/revision\/rev-3"[^>]*target="_blank"/);
   });
 
   it("shows the empty state", async () => {

@@ -60,12 +60,13 @@ export default async function WebPageHistoryPage(props: { params: Promise<{ id: 
                     href={`/web-render/revision/${revision.id}`}
                     target="_blank"
                     rel="noopener noreferrer"
+                    aria-label={`Ver la versión del ${formatRevisionDate(revision.createdAt)} (se abre en una pestaña nueva)`}
                     className="inline-flex min-h-10 items-center justify-center rounded-[10px] border border-line-strong bg-white px-4 text-xs font-bold text-secondary hover:bg-card hover:text-ink"
                   >
                     Ver
                   </a>
                   {permissions.canPublish && (
-                    <RestoreRevisionButton pageId={page.id} revisionId={revision.id} draftVersion={page.draftVersion} />
+                    <RestoreRevisionButton pageId={page.id} revisionId={revision.id} draftVersion={page.draftVersion} createdAt={revision.createdAt} />
                   )}
                 </div>
               </li>
