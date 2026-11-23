@@ -10,15 +10,16 @@ import { formatZodIssues, parseModelJson } from "@/lib/ai/schemas";
 import { ModelError, type callModelWithDocument } from "@/lib/ai/services/llm";
 import { computeTotals, type LineInput } from "@/lib/sales/money";
 
-const text = z.string().nullable().default(null);
-const amount = z.number().finite().nullable().default(null);
-const isoDate = z
+/** More lines than this is a model mistake (or a hostile document); it goes through the repair path. */
+const MAX_LINES = 200;
+
+const text = z
   .string()
-  .regex(/^\d{4}-\d{2}-\d{2}$/)
-  .refine((v) => !Number.isNaN(Date.parse(v)) && new Date(v).toISOString().startsWith(v))
   .nullable()
   .default(null)
-  .catch(null);
+  .transform((v) => v?.trim() || null);
+const amount = z.number().finite().nullable().default(null);
+const isoDate = z.iso.date().nullable().default(null).catch(null);
 const currency = z
   .string()
   .transform((v) => v.trim().toUpperCase())
@@ -41,6 +42,7 @@ export const invoiceExtractionSchema = z.object({
   customer: section({ name: text, taxId: text, address: text, email: text, phone: text }),
   lines: z
     .array(z.object({ description: text, quantity: amount, unitPrice: amount, discountPercent: amount, taxRate: amount }))
+    .max(MAX_LINES)
     .nullish()
     .transform((v) => v ?? []),
   printedTotals: section({ subtotal: amount, taxTotal: amount, total: amount }),
@@ -49,7 +51,13 @@ export const invoiceExtractionSchema = z.object({
 });
 export type InvoiceExtraction = z.infer<typeof invoiceExtractionSchema>;
 
-export const EMPTY_EXTRACTION: InvoiceExtraction = invoiceExtractionSchema.parse({});
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === "object") Object.values(value).forEach(deepFreeze);
+  return Object.freeze(value);
+}
+
+/** Deeply frozen: callers copy it before editing. */
+export const EMPTY_EXTRACTION: InvoiceExtraction = deepFreeze(invoiceExtractionSchema.parse({}));
 
 export function loadInvoicePrompt(): string {
   return readFileSync(path.join(process.cwd(), "lib/ai/prompts/invoice-extraction-system.txt"), "utf8");
@@ -71,6 +79,7 @@ export type ExtractionDeps = {
 };
 
 type Parsed = { ok: true; data: InvoiceExtraction } | { ok: false; issues: string };
+type Answer = Parsed & { model: string };
 
 function parseExtraction(raw: string): Parsed {
   let json: unknown;
@@ -87,40 +96,42 @@ function parseExtraction(raw: string): Parsed {
 export async function extractInvoice(deps: ExtractionDeps): Promise<ExtractionResult> {
   const { config } = deps;
   const now = deps.now ?? Date.now;
-  const deadline = now() + RUN_BUDGET_MS;
-  const system = loadInvoicePrompt();
-  const document = { data: deps.document, mimeType: "application/pdf" as const, fileName: deps.fileName };
 
   let inputTokens = 0;
   let outputTokens = 0;
   let answeredModel: string | null = null;
-
-  const call = async (model: string, prompt: string) => {
-    const remaining = deadline - now();
-    if (remaining < MIN_CALL_MS) throw new ModelError("TIMEOUT", "Run time budget exhausted");
-    const res = await deps.callModel({ config: { ...config, timeoutMs: Math.min(config.timeoutMs, remaining) }, model, system, prompt, document });
-    inputTokens += res.inputTokens;
-    outputTokens += res.outputTokens;
-    answeredModel = res.model;
-    return parseExtraction(res.text);
-  };
-
-  /** One call plus, when the answer is invalid, one repair call that re-sends the document. */
-  const attempt = async (model: string, repair: boolean): Promise<Parsed> => {
-    const first = await call(model, USER_PROMPT);
-    if (first.ok || !repair || deadline - now() < MIN_CALL_MS) return first;
-    return call(model, `${USER_PROMPT}\n\n${REPAIR_PREFIX}${first.issues}`);
-  };
-
   const failure = (error: string): ExtractionResult => ({ ok: false, error, model: answeredModel, inputTokens, outputTokens });
 
   try {
+    const deadline = now() + RUN_BUDGET_MS;
+    const system = loadInvoicePrompt();
+    const document = { data: deps.document, mimeType: "application/pdf" as const, fileName: deps.fileName };
+
+    const call = async (model: string, prompt: string): Promise<Answer> => {
+      const remaining = deadline - now();
+      if (remaining < MIN_CALL_MS) throw new ModelError("TIMEOUT", "Run time budget exhausted");
+      const res = await deps.callModel({ config: { ...config, timeoutMs: Math.min(config.timeoutMs, remaining) }, model, system, prompt, document });
+      inputTokens += res.inputTokens;
+      outputTokens += res.outputTokens;
+      answeredModel = res.model;
+      return { ...parseExtraction(res.text), model: res.model };
+    };
+
+    /** One call plus, when the answer is invalid, one repair call that re-sends the document. */
+    const attempt = async (model: string, repair: boolean): Promise<Answer> => {
+      const first = await call(model, USER_PROMPT);
+      if (first.ok || !repair || deadline - now() < MIN_CALL_MS) return first;
+      return call(model, `${USER_PROMPT}
+
+${REPAIR_PREFIX}${first.issues}`);
+    };
+
     let lastError = "INVALID_JSON";
     const models = [config.model, ...(config.fallbackModel && config.fallbackModel !== config.model ? [config.fallbackModel] : [])];
     for (const [i, model] of models.entries()) {
       try {
         const parsed = await attempt(model, i === 0);
-        if (parsed.ok) return { ok: true, extraction: parsed.data, model: answeredModel ?? model, inputTokens, outputTokens };
+        if (parsed.ok) return { ok: true, extraction: parsed.data, model: parsed.model, inputTokens, outputTokens };
         lastError = "INVALID_JSON";
       } catch (e) {
         if (!(e instanceof ModelError)) throw e;
@@ -138,7 +149,8 @@ export async function extractInvoice(deps: ExtractionDeps): Promise<ExtractionRe
 export function reviewIssues(extraction: InvoiceExtraction, companyCurrency: string): { blocking: string[]; warnings: string[] } {
   const blocking: string[] = [];
   const { rate, amount } = extraction.withholding;
-  if ((amount ?? 0) > 0 || (rate ?? 0) > 0) blocking.push("Las facturas con retención de IRPF todavía no se pueden importar.");
+  // Retentions are often printed as negative figures, so any non-zero value blocks.
+  if ((amount ?? 0) !== 0 || (rate ?? 0) !== 0) blocking.push("Las facturas con retención de IRPF todavía no se pueden importar.");
   if (extraction.currency !== null && extraction.currency !== companyCurrency) {
     blocking.push(`Solo se pueden importar facturas en ${companyCurrency}.`);
   }

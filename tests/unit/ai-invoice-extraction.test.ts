@@ -1,6 +1,12 @@
 import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
+vi.mock("node:fs", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("node:fs")>();
+  return { ...actual, readFileSync: vi.fn(actual.readFileSync) };
+});
+
+import { readFileSync } from "node:fs";
 
 import type { AiConfig } from "@/lib/ai/config";
 import { extractInvoice, invoiceExtractionSchema, reviewIssues, totalsMismatch, EMPTY_EXTRACTION } from "@/lib/ai/invoice-extraction";
@@ -43,6 +49,19 @@ describe("invoiceExtractionSchema", () => {
     expect(parsed.dueDate).toBeNull();
   });
 
+  it("turns blank strings into null and trims the rest", () => {
+    const parsed = invoiceExtractionSchema.parse({ ...full, number: "  ", notes: "", customer: { ...full.customer, name: "  Acme  " } });
+    expect(parsed.number).toBeNull();
+    expect(parsed.notes).toBeNull();
+    expect(parsed.customer.name).toBe("Acme");
+  });
+
+  it("caps the number of lines", () => {
+    const line = full.lines[0];
+    expect(invoiceExtractionSchema.safeParse({ ...full, lines: Array(200).fill(line) }).success).toBe(true);
+    expect(invoiceExtractionSchema.safeParse({ ...full, lines: Array(201).fill(line) }).success).toBe(false);
+  });
+
   it("defaults every missing field", () => {
     expect(EMPTY_EXTRACTION.lines).toEqual([]);
     expect(EMPTY_EXTRACTION.customer.name).toBeNull();
@@ -57,7 +76,9 @@ describe("extractInvoice", () => {
     expect(res).toMatchObject({ ok: true, model: "primary", inputTokens: 20, outputTokens: 10 });
     expect(callModel).toHaveBeenCalledTimes(2);
     const repair = callModel.mock.calls[1]![0];
+    expect(repair.prompt).toContain(callModel.mock.calls[0]![0].prompt);
     expect(repair.prompt).toContain(REPAIR_PREFIX);
+    expect(repair.prompt).toContain("no es un JSON válido");
     expect(repair.document.fileName).toBe("f.pdf");
   });
 
@@ -71,8 +92,18 @@ describe("extractInvoice", () => {
   it("stops on AUTH", async () => {
     const callModel = vi.fn().mockRejectedValue(new ModelError("AUTH", "bad key"));
     const res = await run(callModel);
-    expect(res.ok).toBe(false);
+    expect(res).toMatchObject({ ok: false, error: "AUTH" });
     expect(callModel).toHaveBeenCalledTimes(1);
+  });
+
+  it("returns ok false when the prompt cannot be loaded", async () => {
+    vi.mocked(readFileSync).mockImplementationOnce(() => {
+      throw new Error("ENOENT");
+    });
+    const callModel = vi.fn();
+    const res = await run(callModel);
+    expect(res).toMatchObject({ ok: false, model: null, inputTokens: 0, outputTokens: 0 });
+    expect(callModel).not.toHaveBeenCalled();
   });
 
   it("returns ok false after every attempt fails", async () => {
@@ -89,6 +120,8 @@ describe("reviewIssues", () => {
     const { blocking } = reviewIssues({ ...EMPTY_EXTRACTION, withholding: { rate: 15, amount: null } }, "EUR");
     expect(blocking).toEqual(["Las facturas con retención de IRPF todavía no se pueden importar."]);
     expect(reviewIssues({ ...EMPTY_EXTRACTION, withholding: { rate: null, amount: 3 } }, "EUR").blocking).toHaveLength(1);
+    expect(reviewIssues({ ...EMPTY_EXTRACTION, withholding: { rate: null, amount: -15 } }, "EUR").blocking).toHaveLength(1);
+    expect(reviewIssues({ ...EMPTY_EXTRACTION, withholding: { rate: -15, amount: null } }, "EUR").blocking).toHaveLength(1);
     expect(reviewIssues({ ...EMPTY_EXTRACTION, withholding: { rate: 0, amount: 0 } }, "EUR").blocking).toEqual([]);
   });
 
