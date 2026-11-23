@@ -7,6 +7,7 @@ const MIGRATION = path.resolve(__dirname, "../../supabase/migrations/0022_web_pa
 const DOC_A = { schemaVersion: 1, meta: {}, sections: [] };
 const DOC_B = { schemaVersion: 1, meta: { seoTitle: "B" }, sections: [] };
 const DOC_C = { schemaVersion: 1, meta: { seoTitle: "C" }, sections: [] };
+const NO_PERMISSION = "No tienes permiso para gestionar páginas web";
 const CONFLICT = /Otra persona ha modificado esta landing\. Recarga para ver los cambios\./;
 
 type Revision = { id: string; kind: string; template: string; palette: string; document: unknown };
@@ -42,6 +43,7 @@ describe("web pages migration 0022: revision history RPCs", () => {
         updated_by: string;
       }>("select * from public.web_pages where id = $1", [id])
     ).rows[0]!;
+  // Tie-break `kind desc` only orders the saved/restored pair a restore writes in one transaction (same ms in PGlite).
   const revisions = async (id: string) =>
     (
       await t.db.query<Revision>(
@@ -62,7 +64,8 @@ describe("web pages migration 0022: revision history RPCs", () => {
       [id, JSON.stringify(doc), template, palette],
     );
 
-  // PGlite timestamps have millisecond resolution: space the writes so created_at orders them.
+  // PGlite timestamps (now() and clock_timestamp()) have millisecond resolution, so writes from separate
+  // transactions are spaced by a few ms to get distinct created_at values; production has microseconds.
   const asSpaced = async <T>(userId: string, fn: Parameters<typeof t.as<T>>[1]) => {
     await new Promise((resolve) => setTimeout(resolve, 5));
     return t.as(userId, fn);
@@ -131,10 +134,10 @@ describe("web pages migration 0022: revision history RPCs", () => {
   it("save is rejected for archived, unknown pages and non-editors", async () => {
     const id = await createPage();
     const employee = await t.createUser({ email: `emp${++n}@test.dev` });
-    await expect(save(employee, id)).rejects.toThrow(/permiso/i);
-    await expect(save(editor, "00000000-0000-0000-0000-000000000000")).rejects.toThrow(/La landing no existe\./);
+    await expect(save(employee, id)).rejects.toThrow(NO_PERMISSION);
+    await expect(save(editor, "00000000-0000-0000-0000-000000000000")).rejects.toThrow("La landing no existe.");
     await t.db.query("update public.web_pages set status = 'archived' where id = $1", [id]);
-    await expect(save(editor, id)).rejects.toThrow(/archivada/);
+    await expect(save(editor, id)).rejects.toThrow("No se puede guardar una versión de una landing archivada.");
   });
 
   it("restore as admin replaces draft, template and palette and logs the history", async () => {
@@ -172,6 +175,17 @@ describe("web pages migration 0022: revision history RPCs", () => {
     expect((await revisions(id)).map((r) => r.kind)).toEqual(["saved", "saved", "restored"]);
   });
 
+  it("restore keeps the old draft when only the template or palette differs from the newest revision", async () => {
+    const id = await createPage();
+    const rev = await save(editor, id);
+    await t.db.query("update public.web_pages set template = 'campaign', palette = 'natural_earth' where id = $1", [id]);
+    await restore(admin, id, rev, 1, DOC_A);
+    const revs = await revisions(id);
+    expect(revs.map((r) => r.kind)).toEqual(["saved", "saved", "restored"]);
+    expect(revs[1]).toMatchObject({ document: DOC_A, template: "campaign", palette: "natural_earth" });
+    expect(await page(id)).toMatchObject({ template: "services", palette: "corporate_blue" });
+  });
+
   it("restore rejects a stale version, a foreign revision, a bad document and non-admins", async () => {
     const id = await createPage();
     const other = await createPage();
@@ -179,9 +193,11 @@ describe("web pages migration 0022: revision history RPCs", () => {
     const foreign = await save(editor, other);
 
     await expect(restore(admin, id, own, 5, DOC_A)).rejects.toThrow(CONFLICT);
-    await expect(restore(admin, id, foreign, 1, DOC_A)).rejects.toThrow(/La versión no pertenece a esta landing\./);
-    await expect(restore(admin, id, own, 1, [])).rejects.toThrow(/no es válido|no son válid/i);
-    await expect(restore(editor, id, own, 1, DOC_A)).rejects.toThrow(/permiso|puede/i);
+    await expect(restore(admin, id, foreign, 1, DOC_A)).rejects.toThrow("La versión no pertenece a esta landing.");
+    await expect(restore(admin, id, own, 1, [])).rejects.toThrow(
+      "Esta versión no se puede restaurar porque su contenido ya no es válido.",
+    );
+    await expect(restore(editor, id, own, 1, DOC_A)).rejects.toThrow("El usuario no puede restaurar versiones.");
     expect((await page(id)).draft_version).toBe(1);
     expect((await revisions(id)).map((r) => r.kind)).toEqual(["saved"]);
   });
@@ -201,15 +217,15 @@ describe("web pages migration 0022: revision history RPCs", () => {
     expect((await events(id)).at(-1)).toEqual({ action: "rollback", revision_id: first, actor_id: admin });
     expect(second).not.toBe(first);
 
-    await expect(rollback(admin, id)).rejects.toThrow(/No hay una versión publicada anterior\./);
+    await expect(rollback(admin, id)).rejects.toThrow("No hay una versión publicada anterior.");
   });
 
   it("rollback needs a published page and an admin", async () => {
     const id = await createPage();
-    await expect(rollback(admin, id)).rejects.toThrow(/Solo se puede volver atrás con la landing publicada\./);
+    await expect(rollback(admin, id)).rejects.toThrow("Solo se puede volver atrás con la landing publicada.");
     await publish(id);
     await publish(id);
-    await expect(rollback(editor, id)).rejects.toThrow(/permiso|puede/i);
+    await expect(rollback(editor, id)).rejects.toThrow("El usuario no puede volver a una versión anterior.");
   });
 
   it("list returns newest first with author names, falling back to the email", async () => {
@@ -224,7 +240,7 @@ describe("web pages migration 0022: revision history RPCs", () => {
     expect(rows[0]).toMatchObject({ template: "services", palette: "corporate_blue" });
 
     const employee = await t.createUser({ email: `emp${++n}@test.dev` });
-    await expect(list(employee, id)).rejects.toThrow(/permiso/i);
+    await expect(list(employee, id)).rejects.toThrow(NO_PERMISSION);
   });
 
   it("last change returns the last editor and its timestamp", async () => {
@@ -254,6 +270,12 @@ describe("web pages migration 0022: revision history RPCs", () => {
         await expect(t.db.query(sql, [id]), sql).rejects.toThrow(/permission denied/i);
       });
     }
+  });
+
+  it("the display name helper is internal: authenticated cannot execute it", async () => {
+    await expect(
+      t.as(admin, (tx) => tx.query("select private.profile_display_name($1)", [admin])),
+    ).rejects.toThrow(/permission denied/i);
   });
 
   it("is idempotent when the migration runs again", async () => {

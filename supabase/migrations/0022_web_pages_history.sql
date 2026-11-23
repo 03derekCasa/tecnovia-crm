@@ -7,22 +7,20 @@
 -- Spec: docs/superpowers/specs/2026-11-16-web-pages-design.md (sections 9, 11, 16)
 -- =====================================================================
 
--- Display name of a profile: "first last", or the email when both names are empty.
+-- Display name of a profile: "first last", or the email when both names are empty. Internal helper of the security
+-- definer RPCs below (they run as the owner): not executable by API roles.
 create or replace function private.profile_display_name(p_user_id uuid)
 returns text
 language sql
 stable
-security definer
 set search_path = ''
-set statement_timeout = '5s'
 as $$
   select coalesce(nullif(btrim(concat_ws(' ', p.first_name, p.last_name)), ''), p.email)
   from public.profiles p
   where p.id = p_user_id;
 $$;
 
-revoke execute on function private.profile_display_name(uuid) from public, anon;
-grant execute on function private.profile_display_name(uuid) to authenticated;
+revoke execute on function private.profile_display_name(uuid) from public, anon, authenticated;
 
 -- Snapshots the current draft as a `saved` revision. The draft and its version do not change, so saving never
 -- conflicts with the editor's autosave; the expected version only guarantees the editor saves what they are looking at.
