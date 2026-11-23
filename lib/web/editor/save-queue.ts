@@ -1,7 +1,5 @@
-import type { ActionResult } from "@/lib/sales/types";
 import type { WebDocument } from "../document";
 import type { PaletteKey } from "../palettes";
-import { PAGE_CONFLICT_MESSAGE } from "../status";
 import type { TemplateKey } from "../templates";
 import type { EditorSnapshot } from "./history";
 
@@ -10,9 +8,13 @@ import type { EditorSnapshot } from "./history";
 
 export type SaveState = "saved" | "dirty" | "saving" | { error: string } | "conflict";
 
-type SaveResult = ActionResult<{ version: number }>;
+/** Result of the editor save actions (WebActionResult in the web pages actions): `conflict` flags a version conflict,
+ * whose message names who changed the page last. */
+export type SaveResult<T = { version: number }> =
+  | { ok: true; message: string; data?: T }
+  | { ok: false; message: string; conflict?: true };
 /** The server returns the document when it reframed uploaded images while saving it. */
-type DocumentSaveResult = ActionResult<{ version: number; document?: WebDocument }>;
+type DocumentSaveResult = SaveResult<{ version: number; document?: WebDocument }>;
 export type SaveFn<T> = (snapshot: T, version: number) => Promise<SaveResult>;
 
 export type SaveQueue<T> = {
@@ -33,7 +35,8 @@ export function hasUnsavedChanges(state: SaveState): boolean {
 export function createSaveQueue<T>(
   save: SaveFn<T>,
   initialVersion: number,
-  onState: (state: SaveState, version: number) => void,
+  /** `conflictMessage` comes with the "conflict" state: the text the editor shows until it reloads. */
+  onState: (state: SaveState, version: number, conflictMessage?: string) => void,
 ): SaveQueue<T> {
   let version = initialVersion;
   let pending: { snapshot: T } | null = null;
@@ -43,9 +46,9 @@ export function createSaveQueue<T>(
   let flight: Promise<void> | null = null;
   let stopped = false;
   let state: SaveState = "saved";
-  const report = (next: SaveState, at: number) => {
+  const report = (next: SaveState, at: number, conflictMessage?: string) => {
     state = next;
-    onState(next, at);
+    onState(next, at, conflictMessage);
   };
 
   const clearTimer = () => {
@@ -71,11 +74,11 @@ export function createSaveQueue<T>(
       if (result.ok) {
         if (result.data) version = result.data.version;
         report(pending ? "dirty" : "saved", version);
-      } else if (result.message === PAGE_CONFLICT_MESSAGE) {
+      } else if (result.conflict === true) {
         stopped = true;
         pending = null;
         clearTimer();
-        report("conflict", version);
+        report("conflict", version, result.message);
       } else {
         // Keep the failed snapshot unless a newer one arrived; the next schedule or flush retries.
         pending ??= { snapshot };

@@ -9,9 +9,14 @@ import {
   createWebPage,
   createWebPagePreviewToken,
   getWebPage,
+  getWebPageLastChange,
+  getWebPageRevision,
   getWebPageTemplate,
   publishWebPage,
+  restoreWebPageRevision,
+  rollbackWebPagePublish,
   saveWebPageDraft,
+  saveWebPageRevision,
   SLUG_LOCKED_MESSAGE,
   SLUG_TAKEN_MESSAGE,
   unpublishWebPage,
@@ -27,6 +32,7 @@ import {
 } from "@/lib/validations/web";
 import { webDocumentSchema, type WebDocument } from "@/lib/web/document";
 import { documentIssueMessage } from "@/lib/web/editor/fields";
+import { conflictMessage, normalizeRestoredDocument } from "@/lib/web/history";
 import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
@@ -35,13 +41,35 @@ import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
 import { checkSections, type TemplateKey } from "@/lib/web/templates";
 
 const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";
+/** Same text as the restore RPC (migration 0022) raises for a revision of another page. */
+const REVISION_NOT_OF_PAGE_MESSAGE = "La versión no pertenece a esta landing.";
+const REVISION_INVALID_MESSAGE = "Esta versión no se puede restaurar porque su contenido ya no es válido.";
+
+/** ActionResult whose failure can flag a version conflict: its message then names who changed the page last, and the
+ * editor stops saving until it reloads. Local to the web pages: the shared sales ActionResult stays as it is. */
+export type WebActionResult<T = undefined> =
+  | { ok: true; message: string; data?: T }
+  | { ok: false; message: string; fieldErrors?: Record<string, string>; conflict?: true };
 
 /** Publish refusal carrying the blocking issues, so the editor can point at the offending sections. */
 export type PublishWebPageResult =
-  | ActionResult<{ issues: PublishIssue[] }>
+  | WebActionResult<{ issues: PublishIssue[] }>
   | { ok: false; message: string; issues: PublishIssue[] };
 
-/** Slug errors belong to the slug field; anything else (conflict, permission) is a form-level message. */
+/** Version conflict naming the last editor; the generic message when they cannot be read. */
+async function conflictFailure(id: string) {
+  const change = await getWebPageLastChange(id).catch(() => null);
+  return { ok: false as const, message: conflictMessage(change), conflict: true as const };
+}
+
+const isConflict = (error: unknown) => error instanceof Error && error.message === PAGE_CONFLICT_MESSAGE;
+
+/** A version conflict raised by an RPC becomes conflictFailure; any other error keeps its message. */
+function webFailure(id: string, error: unknown, fallback: string) {
+  return isConflict(error) ? conflictFailure(id) : actionFailure(error, fallback);
+}
+
+/** Slug errors belong to the slug field; anything else (permission) is a form-level message. */
 function slugAwareFailure(error: unknown, fallback: string) {
   if (error instanceof Error && (error.message === SLUG_TAKEN_MESSAGE || error.message === SLUG_LOCKED_MESSAGE)) {
     return { ok: false as const, message: error.message, fieldErrors: { slug: error.message } };
@@ -90,7 +118,7 @@ export async function updateWebPageSettingsAction(
   id: string,
   expectedVersion: number,
   input: { meta: unknown; slug: string },
-): Promise<ActionResult<{ version: number }>> {
+): Promise<WebActionResult<{ version: number }>> {
   await requireWebPermission();
   const parsed = webPageSettingsSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
@@ -99,6 +127,7 @@ export async function updateWebPageSettingsAction(
     revalidateWebPage(id);
     return { ok: true, message: "Ajustes guardados", data: { version } };
   } catch (error) {
+    if (isConflict(error)) return conflictFailure(id);
     return slugAwareFailure(error, "No se pudieron guardar los ajustes.");
   }
 }
@@ -109,7 +138,7 @@ export async function saveDraftAction(
   id: string,
   expectedVersion: number,
   document: unknown,
-): Promise<ActionResult<{ version: number; document?: WebDocument }>> {
+): Promise<WebActionResult<{ version: number; document?: WebDocument }>> {
   await requireWebPermission();
   try {
     const template = await getWebPageTemplate(id);
@@ -123,7 +152,7 @@ export async function saveDraftAction(
     revalidatePath(`/web-pages/${id}`);
     return { ok: true, message: "Borrador guardado", data: { version, ...changed } };
   } catch (error) {
-    return actionFailure(error, "No se pudo guardar el borrador.");
+    return webFailure(id, error, "No se pudo guardar el borrador.");
   }
 }
 
@@ -134,7 +163,7 @@ export async function changeDesignAction(
   id: string,
   expectedVersion: number,
   input: { template: TemplateKey; palette: PaletteKey; document: unknown },
-): Promise<ActionResult<{ version: number; document?: WebDocument }>> {
+): Promise<WebActionResult<{ version: number; document?: WebDocument }>> {
   await requireWebPermission();
   const design = webPageDesignSchema.safeParse({ template: input.template, palette: input.palette });
   if (!design.success) return validationFailure(design.error);
@@ -148,7 +177,7 @@ export async function changeDesignAction(
     revalidateWebPage(id);
     return { ok: true, message: "Diseño actualizado", data: { version, ...changed } };
   } catch (error) {
-    return actionFailure(error, "No se pudo cambiar el diseño.");
+    return webFailure(id, error, "No se pudo cambiar el diseño.");
   }
 }
 
@@ -173,7 +202,7 @@ export async function publishWebPageAction(id: string, expectedVersion: number):
     const page = await getWebPage(id);
     if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
     // Check the draft the user validated, not a newer one saved meanwhile (the RPC enforces it again).
-    if (page.draftVersion !== expectedVersion) return { ok: false, message: PAGE_CONFLICT_MESSAGE };
+    if (page.draftVersion !== expectedVersion) return conflictFailure(id);
     const media = await referencedMediaRows(id, page.draft_document);
     const issues = checkForPublish({
       document: page.draft_document,
@@ -189,7 +218,7 @@ export async function publishWebPageAction(id: string, expectedVersion: number):
     revalidateWebPage(id, page.slug);
     return { ok: true, message: "Landing publicada", data: { issues } };
   } catch (error) {
-    return actionFailure(error, "No se pudo publicar la landing.");
+    return webFailure(id, error, "No se pudo publicar la landing.");
   }
 }
 
@@ -203,5 +232,59 @@ export async function unpublishWebPageAction(id: string): Promise<ActionResult> 
     return { ok: true, message: "Landing despublicada" };
   } catch (error) {
     return actionFailure(error, "No se pudo despublicar la landing.");
+  }
+}
+
+/** Snapshots the draft the editor is looking at as a `saved` revision; the draft itself does not change. */
+export async function saveRevisionAction(
+  id: string,
+  expectedVersion: number,
+): Promise<WebActionResult<{ revisionId: string }>> {
+  await requireWebPermission();
+  try {
+    const revisionId = await saveWebPageRevision(id, expectedVersion);
+    revalidatePath(`/web-pages/${id}`);
+    return { ok: true, message: "Versión guardada", data: { revisionId } };
+  } catch (error) {
+    return webFailure(id, error, "No se pudo guardar la versión.");
+  }
+}
+
+/** Replaces the draft with a revision (its template and palette too); the RPC keeps the current draft in the history.
+ * The document is normalized and its uploaded images reframed for the revision template, as saveDraftAction does. */
+export async function restoreRevisionAction(
+  id: string,
+  revisionId: string,
+  expectedVersion: number,
+): Promise<WebActionResult<{ version: number }>> {
+  await requireWebPermission("canPublish");
+  try {
+    const revision = await getWebPageRevision(revisionId);
+    if (!revision || revision.pageId !== id) return { ok: false, message: REVISION_NOT_OF_PAGE_MESSAGE };
+    const document = normalizeRestoredDocument(revision.document);
+    // A draft the editor could not save again is not restored either.
+    if (!document || checkSections(revision.template, document).length > 0) {
+      return { ok: false, message: REVISION_INVALID_MESSAGE };
+    }
+    const framed = await adaptImagesToTemplate(id, document, revision.template);
+    const version = await restoreWebPageRevision(id, revisionId, expectedVersion, framed);
+    revalidateWebPage(id);
+    return { ok: true, message: "Versión restaurada en el borrador", data: { version } };
+  } catch (error) {
+    return webFailure(id, error, "No se pudo restaurar la versión.");
+  }
+}
+
+/** Shows the previous published revision on the public page again. */
+export async function rollbackPublishAction(id: string): Promise<ActionResult> {
+  await requireWebPermission("canPublish");
+  try {
+    const page = await getWebPage(id);
+    if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    await rollbackWebPagePublish(id);
+    revalidateWebPage(id, page.slug);
+    return { ok: true, message: "Landing devuelta a la versión publicada anterior" };
+  } catch (error) {
+    return actionFailure(error, "No se pudo volver a la versión publicada anterior.");
   }
 }

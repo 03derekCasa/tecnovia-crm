@@ -62,7 +62,10 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
   const [template, setTemplate] = useState(page.template);
   const templateRef = useRef(page.template);
   const [history, setHistory] = useState(() => createHistory({ document: page.document, palette: page.palette }));
-  const [save, setSave] = useState<{ state: SaveState; version: number }>({ state: "saved", version: page.version });
+  const [save, setSave] = useState<{ state: SaveState; version: number; conflictMessage?: string }>({
+    state: "saved",
+    version: page.version,
+  });
   const [queue] = useState(() =>
     createSaveQueue(
       createSnapshotSave(
@@ -75,7 +78,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         (sent, saved) => setHistory((current) => adoptSavedDocument(current, sent, saved)),
       ),
       page.version,
-      (state, version) => setSave({ state, version }),
+      (state, version, conflictMessage) => setSave({ state, version, conflictMessage }),
     ),
   );
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -165,7 +168,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         onDesign={locked ? undefined : () => setDesignOpen(true)}
         onLeave={leave}
       />
-      {conflict && <ConflictBanner message={PAGE_CONFLICT_MESSAGE} reloading={reloading} onReload={onReload} />}
+      {conflict && <ConflictBanner message={save.conflictMessage ?? PAGE_CONFLICT_MESSAGE} reloading={reloading} onReload={onReload} />}
       <div className="grid gap-3 lg:grid-cols-[240px_minmax(0,1fr)] xl:grid-cols-[240px_minmax(0,1fr)_300px]">
         <SectionsPanel
           template={template}

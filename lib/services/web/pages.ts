@@ -5,6 +5,7 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import type { CreateWebPageData, WebPageDesignData, WebPageSettingsData } from "@/lib/validations/web";
 import { demoDocument } from "@/lib/web/demo-content";
 import { webPageMetaSchema, type WebDocument } from "@/lib/web/document";
+import type { RevisionKind } from "@/lib/web/history";
 import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import type { WebPageStatus } from "@/lib/web/status";
@@ -196,6 +197,126 @@ export async function unpublishWebPage(id: string): Promise<void> {
   const supabase = await createServerSupabaseClient();
   const { error } = await supabase.rpc("unpublish_web_page", { p_page_id: id });
   if (error) throw new Error(dbErrorMessage(error));
+}
+
+/** Upper bound of every history query (spec 16: no query runs unbounded). */
+const QUERY_TIMEOUT_MS = 5000;
+
+export type WebPageRevision = {
+  id: string;
+  kind: RevisionKind;
+  template: TemplateKey;
+  palette: PaletteKey;
+  createdAt: string;
+  /** Null when the author's profile no longer exists. */
+  authorName: string | null;
+};
+
+type WebPageRevisionRow = {
+  id: string;
+  kind: RevisionKind;
+  template: TemplateKey;
+  palette: PaletteKey;
+  created_at: string;
+  author_name: string | null;
+};
+
+/** Revisions of a page, newest first (migration 0022, at most 200). */
+export async function listWebPageRevisions(pageId: string): Promise<WebPageRevision[]> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .rpc("list_web_page_revisions", { p_page_id: pageId })
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) throw new Error(dbErrorMessage(error));
+  return ((data ?? []) as WebPageRevisionRow[]).map((row) => ({
+    id: row.id,
+    kind: row.kind,
+    template: row.template,
+    palette: row.palette,
+    createdAt: row.created_at,
+    authorName: row.author_name,
+  }));
+}
+
+/** One revision with its stored document (unvalidated JSON), read through RLS; null when missing or not visible. */
+export async function getWebPageRevision(revisionId: string): Promise<{
+  id: string;
+  pageId: string;
+  document: unknown;
+  template: TemplateKey;
+  palette: PaletteKey;
+} | null> {
+  await requireWebPermission();
+  if (!isUuid(revisionId)) return null;
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("web_page_revisions")
+    .select("id, page_id, document, template, palette")
+    .eq("id", revisionId)
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS))
+    .maybeSingle();
+  if (error) throw new Error(dbErrorMessage(error));
+  if (!data) return null;
+  const { page_id, ...row } = data as { id: string; page_id: string; document: unknown; template: TemplateKey; palette: PaletteKey };
+  return { ...row, pageId: page_id };
+}
+
+/** Snapshots the draft at expectedVersion as a `saved` revision; returns its id. */
+export async function saveWebPageRevision(id: string, expectedVersion: number): Promise<string> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .rpc("save_web_page_revision", { p_page_id: id, p_expected_version: expectedVersion })
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as string;
+}
+
+/** Saves the current draft to the history and replaces it with the (normalized) revision document, template and
+ * palette (admin only); returns the new draft version. */
+export async function restoreWebPageRevision(
+  id: string,
+  revisionId: string,
+  expectedVersion: number,
+  document: WebDocument,
+): Promise<number> {
+  await requireWebPermission("canPublish");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .rpc("restore_web_page_revision", {
+      p_page_id: id,
+      p_revision_id: revisionId,
+      p_expected_version: expectedVersion,
+      p_document: document,
+    })
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as number;
+}
+
+/** Points the public page back at the previous published revision (admin only); returns that revision id. */
+export async function rollbackWebPagePublish(id: string): Promise<string> {
+  await requireWebPermission("canPublish");
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .rpc("rollback_web_page_publish", { p_page_id: id })
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS));
+  if (error) throw new Error(dbErrorMessage(error));
+  return data as string;
+}
+
+/** Who changed the page last and when; null when the page or its last editor is unknown. */
+export async function getWebPageLastChange(id: string): Promise<{ authorName: string; updatedAt: string } | null> {
+  await requireWebPermission();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .rpc("web_page_last_change", { p_page_id: id })
+    .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS))
+    .maybeSingle();
+  if (error) throw new Error(dbErrorMessage(error));
+  const row = data as { author_name: string | null; updated_at: string } | null;
+  return row?.author_name ? { authorName: row.author_name, updatedAt: row.updated_at } : null;
 }
 
 /** Company trade name shown in the wizard and passed to the landing (readable by web editors, migration 0016). */

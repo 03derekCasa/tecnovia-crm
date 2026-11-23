@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActionResult } from "@/lib/sales/types";
 import type { EditorSnapshot } from "@/lib/web/editor/history";
-import { createSaveQueue, createSnapshotSave, type SaveState } from "@/lib/web/editor/save-queue";
+import { createSaveQueue, createSnapshotSave, type SaveResult, type SaveState } from "@/lib/web/editor/save-queue";
 import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
 import type { WebDocument } from "@/lib/web/document";
 
-type Result = ActionResult<{ version: number }>;
+type Result = SaveResult;
 
 /** A save whose promises the test resolves by hand, so it controls when each request finishes. */
 function manualSave() {
@@ -23,11 +22,13 @@ function setup(initialVersion = 1) {
   const { save, calls } = manualSave();
   const states: SaveState[] = [];
   const versions: number[] = [];
-  const queue = createSaveQueue(save, initialVersion, (state, version) => {
+  const messages: (string | undefined)[] = [];
+  const queue = createSaveQueue(save, initialVersion, (state, version, conflictMessage) => {
     states.push(state);
     versions.push(version);
+    messages.push(conflictMessage);
   });
-  return { save, calls, states, versions, queue };
+  return { save, calls, states, versions, messages, queue };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -88,7 +89,7 @@ describe("createSaveQueue", () => {
     queue.schedule("a");
     await vi.advanceTimersByTimeAsync(2000);
     queue.schedule("b");
-    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE });
+    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE, conflict: true });
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe("conflict");
     queue.schedule("c");
@@ -96,6 +97,29 @@ describe("createSaveQueue", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(save).toHaveBeenCalledTimes(1);
     expect(states.at(-1)).toBe("conflict");
+  });
+
+  it("detects the conflict by its flag and reports the message naming the last editor", async () => {
+    const { save, states, messages, calls, queue } = setup();
+    const message = "Ana López ha modificado esta landing a las 10:05. Recarga para ver los cambios.";
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    calls[0]!.resolve({ ok: false, message, conflict: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("conflict");
+    expect(messages.at(-1)).toBe(message);
+    queue.schedule("b");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats the generic conflict text without the flag as an ordinary error", async () => {
+    const { states, calls, queue } = setup();
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toEqual({ error: PAGE_CONFLICT_MESSAGE });
   });
 
   it("reports an error and retries on the next schedule with the same version", async () => {
@@ -160,7 +184,7 @@ describe("createSnapshotSave", () => {
 
   // The document a save stored after reframing uploaded images.
   const adapted = { ...doc, sections: [] } as WebDocument;
-  type DocumentResult = ActionResult<{ version: number; document?: WebDocument }>;
+  type DocumentResult = SaveResult<{ version: number; document?: WebDocument }>;
   const reframed = (version: number): DocumentResult => ({ ok: true, message: "", data: { version, document: adapted } });
 
   function setupSave() {
