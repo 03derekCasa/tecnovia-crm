@@ -2,17 +2,39 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-const { requireUser, rpc, rpcResult, from, pageResult, revalidatePath } = vi.hoisted(() => {
-  const rpcResult = { data: "page-1" as unknown, error: null as { code?: string; message: string } | null };
-  const pageResult = { data: null as Record<string, unknown> | null, error: null };
-  const from = vi.fn(() => ({ select: () => ({ eq: () => ({ maybeSingle: async () => pageResult }) }) }));
-  return { requireUser: vi.fn(), rpc: vi.fn(async () => rpcResult), rpcResult, from, pageResult, revalidatePath: vi.fn() };
+const { requireUser, rpc, rpcResult, lastChangeResult, from, pageResult, revisionResult, revalidatePath } = vi.hoisted(() => {
+  type Result = { data: unknown; error: { code?: string; message: string } | null };
+  // PostgREST builders: chainable filters and modifiers, awaitable directly or through maybeSingle.
+  type Query = PromiseLike<Result> & { eq: () => Query; abortSignal: () => Query; maybeSingle: () => Promise<Result> };
+  const query = (result: Result): Query => {
+    const builder: Query = {
+      eq: () => builder,
+      abortSignal: () => builder,
+      maybeSingle: async () => result,
+      then: (resolve, reject) => Promise.resolve(result).then(resolve, reject),
+    };
+    return builder;
+  };
+  const rpcResult: Result = { data: "page-1", error: null };
+  const lastChangeResult: Result = { data: null, error: null };
+  const pageResult: Result = { data: null, error: null };
+  const revisionResult: Result = { data: null, error: null };
+  const from = vi.fn((table: string) => ({
+    select: () => query(table === "web_page_revisions" ? revisionResult : pageResult),
+  }));
+  const rpc = vi.fn((name: string, _args?: unknown) => query(name === "web_page_last_change" ? lastChangeResult : rpcResult));
+  return { requireUser: vi.fn(), rpc, rpcResult, lastChangeResult, from, pageResult, revisionResult, revalidatePath: vi.fn() };
 });
 
 vi.mock("@/lib/auth", () => ({ requireUser }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc, from }) }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "crm.example.com" }) }));
+// Pass-through spy: the restore tests check which template the images are reframed for.
+vi.mock("@/lib/services/web/media-publish", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/services/web/media-publish")>();
+  return { ...actual, adaptImagesToTemplate: vi.fn(actual.adaptImagesToTemplate) };
+});
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`NEXT_REDIRECT ${path}`);
@@ -24,10 +46,14 @@ import {
   createPreviewLinkAction,
   createWebPageAction,
   publishWebPageAction,
+  restoreRevisionAction,
+  rollbackPublishAction,
   saveDraftAction,
+  saveRevisionAction,
   unpublishWebPageAction,
   updateWebPageSettingsAction,
 } from "@/app/(crm)/web-pages/actions";
+import { adaptImagesToTemplate } from "@/lib/services/web/media-publish";
 import { demoDocument } from "@/lib/web/demo-content";
 import type { WebDocument } from "@/lib/web/document";
 
@@ -82,6 +108,8 @@ beforeEach(() => {
   rpcResult.data = "page-1";
   rpcResult.error = null;
   pageResult.data = null;
+  revisionResult.data = null;
+  lastChangeResult.data = null;
 });
 
 describe("createWebPageAction", () => {
@@ -150,11 +178,11 @@ describe("updateWebPageSettingsAction", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("passes the conflict message through", async () => {
+  it("flags the conflict, with the generic message when the last editor is unknown", async () => {
     rpcResult.data = null;
     rpcResult.error = { code: "P0001", message: CONFLICT };
     const result = await updateWebPageSettingsAction(PAGE_ID, 3, { meta: validMeta, slug: "reformas-primavera" });
-    expect(result).toEqual({ ok: false, message: CONFLICT });
+    expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
   });
 
   it("maps the locked slug error to the slug field", async () => {
@@ -262,13 +290,13 @@ describe("publishWebPageAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
   });
 
-  it("passes the RPC error through", async () => {
+  it("flags an RPC conflict", async () => {
     asAdmin();
     pageResult.data = pageRow(servicesDocument(validMeta));
     rpcResult.data = null;
     rpcResult.error = { code: "P0001", message: CONFLICT };
     const result = await publishWebPageAction(PAGE_ID, 4);
-    expect(result).toEqual({ ok: false, message: CONFLICT });
+    expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -276,8 +304,10 @@ describe("publishWebPageAction", () => {
     asAdmin();
     pageResult.data = pageRow(servicesDocument({ ...validMeta, privacyUrl: "" }));
     const result = await publishWebPageAction(PAGE_ID, 3);
-    expect(result).toEqual({ ok: false, message: CONFLICT });
-    expect(rpc).not.toHaveBeenCalled();
+    expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
+    // Only the last change is read, to name who edited the page.
+    expect(rpc).toHaveBeenCalledTimes(1);
+    expect(rpc).toHaveBeenCalledWith("web_page_last_change", { p_page_id: PAGE_ID });
     expect(revalidatePath).not.toHaveBeenCalled();
   });
 
@@ -342,13 +372,46 @@ describe("saveDraftAction", () => {
     expect(rpc).not.toHaveBeenCalled();
   });
 
-  it("passes the conflict message through", async () => {
+  it("flags the conflict, with the generic message when the last editor is unknown", async () => {
     pageResult.data = pageRow(draft());
     rpcResult.data = null;
     rpcResult.error = { code: "P0001", message: CONFLICT };
     const result = await saveDraftAction(PAGE_ID, 4, draft());
-    expect(result).toEqual({ ok: false, message: CONFLICT });
+    expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
     expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("names the last editor in the conflict message", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-23T15:00:00Z"));
+    try {
+      pageResult.data = pageRow(draft());
+      rpcResult.data = null;
+      rpcResult.error = { code: "P0001", message: CONFLICT };
+      lastChangeResult.data = { author_name: "Ana López", updated_at: "2026-11-23T09:05:00Z" };
+      const result = await saveDraftAction(PAGE_ID, 4, draft());
+      expect(result).toEqual({
+        ok: false,
+        message: "Ana López ha modificado esta landing a las 10:05. Recarga para ver los cambios.",
+        conflict: true,
+      });
+      expect(rpc).toHaveBeenCalledWith("web_page_last_change", { p_page_id: PAGE_ID });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("keeps the generic conflict message when the last change cannot be read", async () => {
+    pageResult.data = pageRow(draft());
+    rpcResult.data = null;
+    rpcResult.error = { code: "P0001", message: CONFLICT };
+    lastChangeResult.error = { message: "timeout" };
+    try {
+      const result = await saveDraftAction(PAGE_ID, 4, draft());
+      expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
+    } finally {
+      lastChangeResult.error = null;
+    }
   });
 
   it("saves the document and returns the new version", async () => {
@@ -425,7 +488,7 @@ describe("changeDesignAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
   });
 
-  it("passes the conflict message through", async () => {
+  it("flags the conflict, with the generic message when the last editor is unknown", async () => {
     rpcResult.data = null;
     rpcResult.error = { code: "P0001", message: CONFLICT };
     const result = await changeDesignAction(PAGE_ID, 4, {
@@ -433,6 +496,207 @@ describe("changeDesignAction", () => {
       palette: "corporate_blue",
       document: productDraft(),
     });
-    expect(result).toEqual({ ok: false, message: CONFLICT });
+    expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
+  });
+});
+
+describe("saveRevisionAction", () => {
+  it("refuses users without the web permission", async () => {
+    asEmployee(false);
+    await expect(saveRevisionAction(PAGE_ID, 4)).rejects.toThrow("NEXT_REDIRECT /dashboard");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("saves a version of the draft for a web editor", async () => {
+    rpcResult.data = "revision-9";
+    const result = await saveRevisionAction(PAGE_ID, 4);
+    expect(result).toEqual({ ok: true, message: "Versión guardada", data: { revisionId: "revision-9" } });
+    expect(rpc).toHaveBeenCalledWith("save_web_page_revision", { p_page_id: PAGE_ID, p_expected_version: 4 });
+    expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+
+  it("flags a version conflict", async () => {
+    rpcResult.data = null;
+    rpcResult.error = { code: "P0001", message: CONFLICT };
+    expect(await saveRevisionAction(PAGE_ID, 4)).toEqual({ ok: false, message: CONFLICT, conflict: true });
+  });
+});
+
+describe("restoreRevisionAction", () => {
+  const REVISION_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+  const revisionRow = (document: unknown, pageId = PAGE_ID, template = "services") => ({
+    id: REVISION_ID,
+    page_id: pageId,
+    document,
+    template,
+    palette: "corporate_blue",
+  });
+
+  it("requires the publish permission", async () => {
+    asEmployee(true);
+    await expect(restoreRevisionAction(PAGE_ID, REVISION_ID, 4)).rejects.toThrow("NEXT_REDIRECT /dashboard");
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a revision of another page", async () => {
+    asAdmin();
+    revisionResult.data = revisionRow(servicesDocument(validMeta), "11111111-2222-4333-8444-555555555555");
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({ ok: false, message: "La versión no pertenece a esta landing." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a missing revision", async () => {
+    asAdmin();
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({ ok: false, message: "La versión no pertenece a esta landing." });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("refuses a revision whose content is no longer valid", async () => {
+    asAdmin();
+    revisionResult.data = revisionRow({ schemaVersion: 1, meta: validMeta, sections: [{ type: "unknown" }] });
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({
+      ok: false,
+      message: "Esta versión no se puede restaurar porque su contenido ya no es válido.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("restores the normalized document and returns the new draft version", async () => {
+    asAdmin();
+    const stored = servicesDocument({ ...validMeta, seoTitle: "t".repeat(80) });
+    revisionResult.data = revisionRow(stored);
+    rpcResult.data = 7;
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({ ok: true, message: "Versión restaurada en el borrador", data: { version: 7 } });
+    expect(rpc).toHaveBeenCalledWith("restore_web_page_revision", {
+      p_page_id: PAGE_ID,
+      p_revision_id: REVISION_ID,
+      p_expected_version: 4,
+      p_document: { ...stored, meta: { ...stored.meta, seoTitle: "t".repeat(70) } },
+    });
+    expect(revalidatePath).toHaveBeenCalledWith("/web-pages");
+    expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+
+  it("uses the revision template, not the page's current one, for images and the section check", async () => {
+    asAdmin();
+    // The page is a services landing now; the revision was a product one.
+    pageResult.data = pageRow(servicesDocument(validMeta));
+    const stored = { ...demoDocument("product", "Reformas Primavera"), meta: validMeta };
+    revisionResult.data = revisionRow(stored, PAGE_ID, "product");
+    rpcResult.data = 8;
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({ ok: true, message: "Versión restaurada en el borrador", data: { version: 8 } });
+    expect(adaptImagesToTemplate).toHaveBeenCalledWith(PAGE_ID, stored, "product");
+    // The RPC takes template and palette from the stored revision; it gets the document checked against them.
+    expect(rpc).toHaveBeenCalledWith("restore_web_page_revision", {
+      p_page_id: PAGE_ID,
+      p_revision_id: REVISION_ID,
+      p_expected_version: 4,
+      p_document: stored,
+    });
+  });
+
+  it("checks the sections against the revision template", async () => {
+    asAdmin();
+    pageResult.data = pageRow(servicesDocument(validMeta));
+    // A services document stored under the product template does not fit it.
+    revisionResult.data = revisionRow(servicesDocument(validMeta), PAGE_ID, "product");
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({
+      ok: false,
+      message: "Esta versión no se puede restaurar porque su contenido ya no es válido.",
+    });
+    expect(adaptImagesToTemplate).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("flags a version conflict", async () => {
+    asAdmin();
+    revisionResult.data = revisionRow(servicesDocument(validMeta));
+    rpcResult.data = null;
+    rpcResult.error = { code: "P0001", message: CONFLICT };
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({ ok: false, message: CONFLICT, conflict: true });
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+});
+
+describe("rollbackPublishAction", () => {
+  it("requires the publish permission", async () => {
+    asEmployee(true);
+    await expect(rollbackPublishAction(PAGE_ID)).rejects.toThrow("NEXT_REDIRECT /dashboard");
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("rolls back and revalidates the public paths", async () => {
+    asAdmin();
+    pageResult.data = pageRow({});
+    rpcResult.data = "revision-1";
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({ ok: true, message: "Landing devuelta a la versión publicada anterior" });
+    expect(rpc).toHaveBeenCalledWith("rollback_web_page_publish", { p_page_id: PAGE_ID });
+    expect(revalidatePath).toHaveBeenCalledWith("/p/reformas-primavera");
+    expect(revalidatePath).toHaveBeenCalledWith("/sitemap.xml");
+    expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+
+  const PREVIOUS_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+  const withPrevious = () => ({ ...pageRow({}), status: "published", previous_published_revision_id: PREVIOUS_ID });
+  const previousRevision = (document: unknown) => ({
+    id: PREVIOUS_ID,
+    page_id: PAGE_ID,
+    document,
+    template: "services",
+    palette: "natural_earth",
+    company_name: null,
+  });
+
+  it("rolls back to a previous published revision whose document is valid", async () => {
+    asAdmin();
+    pageResult.data = withPrevious();
+    revisionResult.data = previousRevision(servicesDocument(validMeta));
+    rpcResult.data = PREVIOUS_ID;
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({ ok: true, message: "Landing devuelta a la versión publicada anterior" });
+    expect(rpc).toHaveBeenCalledWith("rollback_web_page_publish", { p_page_id: PAGE_ID });
+  });
+
+  it("refuses when the previous published revision no longer passes the document schema", async () => {
+    asAdmin();
+    pageResult.data = withPrevious();
+    revisionResult.data = previousRevision({ schemaVersion: 1, meta: validMeta, sections: [{ type: "unknown" }] });
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({
+      ok: false,
+      message: "La versión publicada anterior no es válida y no se puede volver a ella.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the previous published revision cannot be read", async () => {
+    asAdmin();
+    pageResult.data = withPrevious();
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({
+      ok: false,
+      message: "La versión publicada anterior no es válida y no se puede volver a ella.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("passes the RPC error through", async () => {
+    asAdmin();
+    pageResult.data = pageRow({});
+    rpcResult.data = null;
+    rpcResult.error = { code: "P0001", message: "No hay una versión publicada anterior." };
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({ ok: false, message: "No hay una versión publicada anterior." });
+    expect(revalidatePath).not.toHaveBeenCalled();
   });
 });

@@ -1,7 +1,6 @@
-import type { ActionResult } from "@/lib/sales/types";
 import type { WebDocument } from "../document";
 import type { PaletteKey } from "../palettes";
-import { PAGE_CONFLICT_MESSAGE } from "../status";
+import type { WebActionResult } from "../status";
 import type { TemplateKey } from "../templates";
 import type { EditorSnapshot } from "./history";
 
@@ -10,9 +9,9 @@ import type { EditorSnapshot } from "./history";
 
 export type SaveState = "saved" | "dirty" | "saving" | { error: string } | "conflict";
 
-type SaveResult = ActionResult<{ version: number }>;
+type SaveResult = WebActionResult<{ version: number }>;
 /** The server returns the document when it reframed uploaded images while saving it. */
-type DocumentSaveResult = ActionResult<{ version: number; document?: WebDocument }>;
+type DocumentSaveResult = WebActionResult<{ version: number; document?: WebDocument }>;
 export type SaveFn<T> = (snapshot: T, version: number) => Promise<SaveResult>;
 
 export type SaveQueue<T> = {
@@ -20,6 +19,10 @@ export type SaveQueue<T> = {
   schedule: (snapshot: T) => void;
   /** Saves the pending snapshot now; resolves, once nothing is in flight, to the resulting state. */
   flush: () => Promise<SaveState>;
+  /** Version of the last saved draft, the one a request built on it must send. */
+  version: () => number;
+  /** Stops the queue as a conflict found by another request would, reporting `message`. */
+  conflict: (message: string) => void;
 };
 
 const SAVE_DELAY_MS = 2000;
@@ -33,7 +36,8 @@ export function hasUnsavedChanges(state: SaveState): boolean {
 export function createSaveQueue<T>(
   save: SaveFn<T>,
   initialVersion: number,
-  onState: (state: SaveState, version: number) => void,
+  /** `conflictMessage` comes with the "conflict" state: the text the editor shows until it reloads. */
+  onState: (state: SaveState, version: number, conflictMessage?: string) => void,
 ): SaveQueue<T> {
   let version = initialVersion;
   let pending: { snapshot: T } | null = null;
@@ -43,15 +47,22 @@ export function createSaveQueue<T>(
   let flight: Promise<void> | null = null;
   let stopped = false;
   let state: SaveState = "saved";
-  const report = (next: SaveState, at: number) => {
+  const report = (next: SaveState, at: number, conflictMessage?: string) => {
     state = next;
-    onState(next, at);
+    onState(next, at, conflictMessage);
   };
 
   const clearTimer = () => {
     if (timer) clearTimeout(timer);
     timer = null;
   };
+
+  function stop(message: string) {
+    stopped = true;
+    pending = null;
+    clearTimer();
+    report("conflict", version, message);
+  }
 
   async function attempt(snapshot: T): Promise<SaveResult> {
     try {
@@ -68,14 +79,13 @@ export function createSaveQueue<T>(
       due = false;
       report("saving", version);
       const result = await attempt(snapshot);
+      // conflict() may have stopped the queue meanwhile; its state must stand until the editor reloads.
+      if (stopped) return;
       if (result.ok) {
         if (result.data) version = result.data.version;
         report(pending ? "dirty" : "saved", version);
-      } else if (result.message === PAGE_CONFLICT_MESSAGE) {
-        stopped = true;
-        pending = null;
-        clearTimer();
-        report("conflict", version);
+      } else if (result.conflict === true) {
+        stop(result.message);
       } else {
         // Keep the failed snapshot unless a newer one arrived; the next schedule or flush retries.
         pending ??= { snapshot };
@@ -110,7 +120,28 @@ export function createSaveQueue<T>(
       due = true;
       return start().then(settle);
     },
+    version: () => version,
+    conflict: stop,
   };
+}
+
+/** Saves the draft as a version once pending changes are saved, sending the draft version they produced. Resolves to
+ * the outcome to show, or null when the editor already shows it or there is nothing to add: a failed save of the
+ * pending changes (on the status line), a conflict (which stops the queue and is shown by the conflict banner) or
+ * changes made meanwhile, still unsaved. */
+export async function saveVersion<T>(
+  queue: SaveQueue<T>,
+  saveRevision: (version: number) => Promise<WebActionResult<unknown>>,
+): Promise<{ ok: boolean; message: string } | null> {
+  const state = await queue.flush();
+  if (state !== "saved") return null;
+  const result = await saveRevision(queue.version());
+  if (result.ok) return { ok: true, message: result.message };
+  if (result.conflict === true) {
+    queue.conflict(result.message);
+    return null;
+  }
+  return { ok: false, message: result.message };
 }
 
 type DesignInput = { template: TemplateKey; palette: PaletteKey; document: WebDocument };

@@ -1,8 +1,9 @@
 "use client";
 
 import Link from "next/link";
+import type { MouseEvent } from "react";
 import { clsx } from "clsx";
-import { AlertTriangle, ArrowLeft, Palette, Redo2, RefreshCw, Undo2 } from "lucide-react";
+import { AlertTriangle, ArrowLeft, History, Palette, Redo2, RefreshCw, Save, Undo2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { SaveState } from "@/lib/web/editor/save-queue";
 import { DEVICE_KEYS, DEVICES, deviceSwitchClass, type Device } from "../../devices";
@@ -17,6 +18,15 @@ export function saveStateLabel(state: SaveState): string {
   }[state];
 }
 
+/** Plain clicks leave through `onLeave`, which saves pending changes first; modified clicks (new tab) keep the link. */
+function leaveOnClick(href: string, onLeave: (href: string) => void) {
+  return (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    onLeave(href);
+  };
+}
+
 export function EditorTopBar({
   pageId,
   name,
@@ -28,6 +38,7 @@ export function EditorTopBar({
   device,
   onDevice,
   onDesign,
+  onSaveVersion,
   onLeave,
 }: {
   pageId: string;
@@ -41,19 +52,19 @@ export function EditorTopBar({
   onDevice: (device: Device) => void;
   /** Opens the template and palette dialog; without it (editing locked) the button is disabled. */
   onDesign?: () => void;
-  /** Leaves the editor once pending changes are saved; modified clicks (new tab) keep the plain link. */
-  onLeave: () => void;
+  /** Saves the draft as a version; without it (saving, conflict or editing locked) the button is disabled. */
+  onSaveVersion?: () => void;
+  /** Goes to `href` once pending changes are saved. */
+  onLeave: (href: string) => void;
 }) {
+  const detailHref = `/web-pages/${pageId}`;
+  const historyHref = `/web-pages/${pageId}/history`;
   return (
     <header className="crm-card flex flex-wrap items-center gap-3 rounded-2xl px-4 py-3">
       <Link
-        href={`/web-pages/${pageId}`}
+        href={detailHref}
         aria-label="Volver a la landing"
-        onClick={(event) => {
-          if (event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
-          event.preventDefault();
-          onLeave();
-        }}
+        onClick={leaveOnClick(detailHref, onLeave)}
         className="grid h-9 w-9 shrink-0 place-items-center rounded-[10px] text-secondary hover:bg-surface-hover hover:text-ink"
       >
         <ArrowLeft size={16} aria-hidden="true" />
@@ -87,6 +98,16 @@ export function EditorTopBar({
         <Button type="button" variant="secondary" size="sm" disabled={!onDesign} onClick={onDesign}>
           <Palette size={14} aria-hidden="true" /> Plantilla y paleta
         </Button>
+        <Button type="button" variant="secondary" size="sm" disabled={!onSaveVersion} onClick={onSaveVersion}>
+          <Save size={14} aria-hidden="true" /> Guardar versión
+        </Button>
+        <Link
+          href={historyHref}
+          onClick={leaveOnClick(historyHref, onLeave)}
+          className="inline-flex min-h-9 items-center justify-center gap-2 rounded-[10px] border border-line-strong bg-white px-3 text-xs font-semibold text-secondary hover:bg-card hover:text-ink"
+        >
+          <History size={14} aria-hidden="true" /> Historial
+        </Link>
       </div>
     </header>
   );

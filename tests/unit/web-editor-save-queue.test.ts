@@ -1,11 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { ActionResult } from "@/lib/sales/types";
 import type { EditorSnapshot } from "@/lib/web/editor/history";
-import { createSaveQueue, createSnapshotSave, type SaveState } from "@/lib/web/editor/save-queue";
-import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
+import { createSaveQueue, createSnapshotSave, saveVersion, type SaveState } from "@/lib/web/editor/save-queue";
+import { PAGE_CONFLICT_MESSAGE, type WebActionResult } from "@/lib/web/status";
 import type { WebDocument } from "@/lib/web/document";
 
-type Result = ActionResult<{ version: number }>;
+type Result = WebActionResult<{ version: number }>;
 
 /** A save whose promises the test resolves by hand, so it controls when each request finishes. */
 function manualSave() {
@@ -23,11 +22,13 @@ function setup(initialVersion = 1) {
   const { save, calls } = manualSave();
   const states: SaveState[] = [];
   const versions: number[] = [];
-  const queue = createSaveQueue(save, initialVersion, (state, version) => {
+  const messages: (string | undefined)[] = [];
+  const queue = createSaveQueue(save, initialVersion, (state, version, conflictMessage) => {
     states.push(state);
     versions.push(version);
+    messages.push(conflictMessage);
   });
-  return { save, calls, states, versions, queue };
+  return { save, calls, states, versions, messages, queue };
 }
 
 beforeEach(() => vi.useFakeTimers());
@@ -88,7 +89,7 @@ describe("createSaveQueue", () => {
     queue.schedule("a");
     await vi.advanceTimersByTimeAsync(2000);
     queue.schedule("b");
-    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE });
+    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE, conflict: true });
     await vi.advanceTimersByTimeAsync(0);
     expect(states.at(-1)).toBe("conflict");
     queue.schedule("c");
@@ -96,6 +97,48 @@ describe("createSaveQueue", () => {
     await vi.advanceTimersByTimeAsync(10_000);
     expect(save).toHaveBeenCalledTimes(1);
     expect(states.at(-1)).toBe("conflict");
+  });
+
+  it("detects the conflict by its flag and reports the message naming the last editor", async () => {
+    const { save, states, messages, calls, queue } = setup();
+    const message = "Ana López ha modificado esta landing a las 10:05. Recarga para ver los cambios.";
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    calls[0]!.resolve({ ok: false, message, conflict: true });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("conflict");
+    expect(messages.at(-1)).toBe(message);
+    queue.schedule("b");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ["succeeds", ok(2)],
+    ["fails", { ok: false, message: "No se pudo guardar el borrador." } as Result],
+  ])("keeps a conflict reported from outside while a save in flight %s", async (_, result) => {
+    const { save, calls, states, messages, queue } = setup();
+    const message = "Ana López ha modificado esta landing a las 10:05. Recarga para ver los cambios.";
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    queue.conflict(message);
+    calls[0]!.resolve(result);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("conflict");
+    expect(messages.at(-1)).toBe(message);
+    await expect(queue.flush()).resolves.toBe("conflict");
+    queue.schedule("b");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
+  it("treats the generic conflict text without the flag as an ordinary error", async () => {
+    const { states, calls, queue } = setup();
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE });
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toEqual({ error: PAGE_CONFLICT_MESSAGE });
   });
 
   it("reports an error and retries on the next schedule with the same version", async () => {
@@ -154,13 +197,87 @@ describe("createSaveQueue", () => {
   });
 });
 
+describe("saveVersion", () => {
+  type RevisionResult = WebActionResult<{ revisionId: string }>;
+  const saved: RevisionResult = { ok: true, message: "Versión guardada", data: { revisionId: "r1" } };
+
+  it("saves pending changes first and then the version with the draft version they produced", async () => {
+    const { calls, queue } = setup(1);
+    const saveRevision = vi.fn(async (_version: number) => saved);
+    queue.schedule("a");
+    const result = saveVersion(queue, saveRevision);
+    expect(saveRevision).not.toHaveBeenCalled();
+    calls[0]!.resolve(ok(2));
+    await expect(result).resolves.toEqual({ ok: true, message: "Versión guardada" });
+    expect(saveRevision).toHaveBeenCalledWith(2);
+  });
+
+  it("saves the version at once when nothing is pending", async () => {
+    const { queue } = setup(5);
+    const saveRevision = vi.fn(async (_version: number) => saved);
+    await expect(saveVersion(queue, saveRevision)).resolves.toEqual({ ok: true, message: "Versión guardada" });
+    expect(saveRevision).toHaveBeenCalledWith(5);
+  });
+
+  it("does not save the version when the pending changes fail to save, leaving the error to the status line", async () => {
+    const { calls, states, queue } = setup();
+    const saveRevision = vi.fn(async (_version: number) => saved);
+    queue.schedule("a");
+    const result = saveVersion(queue, saveRevision);
+    calls[0]!.resolve({ ok: false, message: "Portada · Título: obligatorio." });
+    await expect(result).resolves.toBeNull();
+    expect(states.at(-1)).toEqual({ error: "Portada · Título: obligatorio." });
+    expect(saveRevision).not.toHaveBeenCalled();
+  });
+
+  it("leaves a conflict of the pending changes to the banner", async () => {
+    const { calls, queue } = setup();
+    const saveRevision = vi.fn(async (_version: number) => saved);
+    queue.schedule("a");
+    const result = saveVersion(queue, saveRevision);
+    calls[0]!.resolve({ ok: false, message: PAGE_CONFLICT_MESSAGE, conflict: true });
+    await expect(result).resolves.toBeNull();
+    expect(saveRevision).not.toHaveBeenCalled();
+  });
+
+  it("does not save the version when changes were made while saving", async () => {
+    const { calls, queue } = setup();
+    const saveRevision = vi.fn(async (_version: number) => saved);
+    queue.schedule("a");
+    const result = saveVersion(queue, saveRevision);
+    queue.schedule("b");
+    calls[0]!.resolve(ok(2));
+    await expect(result).resolves.toBeNull();
+    expect(saveRevision).not.toHaveBeenCalled();
+  });
+
+  it("stops the queue with the message of a conflict on the version save", async () => {
+    const { save, states, messages, queue } = setup();
+    const message = "Ana López ha modificado esta landing a las 10:05. Recarga para ver los cambios.";
+    const result = await saveVersion(queue, async () => ({ ok: false, message, conflict: true }));
+    expect(result).toBeNull();
+    expect(states.at(-1)).toBe("conflict");
+    expect(messages.at(-1)).toBe(message);
+    queue.schedule("b");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).not.toHaveBeenCalled();
+  });
+
+  it("returns any other failure of the version save to be shown", async () => {
+    const { states, queue } = setup();
+    const result = await saveVersion(queue, async () => ({ ok: false, message: "No se pudo guardar la versión." }));
+    expect(result).toEqual({ ok: false, message: "No se pudo guardar la versión." });
+    expect(states).not.toContain("conflict");
+  });
+});
+
 describe("createSnapshotSave", () => {
   const doc = { schemaVersion: 1, meta: {}, sections: [] } as unknown as WebDocument;
   const snapshot = (palette: EditorSnapshot["palette"]): EditorSnapshot => ({ document: doc, palette });
 
   // The document a save stored after reframing uploaded images.
   const adapted = { ...doc, sections: [] } as WebDocument;
-  type DocumentResult = ActionResult<{ version: number; document?: WebDocument }>;
+  type DocumentResult = WebActionResult<{ version: number; document?: WebDocument }>;
   const reframed = (version: number): DocumentResult => ({ ok: true, message: "", data: { version, document: adapted } });
 
   function setupSave() {

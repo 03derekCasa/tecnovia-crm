@@ -1,15 +1,20 @@
 import { notFound } from "next/navigation";
 import { Breadcrumbs } from "@/components/navigation/breadcrumbs";
 import { Card } from "@/components/ui/card";
+import { singleParam } from "@/lib/sales/params";
 import { getWebPage } from "@/lib/services/web/pages";
 import { webDocumentSchema } from "@/lib/web/document";
 import { INVALID_DOCUMENT_MESSAGE } from "@/lib/web/editor/fields";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { WebPageEditor } from "./editor";
 
-export default async function EditWebPagePage(props: { params: Promise<{ id: string }> }) {
+export default async function EditWebPagePage(props: {
+  params: Promise<{ id: string }>;
+  /** `section` opens the editor with that section selected (links from the publish panel issues). */
+  searchParams: Promise<{ section?: string | string[] }>;
+}) {
   await requireWebPermission();
-  const { id } = await props.params;
+  const [{ id }, searchParams] = await Promise.all([props.params, props.searchParams]);
   const page = await getWebPage(id);
   // Archived pages are out of the list and cannot be edited.
   if (!page || page.status === "archived") notFound();
@@ -30,6 +35,7 @@ export default async function EditWebPagePage(props: { params: Promise<{ id: str
             version: page.draftVersion,
             document: document.data,
           }}
+          initialSectionId={singleParam(searchParams.section)}
         />
       ) : (
         <Card className="p-5">

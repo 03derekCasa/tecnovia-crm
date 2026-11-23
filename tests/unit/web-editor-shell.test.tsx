@@ -23,7 +23,7 @@ vi.mock("next/navigation", () => ({
   }),
   useRouter: () => ({ refresh: vi.fn(), push: vi.fn() }),
 }));
-vi.mock("@/app/(crm)/web-pages/actions", () => ({ saveDraftAction: vi.fn(), changeDesignAction: vi.fn() }));
+vi.mock("@/app/(crm)/web-pages/actions", () => ({ saveDraftAction: vi.fn(), changeDesignAction: vi.fn(), saveRevisionAction: vi.fn() }));
 
 import EditWebPagePage from "@/app/(crm)/web-pages/[id]/edit/page";
 import { ConflictBanner, EditorTopBar, saveStateLabel } from "@/app/(crm)/web-pages/[id]/edit/top-bar";
@@ -52,6 +52,8 @@ const basePage: WebPageDetail = {
   draftVersion: 3,
   meta: null,
   everPublished: false,
+  publishedRevisionId: null,
+  previousPublishedRevisionId: null,
   previewToken: null,
 };
 
@@ -190,6 +192,15 @@ describe("editor top bar", () => {
     expect(topBar({ saveState: "saving" })).toContain("Guardando…");
   });
 
+  it("offers Guardar versión, disabled without a handler (saving, conflict or locked editing)", () => {
+    expect(isDisabled(topBar({ onSaveVersion: noop }), "Guardar versión")).toBe(false);
+    expect(isDisabled(topBar(), "Guardar versión")).toBe(true);
+  });
+
+  it("links to the history", () => {
+    expect(topBar()).toMatch(/<a[^>]*href="\/web-pages\/page-1\/history"[^>]*>.*?Historial<\/a>/);
+  });
+
   it("shows the conflict banner with the server message and Recargar", () => {
     const html = renderToStaticMarkup(<ConflictBanner message={PAGE_CONFLICT_MESSAGE} reloading={false} onReload={noop} />);
     expect(html).toContain('role="alert"');
@@ -230,7 +241,10 @@ describe("editor helpers", () => {
 });
 
 describe("edit page", () => {
-  const render = async () => renderToStaticMarkup(await EditWebPagePage({ params: Promise.resolve({ id: "page-1" }) }));
+  const render = async (section?: string | string[]) =>
+    renderToStaticMarkup(
+      await EditWebPagePage({ params: Promise.resolve({ id: "page-1" }), searchParams: Promise.resolve({ section }) }),
+    );
 
   it("renders the editor with sections, toolbar and the draft preview", async () => {
     const html = await render();
@@ -240,6 +254,24 @@ describe("edit page", () => {
     expect(isDisabled(html, "Deshacer")).toBe(true);
     expect(html).toContain('src="/web-render/draft/page-1?v=3"');
     expect(html).not.toContain(PAGE_CONFLICT_MESSAGE);
+  });
+
+  it("selects the section of ?section= and edits its properties", async () => {
+    const html = await render(idOf("steps"));
+    expect(html).toMatch(/<button[^>]*aria-pressed="true"[^>]*>Proceso/);
+    expect(html).not.toContain("Selecciona una sección para editar su contenido.");
+  });
+
+  it("selects nothing for an unknown ?section=", async () => {
+    for (const section of [undefined, "missing", ["a", "b"]]) {
+      const html = await render(section);
+      expect(html, String(section)).toContain("Selecciona una sección para editar su contenido.");
+      expect(html, String(section)).not.toMatch(/<button[^>]*aria-pressed="true"[^>]*>(Cabecera|Portada|Servicios|Proceso)/);
+    }
+  });
+
+  it("enables Guardar versión on a saved draft", async () => {
+    expect(isDisabled(await render(), "Guardar versión")).toBe(false);
   });
 
   it("shows the parent breadcrumbs as plain text, so leaving goes through the top bar", async () => {
