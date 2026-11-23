@@ -4,6 +4,7 @@ import { LOGO_SIZE_MESSAGE, LOGO_TYPE_MESSAGE, MAX_LOGO_BYTES, validateLogoFile 
 import { companySchema } from "@/lib/validations/company";
 import { contactSchema } from "@/lib/validations/contact";
 import { publicRequestSchema } from "@/lib/validations/publicRequest";
+import { webFormSchema } from "@/lib/validations/webForm";
 import {
   companySettingsSchema,
   invoiceFromOrderSchema,
@@ -232,5 +233,29 @@ describe("publicRequestSchema", () => {
   it("fills omitted optional fields with empty strings", () => {
     const parsed = publicRequestSchema.safeParse(publicBase);
     expect(parsed.success && [parsed.data.lastName, parsed.data.phone, parsed.data.website]).toEqual(["", "", ""]);
+  });
+});
+
+describe("webFormSchema", () => {
+  const webBase = { firstName: "Ana", lastName: "Pérez", email: "a@b.com", message: "Texto", consent: true };
+  const errorsFor = (body: unknown) => {
+    const parsed = webFormSchema.safeParse(body);
+    return parsed.success ? null : z.flattenError(parsed.error).fieldErrors;
+  };
+
+  it("parses a valid body without subject and defaults the optional fields", () => {
+    const parsed = webFormSchema.safeParse(webBase);
+    expect(parsed.success && [parsed.data.phone, parsed.data.companyName, parsed.data.website]).toEqual(["", "", ""]);
+  });
+
+  it("requires consent to be true", () => {
+    const message = ["Debes aceptar el tratamiento de datos para enviar el formulario."];
+    expect(errorsFor({ ...webBase, consent: false })?.consent).toEqual(message);
+    const { consent: _consent, ...withoutConsent } = webBase;
+    expect(errorsFor(withoutConsent)?.consent).toEqual(message);
+  });
+
+  it("requires the last name", () => {
+    expect(errorsFor({ ...webBase, lastName: "  " })?.lastName).toEqual(["Los apellidos son obligatorios"]);
   });
 });
