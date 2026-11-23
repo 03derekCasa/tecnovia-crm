@@ -79,6 +79,8 @@ export function createSaveQueue<T>(
       due = false;
       report("saving", version);
       const result = await attempt(snapshot);
+      // conflict() may have stopped the queue meanwhile; its state must stand until the editor reloads.
+      if (stopped) return;
       if (result.ok) {
         if (result.data) version = result.data.version;
         report(pending ? "dirty" : "saved", version);
@@ -124,14 +126,14 @@ export function createSaveQueue<T>(
 }
 
 /** Saves the draft as a version once pending changes are saved, sending the draft version they produced. Resolves to
- * the outcome to show, or null when there is nothing to add to the status line: a conflict (which stops the queue and
- * is shown by the conflict banner) or changes made meanwhile, still unsaved. */
+ * the outcome to show, or null when the editor already shows it or there is nothing to add: a failed save of the
+ * pending changes (on the status line), a conflict (which stops the queue and is shown by the conflict banner) or
+ * changes made meanwhile, still unsaved. */
 export async function saveVersion<T>(
   queue: SaveQueue<T>,
   saveRevision: (version: number) => Promise<WebActionResult<unknown>>,
 ): Promise<{ ok: boolean; message: string } | null> {
   const state = await queue.flush();
-  if (typeof state === "object") return { ok: false, message: state.error };
   if (state !== "saved") return null;
   const result = await saveRevision(queue.version());
   if (result.ok) return { ok: true, message: result.message };

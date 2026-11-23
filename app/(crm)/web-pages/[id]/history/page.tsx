@@ -12,8 +12,10 @@ import { RestoreRevisionButton, RollbackPublishButton } from "./history-list";
 export default async function WebPageHistoryPage(props: { params: Promise<{ id: string }> }) {
   const { permissions } = await requireWebPermission();
   const { id } = await props.params;
-  const [page, revisions] = await Promise.all([getWebPage(id), listWebPageRevisions(id)]);
+  // The page first: getWebPage returns null for a non-UUID id, which the revisions RPC would reject with an error.
+  const page = await getWebPage(id);
   if (!page) notFound();
+  const revisions = await listWebPageRevisions(id);
   const canRollback = permissions.canPublish && page.status === "published" && page.previousPublishedRevisionId !== null;
 
   return (
@@ -65,7 +67,7 @@ export default async function WebPageHistoryPage(props: { params: Promise<{ id: 
                   >
                     Ver
                   </a>
-                  {permissions.canPublish && (
+                  {permissions.canPublish && page.status !== "archived" && (
                     <RestoreRevisionButton pageId={page.id} revisionId={revision.id} draftVersion={page.draftVersion} createdAt={revision.createdAt} />
                   )}
                 </div>

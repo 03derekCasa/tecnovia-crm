@@ -44,6 +44,7 @@ const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";
 /** Same text as the restore RPC (migration 0022) raises for a revision of another page. */
 const REVISION_NOT_OF_PAGE_MESSAGE = "La versión no pertenece a esta landing.";
 const REVISION_INVALID_MESSAGE = "Esta versión no se puede restaurar porque su contenido ya no es válido.";
+const PREVIOUS_PUBLISHED_INVALID_MESSAGE = "La versión publicada anterior no es válida y no se puede volver a ella.";
 
 /** Publish refusal carrying the blocking issues, so the editor can point at the offending sections. */
 export type PublishWebPageResult =
@@ -275,6 +276,14 @@ export async function rollbackPublishAction(id: string): Promise<ActionResult> {
   try {
     const page = await getWebPage(id);
     if (!page) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
+    // The public page 404s on a document that fails the schema, so never roll back to one. Without a previous
+    // revision the RPC raises its own message.
+    if (page.previousPublishedRevisionId) {
+      const previous = await getWebPageRevision(page.previousPublishedRevisionId);
+      if (!previous || previous.pageId !== id || !webDocumentSchema.safeParse(previous.document).success) {
+        return { ok: false, message: PREVIOUS_PUBLISHED_INVALID_MESSAGE };
+      }
+    }
     await rollbackWebPagePublish(id);
     revalidateWebPage(id, page.slug);
     return { ok: true, message: "Landing devuelta a la versión publicada anterior" };

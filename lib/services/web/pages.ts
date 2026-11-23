@@ -247,27 +247,36 @@ export async function listWebPageRevisions(pageId: string): Promise<WebPageRevis
   }));
 }
 
-/** One revision with its stored document (unvalidated JSON), read through RLS; null when missing or not visible. */
+/** One revision with its stored document (unvalidated JSON), read through RLS; null when missing or not visible.
+ * companyName is the trade name snapshotted on publish (migration 0018); null for saved and restored revisions. */
 export async function getWebPageRevision(revisionId: string): Promise<{
   id: string;
   pageId: string;
   document: unknown;
   template: TemplateKey;
   palette: PaletteKey;
+  companyName: string | null;
 } | null> {
   await requireWebPermission();
   if (!isUuid(revisionId)) return null;
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("web_page_revisions")
-    .select("id, page_id, document, template, palette")
+    .select("id, page_id, document, template, palette, company_name")
     .eq("id", revisionId)
     .abortSignal(AbortSignal.timeout(QUERY_TIMEOUT_MS))
     .maybeSingle();
   if (error) throw new Error(dbErrorMessage(error));
   if (!data) return null;
-  const { page_id, ...row } = data as { id: string; page_id: string; document: unknown; template: TemplateKey; palette: PaletteKey };
-  return { ...row, pageId: page_id };
+  const { page_id, company_name, ...row } = data as {
+    id: string;
+    page_id: string;
+    document: unknown;
+    template: TemplateKey;
+    palette: PaletteKey;
+    company_name: string | null;
+  };
+  return { ...row, pageId: page_id, companyName: company_name };
 }
 
 /** Snapshots the draft at expectedVersion as a `saved` revision; returns its id. */
@@ -314,7 +323,7 @@ export async function rollbackWebPagePublish(id: string): Promise<string> {
   return data as string;
 }
 
-/** Who changed the page last and when; null when the page or its last editor is unknown. */
+/** Who changed the draft last and when; null when the page or its last editor is unknown. */
 export async function getWebPageLastChange(id: string): Promise<{ authorName: string; updatedAt: string } | null> {
   await requireWebPermission();
   const supabase = await createServerSupabaseClient();

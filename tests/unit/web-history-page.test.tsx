@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { WebPageDetail, WebPageRevision } from "@/lib/services/web/pages";
+import { listWebPageRevisions, type WebPageDetail, type WebPageRevision } from "@/lib/services/web/pages";
 
 vi.mock("server-only", () => ({}));
 
@@ -61,6 +61,7 @@ const asRole = (role: "ADMIN" | "EMPLOYEE") =>
   requireUser.mockResolvedValue({ user: { id: "u1" }, profile: { id: "u1", role, can_manage_web: true } });
 
 beforeEach(() => {
+  vi.clearAllMocks();
   state.page = { ...basePage };
   state.revisions = revisions.map((r) => ({ ...r }));
   asRole("ADMIN");
@@ -131,5 +132,16 @@ describe("web history page", () => {
   it("is not found for a missing page", async () => {
     state.page = null;
     await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
+  });
+
+  it("does not list revisions of a missing page, so a non-UUID id is not found instead of failing", async () => {
+    state.page = null;
+    await expect(render()).rejects.toThrow("NEXT_NOT_FOUND");
+    expect(listWebPageRevisions).not.toHaveBeenCalled();
+  });
+
+  it("hides restore on an archived page", async () => {
+    state.page = { ...basePage, status: "archived" };
+    expect(buttons(await render())).not.toContain("Restaurar en el borrador");
   });
 });

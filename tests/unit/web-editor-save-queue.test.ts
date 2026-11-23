@@ -113,6 +113,25 @@ describe("createSaveQueue", () => {
     expect(save).toHaveBeenCalledTimes(1);
   });
 
+  it.each([
+    ["succeeds", ok(2)],
+    ["fails", { ok: false, message: "No se pudo guardar el borrador." } as Result],
+  ])("keeps a conflict reported from outside while a save in flight %s", async (_, result) => {
+    const { save, calls, states, messages, queue } = setup();
+    const message = "Ana López ha modificado esta landing a las 10:05. Recarga para ver los cambios.";
+    queue.schedule("a");
+    await vi.advanceTimersByTimeAsync(2000);
+    queue.conflict(message);
+    calls[0]!.resolve(result);
+    await vi.advanceTimersByTimeAsync(0);
+    expect(states.at(-1)).toBe("conflict");
+    expect(messages.at(-1)).toBe(message);
+    await expect(queue.flush()).resolves.toBe("conflict");
+    queue.schedule("b");
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(save).toHaveBeenCalledTimes(1);
+  });
+
   it("treats the generic conflict text without the flag as an ordinary error", async () => {
     const { states, calls, queue } = setup();
     queue.schedule("a");
@@ -200,13 +219,14 @@ describe("saveVersion", () => {
     expect(saveRevision).toHaveBeenCalledWith(5);
   });
 
-  it("does not save the version when the pending changes fail to save", async () => {
-    const { calls, queue } = setup();
+  it("does not save the version when the pending changes fail to save, leaving the error to the status line", async () => {
+    const { calls, states, queue } = setup();
     const saveRevision = vi.fn(async (_version: number) => saved);
     queue.schedule("a");
     const result = saveVersion(queue, saveRevision);
     calls[0]!.resolve({ ok: false, message: "Portada · Título: obligatorio." });
-    await expect(result).resolves.toEqual({ ok: false, message: "Portada · Título: obligatorio." });
+    await expect(result).resolves.toBeNull();
+    expect(states.at(-1)).toEqual({ error: "Portada · Título: obligatorio." });
     expect(saveRevision).not.toHaveBeenCalled();
   });
 

@@ -645,6 +645,51 @@ describe("rollbackPublishAction", () => {
     expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
   });
 
+  const PREVIOUS_ID = "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d";
+  const withPrevious = () => ({ ...pageRow({}), status: "published", previous_published_revision_id: PREVIOUS_ID });
+  const previousRevision = (document: unknown) => ({
+    id: PREVIOUS_ID,
+    page_id: PAGE_ID,
+    document,
+    template: "services",
+    palette: "natural_earth",
+    company_name: null,
+  });
+
+  it("rolls back to a previous published revision whose document is valid", async () => {
+    asAdmin();
+    pageResult.data = withPrevious();
+    revisionResult.data = previousRevision(servicesDocument(validMeta));
+    rpcResult.data = PREVIOUS_ID;
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({ ok: true, message: "Landing devuelta a la versión publicada anterior" });
+    expect(rpc).toHaveBeenCalledWith("rollback_web_page_publish", { p_page_id: PAGE_ID });
+  });
+
+  it("refuses when the previous published revision no longer passes the document schema", async () => {
+    asAdmin();
+    pageResult.data = withPrevious();
+    revisionResult.data = previousRevision({ schemaVersion: 1, meta: validMeta, sections: [{ type: "unknown" }] });
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({
+      ok: false,
+      message: "La versión publicada anterior no es válida y no se puede volver a ella.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+    expect(revalidatePath).not.toHaveBeenCalled();
+  });
+
+  it("refuses when the previous published revision cannot be read", async () => {
+    asAdmin();
+    pageResult.data = withPrevious();
+    const result = await rollbackPublishAction(PAGE_ID);
+    expect(result).toEqual({
+      ok: false,
+      message: "La versión publicada anterior no es válida y no se puede volver a ella.",
+    });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
   it("passes the RPC error through", async () => {
     asAdmin();
     pageResult.data = pageRow({});
