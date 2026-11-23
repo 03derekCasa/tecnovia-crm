@@ -62,3 +62,22 @@ export async function updateRequestStatus(id: string, status: RequestStatus, not
   if (error) throw error;
   return data;
 }
+
+export function requestOriginLabel(source: string): string {
+  if (source === "public_form") return "Formulario web";
+  if (source === "landing") return "Landing";
+  return source;
+}
+
+export async function getRequestLandingOrigin(pageId: string): Promise<{ publicName: string; slug: string } | null> {
+  await requireAdmin();
+  const supabase = await createServerSupabaseClient();
+  const { data, error } = await supabase
+    .from("web_pages")
+    .select("public_name, slug")
+    .eq("id", pageId)
+    .abortSignal(AbortSignal.timeout(5000))
+    .maybeSingle();
+  if (error || !data) return null;
+  return { publicName: data.public_name, slug: data.slug };
+}
