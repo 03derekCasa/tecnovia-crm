@@ -36,7 +36,8 @@ function mapImageField(
   const desktop = fn({ ...base, ratio, media: image.media, crop: image.crop ?? null, alt: image.alt });
   if (desktop) next = { ...next, media: desktop.media, crop: desktop.crop };
   if (image.mobileMedia) {
-    // Templates without a mobile slot still show a stored mobile image, inside the desktop frame.
+    // Descriptors without a mobile slot still visit a stored mobile image (inside the desktop frame): template
+    // switches drop those, but documentUploadRefs walks every document with the services descriptors.
     const mobile = fn({
       ...base,
       label: `${base.label} (móvil)`,
