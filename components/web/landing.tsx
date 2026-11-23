@@ -2,7 +2,7 @@ import { clsx } from "clsx";
 import type { CSSProperties, JSX } from "react";
 import { sectionAnchors, type WebDocument } from "@/lib/web/document";
 import { bebasFont, interFont } from "@/lib/web/fonts";
-import type { MediaResolver } from "@/lib/web/media";
+import type { MediaResolver } from "@/lib/web/media/resolver";
 import { PALETTES, paletteCssVars, type PaletteKey } from "@/lib/web/palettes";
 import type { TemplateKey } from "@/lib/web/templates";
 import { CampaignTemplate } from "./templates/campaign";

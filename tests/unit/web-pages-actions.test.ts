@@ -51,8 +51,8 @@ const CONFLICT = "Otra persona ha modificado esta landing. Recarga para ver los 
 const validMeta = {
   seoTitle: "Reformas Primavera",
   seoDescription: "Reformas integrales en primavera",
-  ogImage: null,
-  favicon: null,
+  ogImage: { media: null, crop: null },
+  favicon: { media: null, crop: null },
   privacyUrl: "https://example.com/privacidad",
 };
 const pageRow = (draftDocument: unknown) => ({
@@ -412,6 +412,7 @@ describe("changeDesignAction", () => {
     rpcResult.data = 5;
     const document = productDraft();
     const result = await changeDesignAction(PAGE_ID, 4, { template: "product", palette: "corporate_blue", document });
+    // No uploaded images to reframe: the editor keeps its document.
     expect(result).toEqual({ ok: true, message: "Diseño actualizado", data: { version: 5 } });
     expect(rpc).toHaveBeenCalledWith("change_web_page_design", {
       p_page_id: PAGE_ID,

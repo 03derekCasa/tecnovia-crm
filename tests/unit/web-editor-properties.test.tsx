@@ -1,7 +1,12 @@
 import { renderToStaticMarkup } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/app/(crm)/web-pages/media-actions", () => ({}));
+
 import { DesignDialog, TemplateChangeConfirmation, templateChangeNotes } from "@/app/(crm)/web-pages/[id]/edit/design-dialog";
 import { PropertiesPanel } from "@/app/(crm)/web-pages/[id]/edit/properties-panel";
+import { PageMediaContext } from "@/app/(crm)/web-pages/[id]/media-picker";
 import { demoDocument } from "@/lib/web/demo-content";
 import { sectionSchema, type Section, type SectionType, type WebDocument } from "@/lib/web/document";
 import {
@@ -14,6 +19,7 @@ import {
   moveItem,
   removeItem,
   setField,
+  setImage,
   UNSAFE_LINK_MESSAGE,
   withSection,
 } from "@/lib/web/editor/field-edit";
@@ -30,7 +36,8 @@ function sectionOf<T extends SectionType>(doc: WebDocument, type: T): Extract<Se
   return section as Extract<Section, { type: T }>;
 }
 
-const field = (type: SectionType, key: string): FieldDescriptor => SECTION_FIELDS[type].find((f) => f.key === key)!;
+const field = (type: SectionType, key: string): FieldDescriptor =>
+  SECTION_FIELDS.services[type].find((f) => f.key === key)!;
 
 const expectValid = (section: Section) => {
   const parsed = sectionSchema.safeParse(section);
@@ -38,7 +45,11 @@ const expectValid = (section: Section) => {
 };
 
 const panel = (doc: WebDocument, section: Section | null, template: TemplateKey = "services", disabled = false) =>
-  renderToStaticMarkup(<PropertiesPanel template={template} document={doc} section={section} disabled={disabled} onChange={noop} />);
+  renderToStaticMarkup(
+    <PageMediaContext value={{ pageId: "page-1", items: [], error: null, add: noop }}>
+      <PropertiesPanel template={template} document={doc} section={section} disabled={disabled} onChange={noop} />
+    </PageMediaContext>,
+  );
 
 /** Attributes of the <button> whose aria-label or visible text is `name`, or undefined. */
 function button(html: string, name: string): string | undefined {
@@ -84,11 +95,11 @@ describe("properties panel", () => {
     expect(html).toContain("Botón principal");
     expect(controlId(html, "Texto del enlace")).toBeTruthy();
     expect(controlId(html, "Destino")).toBeTruthy();
-    // Image: read-only thumbnail, alt text with counter, and the note.
+    // Image: thumbnail, alt text with counter and the image controls (web-editor-media.test.tsx).
     expect(html).toContain(`src="/web-demo/services-hero.svg"`);
     expect(controlId(html, "Texto alternativo")).toBeTruthy();
     expect(html).toContain(`${hero.image.alt.length}/300`);
-    expect(html).toContain("Podrás cambiar la imagen en la siguiente versión.");
+    expect(button(html, "Cambiar imagen")).toBeDefined();
   });
 
   it("offers existing section anchors as destinations", () => {
@@ -227,6 +238,36 @@ describe("field edits", () => {
     const gallery = sectionOf(galleryDoc, "gallery");
     const image = (addItem(removeItem(gallery, ["items"], 0), ["items"], field("gallery", "items")) as typeof gallery).items.at(-1);
     expect(image).toEqual({ media: null, alt: "" });
+  });
+
+  it("sets desktop and mobile images immutably, keeping the alt text", () => {
+    const campaign = demoDocument("campaign", "Acme");
+    const before = structuredClone(campaign);
+    const hero = sectionOf(campaign, "hero");
+    const media = { source: "upload" as const, id: crypto.randomUUID(), variant: "16x9-0123456789abcd", widths: [640] };
+    const crop = { x: 0, y: 0.1, width: 1, height: 0.8 };
+    const desktop = setImage(campaign, hero.id, ["image"], { media, crop }, "desktop");
+    expect(sectionOf(desktop, "hero").image).toEqual({ ...hero.image, media, crop });
+    expect(campaign).toEqual(before);
+    // Only the edited section is copied.
+    expect(desktop.sections.filter((s, i) => s !== campaign.sections[i]).map((s) => s.type)).toEqual(["hero"]);
+
+    const mobileMedia = { ...media, variant: "4x5-0123456789abcd" };
+    const mobile = setImage(desktop, hero.id, ["image"], { media: mobileMedia }, "mobile");
+    expect(sectionOf(mobile, "hero").image).toEqual({ ...hero.image, media, crop, mobileMedia, mobileCrop: null });
+    const noMobile = setImage(mobile, hero.id, ["image"], { media: null }, "mobile");
+    expect(sectionOf(noMobile, "hero").image).toMatchObject({ media, mobileMedia: null, mobileCrop: null });
+    expect(sectionOf(mobile, "hero").image.mobileMedia).toEqual(mobileMedia);
+    expectValid(sectionOf(noMobile, "hero"));
+
+    // An absent optional image is created with an empty alt text.
+    const services = demoDocument("services", "Acme");
+    const cards = sectionOf(services, "cards");
+    const bare = withSection(services, { ...cards, items: cards.items.map(({ title, text }) => ({ title, text })) });
+    const card = setImage(bare, cards.id, ["items", 1, "image"], { media, crop: null }, "desktop");
+    expect(sectionOf(card, "cards").items[1]!.image).toEqual({ media, crop: null, alt: "" });
+    expectValid(sectionOf(card, "cards"));
+    expect(() => setImage(services, crypto.randomUUID(), ["image"], { media }, "desktop")).toThrow();
   });
 
   it("removes and moves items", () => {

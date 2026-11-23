@@ -1,4 +1,13 @@
-import { isSafeHref, sectionSchema, type LinkField, type Section, type WebDocument } from "../document";
+import {
+  isSafeHref,
+  sectionSchema,
+  type ImageField,
+  type LinkField,
+  type MediaRef,
+  type Section,
+  type WebDocument,
+} from "../document";
+import type { Crop } from "../media/variants";
 import type { FieldDescriptor } from "./fields";
 
 // Edits of the properties panel. Every function returns a new section (only the objects on the path are copied) and
@@ -135,4 +144,24 @@ export function activeDraft(draft: LinkDraft | null, href: string): string | nul
 /** The document with `section` replacing the section with the same id. */
 export function withSection(doc: WebDocument, section: Section): WebDocument {
   return { ...doc, sections: doc.sections.map((s) => (s.id === section.id ? section : s)) };
+}
+
+/** The document with the desktop or mobile image (and its crop) at `path` of a section replaced. The alt text and the
+ * other viewport's image are kept; an absent optional image is created with an empty alt text. */
+export function setImage(
+  doc: WebDocument,
+  sectionId: string,
+  path: FieldPath,
+  value: { media: MediaRef | null; crop?: Crop | null },
+  slot: "desktop" | "mobile",
+): WebDocument {
+  const section = doc.sections.find((s) => s.id === sectionId);
+  if (!section) throw new Error("La sección no existe.");
+  const current = (valueAt(section, path) as ImageField | undefined) ?? { media: null, alt: "" };
+  const crop = value.crop ?? null;
+  const image: ImageField =
+    slot === "desktop"
+      ? { ...current, media: value.media, crop }
+      : { ...current, mobileMedia: value.media, mobileCrop: crop };
+  return withSection(doc, setField(section, path, image));
 }

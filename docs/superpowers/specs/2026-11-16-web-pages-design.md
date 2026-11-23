@@ -165,8 +165,9 @@ typed per section type: plain strings with length limits, link objects, media re
 mobile media ref). No HTML anywhere: text is rendered as text.
 
 Storage: private bucket `web-media` for originals and draft variants (signed URLs in the editor). On publish the
-variants referenced by the snapshot are copied to public bucket `web-public/<revision>/...`; the public page only
-links there.
+variants referenced by the snapshot are copied to public bucket `web-public/<pageId>/<mediaId>/<variantKey>-<width>.webp`
+(the Open Graph image also as `<variantKey>-1200.jpg`). Keys are content-addressed, so files are immutable and a
+rollback needs no per-revision folders; the public page only links there.
 
 ## 11. Server contracts (server actions + RPCs)
 
@@ -192,7 +193,7 @@ links there.
 
 Public route renders server-side from the snapshot (static, revalidated on publish). One H1 (hero title) by
 construction; heading levels fixed per section type. `generateMetadata`: title, description, canonical
-(`<site url>/p/<slug>`), Open Graph and social image, favicon (page media or company logo). `app/sitemap.ts`
+(`<site url>/p/<slug>`), Open Graph and social image, favicon (page media; otherwise the app icon, company logo fallback deferred). `app/sitemap.ts`
 lists published pages. Preview route is `noindex` and requires the token. Unpublished or archived slugs return 404.
 Old published snapshots stay for rollback.
 
@@ -246,7 +247,7 @@ the main session (desktop, tablet, mobile) in place of an automated E2E suite.
    template change is confirmed and clears the undo stack. Autosave only updates `draft_document`; revisions are
    created only by "Guardar versión", publish and restore.
 6. **Media lifecycle.** Media rows and files stay while the page exists (pages are archived, never hard-deleted in
-   the MVP); public copies under `web-public/<revision>/` stay for rollback. Storage is accessed server-side with
+   the MVP); public copies in `web-public` are content-addressed and stay for rollback. Storage is accessed server-side with
    the service-role client, as payroll and avatars do; `web-media` is private, `web-public` is public-read.
    `sharp` is a new dependency (prebuilt binaries for Windows and Vercel).
 7. **Versioned writes.** `saveDraft`, `restoreRevision`, `changeTemplate` and `changePalette` all take

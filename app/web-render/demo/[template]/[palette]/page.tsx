@@ -1,7 +1,7 @@
 import { notFound } from "next/navigation";
 import { Landing } from "@/components/web/landing";
 import { demoDocument } from "@/lib/web/demo-content";
-import { demoMediaResolver } from "@/lib/web/media";
+import { demoMediaResolver } from "@/lib/web/media/resolver";
 import { PALETTE_KEYS, type PaletteKey } from "@/lib/web/palettes";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
 

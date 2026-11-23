@@ -1,10 +1,20 @@
 "use client";
 
 import { createContext, useContext, useState, type ReactNode } from "react";
+import type { WebDocument } from "@/lib/web/document";
 
-export type SettingsFields = { seoTitle: string; seoDescription: string; privacyUrl: string; slug: string };
+type Meta = WebDocument["meta"];
 
-/** True when any settings field differs from the saved value. */
+export type SettingsFields = {
+  seoTitle: string;
+  seoDescription: string;
+  privacyUrl: string;
+  slug: string;
+  ogImage: Meta["ogImage"];
+  favicon: Meta["favicon"];
+};
+
+/** True when any settings field differs from the saved value (an image counts as changed once it is replaced). */
 export function isSettingsDirty(saved: SettingsFields, current: SettingsFields): boolean {
   return (Object.keys(saved) as (keyof SettingsFields)[]).some((key) => saved[key] !== current[key]);
 }

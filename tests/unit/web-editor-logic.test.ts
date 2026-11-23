@@ -477,6 +477,35 @@ describe("template switch", () => {
     expect(switchTemplate(source, "services", "product", "Acme").prunedLinks).toBe(2);
   });
 
+  it("campaign -> services drops the hero mobile image the target cannot show", () => {
+    const source = demoDocument("campaign", "Acme");
+    const hero = byType(source, "hero");
+    const crop = { x: 0, y: 0, width: 0.5, height: 1 };
+    const withCrop: WebDocument = {
+      ...source,
+      sections: source.sections.map((s) =>
+        s.type === "hero" ? { ...s, image: { ...s.image, mobileCrop: crop } } : s,
+      ),
+    };
+    expect(hero.type === "hero" && hero.image.mobileMedia).toBeTruthy();
+    const { document } = switchTemplate(withCrop, "campaign", "services", "Acme");
+    const switched = byType(document, "hero");
+    expect(switched.type === "hero" && switched.image).toEqual({
+      media: hero.type === "hero" ? hero.image.media : null,
+      alt: hero.type === "hero" ? hero.image.alt : "",
+    });
+    expectValid("services", document);
+  });
+
+  it("services -> campaign keeps the desktop image and adds no mobile image", () => {
+    const source = demoDocument("services", "Acme");
+    const hero = byType(source, "hero");
+    const { document } = switchTemplate(source, "services", "campaign", "Acme");
+    const switched = byType(document, "hero");
+    expect(switched.type === "hero" && switched.image).toEqual(hero.type === "hero" && hero.image);
+    expect(switched.type === "hero" && switched.image).not.toHaveProperty("mobileMedia");
+  });
+
   it("every pair of templates produces a valid document", () => {
     for (const from of TEMPLATE_KEYS) {
       for (const to of TEMPLATE_KEYS) {

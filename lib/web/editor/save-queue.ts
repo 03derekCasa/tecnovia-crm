@@ -11,6 +11,8 @@ import type { EditorSnapshot } from "./history";
 export type SaveState = "saved" | "dirty" | "saving" | { error: string } | "conflict";
 
 type SaveResult = ActionResult<{ version: number }>;
+/** The server returns the document when it reframed uploaded images while saving it. */
+type DocumentSaveResult = ActionResult<{ version: number; document?: WebDocument }>;
 export type SaveFn<T> = (snapshot: T, version: number) => Promise<SaveResult>;
 
 export type SaveQueue<T> = {
@@ -114,21 +116,28 @@ export function createSaveQueue<T>(
 type DesignInput = { template: TemplateKey; palette: PaletteKey; document: WebDocument };
 
 /** Save function of the editor: a draft save while template and palette are the saved ones, else a design change
- * (so undoing a palette change persists it too). */
+ * (so undoing a palette change persists it too). When the server reframed images while saving, the document it
+ * stored is handed to `onReframed` with the document that was sent. */
 export function createSnapshotSave(
   actions: {
-    saveDraft: (version: number, document: WebDocument) => Promise<SaveResult>;
-    changeDesign: (version: number, input: DesignInput) => Promise<SaveResult>;
+    saveDraft: (version: number, document: WebDocument) => Promise<DocumentSaveResult>;
+    changeDesign: (version: number, input: DesignInput) => Promise<DocumentSaveResult>;
   },
   saved: { template: TemplateKey; palette: PaletteKey },
   currentTemplate: () => TemplateKey,
+  onReframed: (sent: WebDocument, saved: WebDocument) => void,
 ): SaveFn<EditorSnapshot> {
   let design = saved;
-  return async ({ document, palette }, version) => {
+  const save = async (document: WebDocument, palette: PaletteKey, version: number) => {
     const template = currentTemplate();
     if (template === design.template && palette === design.palette) return actions.saveDraft(version, document);
     const result = await actions.changeDesign(version, { template, palette, document });
     if (result.ok) design = { template, palette };
+    return result;
+  };
+  return async ({ document, palette }, version) => {
+    const result = await save(document, palette, version);
+    if (result.ok && result.data?.document) onReframed(document, result.data.document);
     return result;
   };
 }

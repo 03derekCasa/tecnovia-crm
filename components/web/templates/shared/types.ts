@@ -1,5 +1,5 @@
 import type { Section, SectionType } from "@/lib/web/document";
-import type { MediaResolver } from "@/lib/web/media";
+import type { MediaResolver } from "@/lib/web/media/resolver";
 
 // What every section of every template needs besides its own content.
 export type RenderContext = {

@@ -10,7 +10,7 @@ import {
   type Section,
   type WebDocument,
 } from "@/lib/web/document";
-import { documentIssueMessage, SECTION_FIELDS, type FieldDescriptor } from "@/lib/web/editor/fields";
+import { documentIssueMessage, META_IMAGE_FIELDS, SECTION_FIELDS, type FieldDescriptor } from "@/lib/web/editor/fields";
 import { TEMPLATE_KEYS, type TemplateKey } from "@/lib/web/templates";
 
 type Path = (string | number)[];
@@ -87,23 +87,74 @@ describe("section field descriptors", () => {
   for (const template of TEMPLATE_KEYS) {
     for (const section of demoDocument(template, "Acme").sections) {
       it(`${template}: ${section.type} descriptors match the schema`, () => {
-        const fields = SECTION_FIELDS[section.type];
+        const fields = SECTION_FIELDS[template][section.type];
         for (const field of fields) checkDescriptor(section, field, []);
       });
     }
   }
 
   it("describes every editable field of every section type", () => {
-    for (const [type, fields] of Object.entries(SECTION_FIELDS) as [Section["type"], FieldDescriptor[]][]) {
-      const shape = schemaOf(type).shape as Record<string, z.ZodType>;
-      const keys = Object.keys(shape).filter((key) => !NOT_DESCRIBED.has(key));
-      expect(fields.map((f) => f.key).sort(), type).toEqual(keys.sort());
-      for (const field of fields) {
-        if (field.kind !== "items") continue;
-        const expected = elementKeys(shape[field.key]!).sort();
-        expect(field.itemFields?.map((f) => f.key).sort(), `${type}.${field.key}`).toEqual(expected);
+    for (const template of TEMPLATE_KEYS) {
+      for (const [type, fields] of Object.entries(SECTION_FIELDS[template]) as [Section["type"], FieldDescriptor[]][]) {
+        const shape = schemaOf(type).shape as Record<string, z.ZodType>;
+        const keys = Object.keys(shape).filter((key) => !NOT_DESCRIBED.has(key));
+        expect(fields.map((f) => f.key).sort(), type).toEqual(keys.sort());
+        for (const field of fields) {
+          if (field.kind !== "items") continue;
+          const expected = elementKeys(shape[field.key]!).sort();
+          expect(field.itemFields?.map((f) => f.key).sort(), `${type}.${field.key}`).toEqual(expected);
+        }
       }
     }
+  });
+});
+
+describe("image slot ratios", () => {
+  type SlotRatio = { where: string; ratio?: string; mobileRatio?: string };
+  // Every image descriptor below `fields`, as "type.key" (list items joined with their list key).
+  function imageRatios(fields: FieldDescriptor[], prefix: string): SlotRatio[] {
+    return fields.flatMap((field) => {
+      const where = field.key === "" ? prefix : `${prefix}.${field.key}`;
+      if (field.kind === "items") return imageRatios(field.itemFields ?? [], where);
+      return field.kind === "image" ? [{ where, ratio: field.ratio, mobileRatio: field.mobileRatio }] : [];
+    });
+  }
+  const ratios = (template: TemplateKey, type: Section["type"]) =>
+    imageRatios(SECTION_FIELDS[template][type], type).map(({ where, ratio, mobileRatio }) =>
+      mobileRatio ? `${where}=${ratio}/${mobileRatio}` : `${where}=${ratio}`,
+    );
+
+  it("gives every image the ratio its template renders", () => {
+    expect(ratios("services", "hero")).toEqual(["hero.image=4x3"]);
+    expect(ratios("services", "cards")).toEqual(["cards.items.image=4x3"]);
+    expect(ratios("services", "testimonials")).toEqual(["testimonials.items.image=1x1"]);
+    expect(ratios("product", "hero")).toEqual(["hero.image=16x9"]);
+    expect(ratios("product", "cards")).toEqual(["cards.items.image=1x1"]);
+    expect(ratios("product", "gallery")).toEqual(["gallery.items=1x1"]);
+    expect(ratios("campaign", "hero")).toEqual(["hero.image=16x9/4x5"]);
+    expect(ratios("campaign", "cards")).toEqual(["cards.items.image=4x5"]);
+    expect(ratios("campaign", "gallery")).toEqual(["gallery.items=4x5"]);
+    expect(ratios("campaign", "testimonials")).toEqual(["testimonials.items.image=1x1"]);
+  });
+
+  it("has a ratio on every image and a mobile ratio only on the campaign hero", () => {
+    for (const template of TEMPLATE_KEYS) {
+      for (const [type, fields] of Object.entries(SECTION_FIELDS[template]) as [Section["type"], FieldDescriptor[]][]) {
+        for (const { where, ratio, mobileRatio } of imageRatios(fields, type)) {
+          expect(ratio, `${template}: ${where}`).toBeDefined();
+          expect(mobileRatio !== undefined, `${template}: ${where} mobile`).toBe(template === "campaign" && type === "hero");
+        }
+      }
+    }
+  });
+
+  it("describes the social image and favicon of the page settings", () => {
+    expect(META_IMAGE_FIELDS.map(({ key, kind, ratio, optional }) => ({ key, kind, ratio, optional }))).toEqual([
+      { key: "ogImage", kind: "image", ratio: "1.91x1", optional: true },
+      { key: "favicon", kind: "image", ratio: "1x1", optional: true },
+    ]);
+    const meta = demoDocument("services", "Acme").meta;
+    for (const field of META_IMAGE_FIELDS) expect(meta).toHaveProperty(field.key);
   });
 });
 
@@ -160,6 +211,14 @@ describe("documentIssueMessage", () => {
     expect(message(longTitle("stats"), "product")).toBe("Cifras · Título: máximo 120 caracteres.");
   });
 
+  it("reports a meta image crop outside the image with the crop message", () => {
+    const crop = { x: 0.5, y: 0, width: 0.6, height: 1 };
+    const input = { ...doc(), meta: { ...doc().meta, ogImage: { media: null, crop } } };
+    const parsed = webDocumentSchema.safeParse(input);
+    expect(parsed.error?.issues[0]?.path).toEqual(["meta", "ogImage", "crop"]);
+    expect(message(input)).toBe("El encuadre se sale de la imagen");
+  });
+
   it("falls back to a Spanish message when the path cannot be mapped", () => {
     expect(message({ ...doc(), sections: "nope" })).toBe("El contenido de la landing no es válido.");
     expect(message(null)).toBe("El contenido de la landing no es válido.");
@@ -201,8 +260,8 @@ describe("link descriptors", () => {
   it("every described link is one mapSectionLinks reaches", () => {
     for (const template of TEMPLATE_KEYS) {
       for (const demo of demoDocument(template, "Acme").sections) {
-        const section = withEveryLink(demo, SECTION_FIELDS[demo.type]) as Section;
-        const described = describedLinks(section, SECTION_FIELDS[section.type]);
+        const section = withEveryLink(demo, SECTION_FIELDS[template][demo.type]) as Section;
+        const described = describedLinks(section, SECTION_FIELDS[template][section.type]);
         expect(described, `${template}: ${section.type}`).toEqual(sectionLinks(section));
       }
     }

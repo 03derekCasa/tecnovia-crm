@@ -9,14 +9,23 @@ import { Card } from "@/components/ui/card";
 import { validationFailure } from "@/lib/sales/errors";
 import { webPageSettingsSchema } from "@/lib/validations/web";
 import type { WebDocument } from "@/lib/web/document";
+import { META_IMAGE_FIELDS } from "@/lib/web/editor/fields";
 import { updateWebPageSettingsAction } from "../actions";
 import { TextField } from "../text-field";
+import { ImagePicker } from "./edit/image-picker";
+import { PageMediaProvider } from "./media-picker";
 import { isSettingsDirty, useUnsavedSettings, type SettingsFields } from "./unsaved-settings";
 
 type Meta = WebDocument["meta"];
 
 // Invalid stored meta arrives as null: start empty so the user can save valid values.
-const EMPTY_META: Meta = { seoTitle: "", seoDescription: "", ogImage: null, favicon: null, privacyUrl: "" };
+const EMPTY_META: Meta = {
+  seoTitle: "",
+  seoDescription: "",
+  ogImage: { media: null, crop: null },
+  favicon: { media: null, crop: null },
+  privacyUrl: "",
+};
 
 export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLocked }: {
   pageId: string;
@@ -32,6 +41,8 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
     seoDescription: current.seoDescription,
     privacyUrl: current.privacyUrl,
     slug,
+    ogImage: current.ogImage,
+    favicon: current.favicon,
   });
   const [fields, setFields] = useState<SettingsFields>(saved);
   const { setDirty } = useUnsavedSettings();
@@ -46,15 +57,13 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
   const [formError, setFormError] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const setField = (field: keyof SettingsFields) => (value: string) => setFields((f) => ({ ...f, [field]: value }));
+  const setField = (field: keyof SettingsFields) => (value: SettingsFields[typeof field]) =>
+    setFields((f) => ({ ...f, [field]: value }));
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    // Images are not edited here: keep whatever the draft already has.
-    const input = {
-      meta: { ...current, seoTitle: fields.seoTitle, seoDescription: fields.seoDescription, privacyUrl: fields.privacyUrl },
-      slug: fields.slug,
-    };
+    const { slug: nextSlug, ...meta } = fields;
+    const input = { meta, slug: nextSlug };
     const parsed = webPageSettingsSchema.safeParse(input);
     if (!parsed.success) {
       const failure = validationFailure(parsed.error);
@@ -100,6 +109,29 @@ export function WebPageSettingsForm({ pageId, draftVersion, meta, slug, slugLock
               onChange={setField("slug")}
             />
           </div>
+        </section>
+        <section className="crm-form-section">
+          <h3 className="crm-form-title">Imágenes de la página</h3>
+          <p className="crm-form-copy">La imagen que se ve al compartir la landing y el icono de la pestaña del navegador.</p>
+          <PageMediaProvider pageId={pageId}>
+            <div className="mt-4 grid gap-4 sm:grid-cols-2">
+              {META_IMAGE_FIELDS.map((field) => {
+                const key = field.key as "ogImage" | "favicon";
+                return (
+                  <fieldset key={key} className="space-y-2">
+                    <legend className="crm-label">{field.label}</legend>
+                    <ImagePicker
+                      ratio={field.ratio!}
+                      value={fields[key]}
+                      removable={field.optional === true}
+                      disabled={pending}
+                      onChange={setField(key)}
+                    />
+                  </fieldset>
+                );
+              })}
+            </div>
+          </PageMediaProvider>
         </section>
         {formError && <p role="alert" className="crm-error mt-4">{formError}</p>}
         <div className="mt-6 flex justify-end border-t border-line-soft pt-5">

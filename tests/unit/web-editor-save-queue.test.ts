@@ -158,12 +158,23 @@ describe("createSnapshotSave", () => {
   const doc = { schemaVersion: 1, meta: {}, sections: [] } as unknown as WebDocument;
   const snapshot = (palette: EditorSnapshot["palette"]): EditorSnapshot => ({ document: doc, palette });
 
+  // The document a save stored after reframing uploaded images.
+  const adapted = { ...doc, sections: [] } as WebDocument;
+  type DocumentResult = ActionResult<{ version: number; document?: WebDocument }>;
+  const reframed = (version: number): DocumentResult => ({ ok: true, message: "", data: { version, document: adapted } });
+
   function setupSave() {
-    const saveDraft = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
-    const changeDesign = vi.fn(async (version: number): Promise<Result> => ok(version + 1));
+    const saveDraft = vi.fn(async (version: number): Promise<DocumentResult> => ok(version + 1));
+    const changeDesign = vi.fn(async (version: number): Promise<DocumentResult> => ok(version + 1));
+    const onReframed = vi.fn();
     let template: "services" | "product" = "services";
-    const save = createSnapshotSave({ saveDraft, changeDesign }, { template: "services", palette: "corporate_blue" }, () => template);
-    return { saveDraft, changeDesign, save, setTemplate: (t: typeof template) => (template = t) };
+    const save = createSnapshotSave(
+      { saveDraft, changeDesign },
+      { template: "services", palette: "corporate_blue" },
+      () => template,
+      onReframed,
+    );
+    return { saveDraft, changeDesign, onReframed, save, setTemplate: (t: typeof template) => (template = t) };
   }
 
   it("saves the draft while the palette is the saved one", async () => {
@@ -193,10 +204,34 @@ describe("createSnapshotSave", () => {
     expect(saveDraft).not.toHaveBeenCalled();
   });
 
-  it("changes the design when the current template differs from the saved one", async () => {
-    const { changeDesign, save, setTemplate } = setupSave();
+  it("changes the design when the current template differs from the saved one and hands over a reframed document", async () => {
+    const { changeDesign, onReframed, save, setTemplate } = setupSave();
     setTemplate("product");
-    await save(snapshot("corporate_blue"), 4);
+    changeDesign.mockResolvedValueOnce(reframed(5));
+    const sent = snapshot("corporate_blue");
+    await save(sent, 4);
     expect(changeDesign).toHaveBeenCalledWith(4, { template: "product", palette: "corporate_blue", document: doc });
+    expect(onReframed).toHaveBeenCalledExactlyOnceWith(sent.document, adapted);
+  });
+
+  it("hands over the document a draft save reframed", async () => {
+    const { saveDraft, onReframed, save } = setupSave();
+    saveDraft.mockResolvedValueOnce(reframed(5));
+    const sent = snapshot("corporate_blue");
+    await save(sent, 4);
+    expect(onReframed).toHaveBeenCalledExactlyOnceWith(sent.document, adapted);
+    // A save that changed nothing hands nothing over.
+    await save(sent, 5);
+    expect(onReframed).toHaveBeenCalledTimes(1);
+  });
+
+  it("hands over nothing for a save without reframing or a failed save", async () => {
+    const { changeDesign, onReframed, save, setTemplate } = setupSave();
+    await save(snapshot("natural_earth"), 4);
+    setTemplate("product");
+    changeDesign.mockResolvedValueOnce({ ok: false, message: "No se pudo cambiar el diseño." });
+    await save(snapshot("natural_earth"), 5);
+    expect(changeDesign).toHaveBeenCalledTimes(2);
+    expect(onReframed).not.toHaveBeenCalled();
   });
 });
