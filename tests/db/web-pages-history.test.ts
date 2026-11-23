@@ -243,16 +243,51 @@ describe("web pages migration 0022: revision history RPCs", () => {
     await expect(list(employee, id)).rejects.toThrow(NO_PERMISSION);
   });
 
-  it("last change returns the last editor and its timestamp", async () => {
-    const id = await createPage();
-    await t.db.query("update public.web_pages set updated_by = $2 where id = $1", [id, admin]);
-    const rows = await t.as(editor, async (tx) =>
-      (await tx.query<{ author_name: string; updated_at: Date }>("select * from public.web_page_last_change($1)", [id]))
-        .rows,
+  const lastChange = async (id: string) =>
+    (
+      await t.as(editor, async (tx) =>
+        (
+          await tx.query<{ author_name: string | null; updated_at: Date }>(
+            "select * from public.web_page_last_change($1)",
+            [id],
+          )
+        ).rows,
+      )
     );
+  const draftUpdatedAt = async (id: string) =>
+    (
+      await t.db.query<{ draft_updated_at: Date }>("select draft_updated_at from public.web_pages where id = $1", [id])
+    ).rows[0]!.draft_updated_at;
+
+  it("last change names the creator right after the page is created", async () => {
+    const id = await createPage();
+    const rows = await lastChange(id);
     expect(rows).toHaveLength(1);
-    expect(rows[0]!.author_name).toBe("Ana Admin");
+    expect(rows[0]!.author_name).toBe("web@test.dev");
+    expect(rows[0]!.updated_at).toEqual(await draftUpdatedAt(id));
     expect(rows[0]!.updated_at).toBeInstanceOf(Date);
+  });
+
+  it("last change keeps the draft author through publish, preview link and rollback, and moves on restore", async () => {
+    const id = await createPage();
+    const rev = await save(editor, id);
+    await asSpaced(editor, (tx) =>
+      tx.query("select public.save_web_page_draft($1, 1, $2)", [id, JSON.stringify(DOC_B)]),
+    );
+    const savedAt = await draftUpdatedAt(id);
+    expect((await lastChange(id))[0]).toEqual({ author_name: "web@test.dev", updated_at: savedAt });
+
+    await publish(id, 2);
+    await publish(id, 2);
+    await asSpaced(admin, (tx) => tx.query("select public.create_web_page_preview_token($1)", [id]));
+    await asSpaced(admin, (tx) => tx.query("select public.rollback_web_page_publish($1)", [id]));
+    expect((await page(id)).updated_by).toBe(admin);
+    expect((await lastChange(id))[0]).toEqual({ author_name: "web@test.dev", updated_at: savedAt });
+
+    await restore(admin, id, rev, 2, DOC_A);
+    const [after] = await lastChange(id);
+    expect(after!.author_name).toBe("Ana Admin");
+    expect(after!.updated_at.getTime()).toBeGreaterThan(savedAt.getTime());
   });
 
   it("anon cannot execute any of the functions", async () => {

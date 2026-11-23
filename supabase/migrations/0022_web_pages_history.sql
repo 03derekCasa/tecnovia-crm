@@ -7,6 +7,42 @@
 -- Spec: docs/superpowers/specs/2026-11-16-web-pages-design.md (sections 9, 11, 16)
 -- =====================================================================
 
+-- Who last changed the draft and when. updated_by/updated_at also move on publish, unpublish, preview link and
+-- rollback, so the editor conflict message reads these instead. Kept by a trigger on every draft_version change (and
+-- on insert), so no RPC has to set them.
+alter table public.web_pages
+  add column if not exists draft_updated_by uuid references auth.users(id) on delete set null,
+  add column if not exists draft_updated_at timestamptz;
+
+-- One-time backfill: rows written before this migration take their last known change.
+update public.web_pages
+set draft_updated_at = updated_at, draft_updated_by = updated_by
+where draft_updated_at is null;
+
+create or replace function private.web_pages_set_draft_updated()
+returns trigger
+language plpgsql
+set search_path = ''
+as $$
+begin
+  if tg_op = 'INSERT' then
+    new.draft_updated_by := coalesce(new.draft_updated_by, auth.uid());
+    new.draft_updated_at := coalesce(new.draft_updated_at, now());
+  elsif new.draft_version is distinct from old.draft_version then
+    new.draft_updated_by := auth.uid();
+    new.draft_updated_at := now();
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function private.web_pages_set_draft_updated() from public, anon, authenticated;
+
+drop trigger if exists web_pages_set_draft_updated on public.web_pages;
+create trigger web_pages_set_draft_updated
+  before insert or update on public.web_pages
+  for each row execute function private.web_pages_set_draft_updated();
+
 -- Display name of a profile: "first last", or the email when both names are empty. Internal helper of the security
 -- definer RPCs below (they run as the owner): not executable by API roles.
 create or replace function private.profile_display_name(p_user_id uuid)
@@ -213,7 +249,7 @@ $$;
 revoke execute on function public.list_web_page_revisions(uuid) from public, anon;
 grant execute on function public.list_web_page_revisions(uuid) to authenticated;
 
--- Who touched the page last and when (shown in the editor conflict message).
+-- Who changed the draft last and when (shown in the editor conflict message).
 create or replace function public.web_page_last_change(p_page_id uuid)
 returns table (author_name text, updated_at timestamptz)
 language plpgsql
@@ -228,7 +264,7 @@ begin
   end if;
 
   return query
-  select private.profile_display_name(p.updated_by), p.updated_at
+  select private.profile_display_name(p.draft_updated_by), p.draft_updated_at
   from public.web_pages p
   where p.id = p_page_id;
 end;
