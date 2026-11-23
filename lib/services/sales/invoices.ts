@@ -13,7 +13,7 @@ export type InvoiceListFilters = { q?: string; status?: InvoiceStatus | "RECEIVA
 
 export type InvoiceListRow = Pick<
   Invoice,
-  "id" | "number" | "status" | "customer_name" | "issue_date" | "due_date" | "total" | "amount_due" | "currency"
+  "id" | "number" | "status" | "customer_name" | "issue_date" | "due_date" | "total" | "amount_due" | "currency" | "source"
 >;
 
 export type InvoiceDetail = Invoice & {
@@ -35,7 +35,7 @@ export async function listInvoices({ q, status, from, to }: InvoiceListFilters =
   const supabase = await createServerSupabaseClient();
   let query = supabase
     .from("invoices")
-    .select("id, number, status, customer_name, issue_date, due_date, total, amount_due, currency")
+    .select("id, number, status, customer_name, issue_date, due_date, total, amount_due, currency, source")
     .order("issue_date", { ascending: false })
     .order("number", { ascending: false });
   const term = q?.trim();

@@ -1,6 +1,6 @@
 import "server-only";
 import type { AiConfig } from "@/lib/ai/config";
-import { AUTH_MESSAGE } from "@/lib/ai/daily-sales-agent";
+import { AUTH_MESSAGE, RUN_BUDGET_MS } from "@/lib/ai/daily-sales-agent";
 import {
   EMPTY_EXTRACTION,
   extractInvoice,
@@ -10,7 +10,13 @@ import {
 } from "@/lib/ai/invoice-extraction";
 import { callModelWithDocument } from "@/lib/ai/services/llm";
 import { dbErrorMessage } from "@/lib/sales/errors";
-import { EXTRACTION_FAILED_MESSAGE, IMPORT_PDF_SIZE_MESSAGE, IMPORT_PDF_TYPE_MESSAGE, MAX_IMPORT_PDF_BYTES } from "@/lib/sales/invoice-import";
+import {
+  EXTRACTION_FAILED_MESSAGE,
+  IMPORT_PDF_SIZE_MESSAGE,
+  IMPORT_PDF_TYPE_MESSAGE,
+  MAX_IMPORT_PDF_BYTES,
+  normaliseTaxId,
+} from "@/lib/sales/invoice-import";
 import { isUuid } from "@/lib/sales/params";
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import type { InvoiceImport } from "@/lib/sales/types";
@@ -32,6 +38,8 @@ const STORAGE_MESSAGE = "No se pudo acceder al PDF de la factura.";
 const NOT_FOUND_MESSAGE = "Importación no encontrada.";
 const NOT_PENDING_MESSAGE = "Esta importación ya no está pendiente.";
 const MAX_MATCHES = 5;
+/** Sent to the model instead of the user's file name, which is untrusted text. */
+const MODEL_FILE_NAME = "invoice.pdf";
 
 const IMPORT_COLUMNS =
   "id, status, storage_path, original_name, size_bytes, extraction, model, input_tokens, output_tokens, error, invoice_id, created_by, created_at, decided_by, decided_at";
@@ -112,6 +120,8 @@ export async function startInvoiceImport(fileName: string, size: number): Promis
  * code when the model failed). An upload that is not a PDF discards the import.
  */
 export async function extractInvoiceImport(importId: string, config: AiConfig): Promise<ExtractionOutcome> {
+  // The budget starts here so reading, downloading, the model calls and recording fit in the route's maxDuration.
+  const deadline = Date.now() + RUN_BUDGET_MS;
   await requireSalesPermission("canManageInvoices");
   const supabase = await createServerSupabaseClient();
   const row = await readPendingImport(supabase, importId);
@@ -127,7 +137,7 @@ export async function extractInvoiceImport(importId: string, config: AiConfig): 
     throw new Error(IMPORT_PDF_TYPE_MESSAGE);
   }
 
-  const result = await extractInvoice({ config, callModel: callModelWithDocument, document, fileName: row.original_name });
+  const result = await extractInvoice({ config, callModel: callModelWithDocument, document, fileName: MODEL_FILE_NAME, deadline });
   const { error } = await supabase
     .rpc("record_invoice_import_extraction", {
       p_import_id: importId,
@@ -141,9 +151,6 @@ export async function extractInvoiceImport(importId: string, config: AiConfig): 
   if (error) throw new Error(dbErrorMessage(error));
   return result.ok ? { ok: true, extraction: result.extraction } : { ok: false, message: extractionFailureMessage(result.error) };
 }
-
-/** Upper-cased, without spaces, dots or dashes: "b-12.345 678" and "B12345678" are the same tax id. */
-const normaliseTaxId = (value: string | null) => (value ?? "").replace(/[\s.-]/g, "").toUpperCase();
 
 /** Name words worth searching (3+ characters, at most 4). */
 const nameWords = (name: string) =>

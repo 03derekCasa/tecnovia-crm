@@ -34,14 +34,16 @@ export async function startInvoiceImportAction(file: {
   }
 }
 
-/** Ok even when the model could not read the PDF (with that message): the review form then opens empty. */
-export async function extractInvoiceImportAction(importId: string): Promise<ActionResult<{ importId: string }>> {
+/**
+ * Ok even when the model could not read the PDF (`read` false, with that message): the review form then opens empty.
+ */
+export async function extractInvoiceImportAction(importId: string): Promise<ActionResult<{ importId: string; read: boolean }>> {
   await requireSalesPermission("canManageInvoices");
   const ai = readAiConfig();
   if (!ai.ok) return { ok: false, message: ai.message };
   try {
     const outcome = await extractInvoiceImport(importId, ai.config);
-    return { ok: true, message: outcome.ok ? "Factura leída" : outcome.message, data: { importId } };
+    return { ok: true, message: outcome.ok ? "Factura leída" : outcome.message, data: { importId, read: outcome.ok } };
   } catch (error) {
     return actionFailure(error);
   }

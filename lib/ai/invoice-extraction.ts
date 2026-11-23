@@ -2,13 +2,11 @@ import "server-only";
 
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import Decimal from "decimal.js";
 import { z } from "zod";
 import type { AiConfig } from "@/lib/ai/config";
 import { MIN_CALL_MS, REPAIR_PREFIX, RUN_BUDGET_MS } from "@/lib/ai/daily-sales-agent";
 import { formatZodIssues, parseModelJson } from "@/lib/ai/schemas";
 import { ModelError, type callModelWithDocument } from "@/lib/ai/services/llm";
-import { computeTotals, type LineInput } from "@/lib/sales/money";
 
 /** More lines than this is a model mistake (or a hostile document); it goes through the repair path. */
 const MAX_LINES = 200;
@@ -76,6 +74,8 @@ export type ExtractionDeps = {
   fileName: string;
   /** Clock in ms, injectable for tests. */
   now?: () => number;
+  /** End of the time budget on the `now` clock; defaults to RUN_BUDGET_MS from the call. */
+  deadline?: number;
 };
 
 type Parsed = { ok: true; data: InvoiceExtraction } | { ok: false; issues: string };
@@ -103,7 +103,7 @@ export async function extractInvoice(deps: ExtractionDeps): Promise<ExtractionRe
   const failure = (error: string): ExtractionResult => ({ ok: false, error, model: answeredModel, inputTokens, outputTokens });
 
   try {
-    const deadline = now() + RUN_BUDGET_MS;
+    const deadline = deps.deadline ?? now() + RUN_BUDGET_MS;
     const system = loadInvoicePrompt();
     const document = { data: deps.document, mimeType: "application/pdf" as const, fileName: deps.fileName };
 
@@ -155,22 +155,4 @@ export function reviewIssues(extraction: InvoiceExtraction, companyCurrency: str
     blocking.push(`Solo se pueden importar facturas en ${companyCurrency}.`);
   }
   return { blocking, warnings: [] };
-}
-
-const TOLERANCE = new Decimal("0.01");
-
-export function totalsMismatch(
-  lines: LineInput[],
-  printed: InvoiceExtraction["printedTotals"],
-): null | { field: "subtotal" | "taxTotal" | "total"; computed: string; printed: string }[] {
-  const computed = computeTotals(lines);
-  const diffs = (["subtotal", "taxTotal", "total"] as const).flatMap((field) => {
-    const value = printed[field];
-    if (value === null) return [];
-    const printedValue = new Decimal(value);
-    return printedValue.minus(computed[field]).abs().greaterThan(TOLERANCE)
-      ? [{ field, computed: computed[field], printed: printedValue.toFixed(2) }]
-      : [];
-  });
-  return diffs.length > 0 ? diffs : null;
 }

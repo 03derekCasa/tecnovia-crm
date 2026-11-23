@@ -11,6 +11,7 @@ import { opportunityLevels, orderLevel, quoteLevel, type ChainLevel } from "@/li
 import { requireSalesPermission } from "@/lib/sales/permissions";
 import { computeTotals, formatMoney, formatQuantity } from "@/lib/sales/money";
 import { INVOICE_STATUS_LABELS, PAYMENT_METHOD_LABELS, effectiveInvoiceStatus, formatDocumentDate, madridToday } from "@/lib/sales/status";
+import { getImportPdfUrl } from "@/lib/services/sales/invoice-imports";
 import { getInvoice } from "@/lib/services/sales/invoices";
 
 export default async function InvoicePage(props: { params: Promise<{ id: string }> }) {
@@ -29,12 +30,17 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
     invoice.lines.map((l) => ({ quantity: l.quantity, unitPrice: l.unit_price, discountPercent: l.discount_percent, taxRate: l.tax_rate })),
   );
 
-  const chain: ChainLevel[] = [
-    ...opportunityLevels(invoice.order?.opportunity_id ?? null, invoice.opportunity),
-    quoteLevel(invoice.quote),
-    orderLevel(invoice.order),
-    { label: "Factura", state: "linked", documents: [{ number: invoice.number, status, statusLabel }] },
-  ];
+  // Imported invoices come from a PDF, not from an order: no chain, and their original file instead.
+  const imported = invoice.source === "IMPORT";
+  const chain: ChainLevel[] | null = imported
+    ? null
+    : [
+        ...opportunityLevels(invoice.order?.opportunity_id ?? null, invoice.opportunity),
+        quoteLevel(invoice.quote),
+        orderLevel(invoice.order),
+        { label: "Factura", state: "linked", documents: [{ number: invoice.number, status, statusLabel }] },
+      ];
+  const originalPdfUrl = imported && invoice.import_id ? await getImportPdfUrl(invoice.import_id) : null;
 
   return (
     <div className="mx-auto max-w-5xl space-y-5">
@@ -44,6 +50,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
           <p className="crm-kicker">Factura</p>
           <h2 className="mt-1 flex flex-wrap items-center gap-3 text-2xl font-bold tracking-[-.04em] text-ink">
             {invoice.number} <StatusBadge status={status} label={statusLabel} />
+            {imported && <StatusBadge status="IMPORTED" />}
           </h2>
           <p className="mt-1 text-xs text-secondary">
             {invoice.customer_name || "—"}
@@ -65,7 +72,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         />
       </div>
 
-      <DocumentChain items={chain} />
+      {chain && <DocumentChain items={chain} />}
 
       <InvoiceActions
         invoiceId={invoice.id}
@@ -73,6 +80,8 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
         isAdmin={permissions.isAdmin}
         cancelled={cancelled}
         hasActivePayments={hasActivePayments}
+        imported={imported}
+        originalPdfUrl={originalPdfUrl}
       />
 
       <section className="crm-card rounded-2xl p-5 sm:p-7">

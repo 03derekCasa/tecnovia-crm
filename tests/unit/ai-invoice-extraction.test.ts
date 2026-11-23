@@ -9,8 +9,9 @@ vi.mock("node:fs", async (importOriginal) => {
 import { readFileSync } from "node:fs";
 
 import type { AiConfig } from "@/lib/ai/config";
-import { extractInvoice, invoiceExtractionSchema, reviewIssues, totalsMismatch, EMPTY_EXTRACTION } from "@/lib/ai/invoice-extraction";
-import { REPAIR_PREFIX } from "@/lib/ai/daily-sales-agent";
+import { extractInvoice, invoiceExtractionSchema, reviewIssues, EMPTY_EXTRACTION } from "@/lib/ai/invoice-extraction";
+import { totalsMismatch } from "@/lib/sales/invoice-import";
+import { MIN_CALL_MS, REPAIR_PREFIX } from "@/lib/ai/daily-sales-agent";
 import { ModelError } from "@/lib/ai/services/llm";
 
 const config: AiConfig = { provider: "google", apiKey: "k", model: "primary", fallbackModel: "backup", timeoutMs: 30_000 };
@@ -87,6 +88,13 @@ describe("extractInvoice", () => {
     const res = await run(callModel);
     expect(res).toMatchObject({ ok: true, model: "backup" });
     expect(callModel.mock.calls[1]![0].model).toBe("backup");
+  });
+
+  it("honours a deadline set by the caller", async () => {
+    const callModel = vi.fn();
+    const res = await extractInvoice({ config, callModel: callModel as never, document: new Uint8Array([1]), fileName: "f.pdf", now: () => 1000, deadline: 1000 + MIN_CALL_MS - 1 });
+    expect(res).toMatchObject({ ok: false, error: "TIMEOUT" });
+    expect(callModel).not.toHaveBeenCalled();
   });
 
   it("stops on AUTH", async () => {
