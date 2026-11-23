@@ -1,10 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorSnapshot } from "@/lib/web/editor/history";
-import { createSaveQueue, createSnapshotSave, type SaveResult, type SaveState } from "@/lib/web/editor/save-queue";
-import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
+import { createSaveQueue, createSnapshotSave, type SaveState } from "@/lib/web/editor/save-queue";
+import { PAGE_CONFLICT_MESSAGE, type WebActionResult } from "@/lib/web/status";
 import type { WebDocument } from "@/lib/web/document";
 
-type Result = SaveResult;
+type Result = WebActionResult<{ version: number }>;
 
 /** A save whose promises the test resolves by hand, so it controls when each request finishes. */
 function manualSave() {
@@ -184,7 +184,7 @@ describe("createSnapshotSave", () => {
 
   // The document a save stored after reframing uploaded images.
   const adapted = { ...doc, sections: [] } as WebDocument;
-  type DocumentResult = SaveResult<{ version: number; document?: WebDocument }>;
+  type DocumentResult = WebActionResult<{ version: number; document?: WebDocument }>;
   const reframed = (version: number): DocumentResult => ({ ok: true, message: "", data: { version, document: adapted } });
 
   function setupSave() {

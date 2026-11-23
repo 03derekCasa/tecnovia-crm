@@ -37,19 +37,13 @@ import type { PaletteKey } from "@/lib/web/palettes";
 import { requireWebPermission } from "@/lib/web/permissions";
 import { checkForPublish, type PublishIssue } from "@/lib/web/publish-checks";
 import { previewPageUrl } from "@/lib/web/site-url";
-import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
+import { PAGE_CONFLICT_MESSAGE, type WebActionResult } from "@/lib/web/status";
 import { checkSections, type TemplateKey } from "@/lib/web/templates";
 
 const PAGE_NOT_FOUND_MESSAGE = "La landing no existe.";
 /** Same text as the restore RPC (migration 0022) raises for a revision of another page. */
 const REVISION_NOT_OF_PAGE_MESSAGE = "La versión no pertenece a esta landing.";
 const REVISION_INVALID_MESSAGE = "Esta versión no se puede restaurar porque su contenido ya no es válido.";
-
-/** ActionResult whose failure can flag a version conflict: its message then names who changed the page last, and the
- * editor stops saving until it reloads. Local to the web pages: the shared sales ActionResult stays as it is. */
-export type WebActionResult<T = undefined> =
-  | { ok: true; message: string; data?: T }
-  | { ok: false; message: string; fieldErrors?: Record<string, string>; conflict?: true };
 
 /** Publish refusal carrying the blocking issues, so the editor can point at the offending sections. */
 export type PublishWebPageResult =

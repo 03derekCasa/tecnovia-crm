@@ -1,5 +1,6 @@
 import type { WebDocument } from "../document";
 import type { PaletteKey } from "../palettes";
+import type { WebActionResult } from "../status";
 import type { TemplateKey } from "../templates";
 import type { EditorSnapshot } from "./history";
 
@@ -8,13 +9,9 @@ import type { EditorSnapshot } from "./history";
 
 export type SaveState = "saved" | "dirty" | "saving" | { error: string } | "conflict";
 
-/** Result of the editor save actions (WebActionResult in the web pages actions): `conflict` flags a version conflict,
- * whose message names who changed the page last. */
-export type SaveResult<T = { version: number }> =
-  | { ok: true; message: string; data?: T }
-  | { ok: false; message: string; conflict?: true };
+type SaveResult = WebActionResult<{ version: number }>;
 /** The server returns the document when it reframed uploaded images while saving it. */
-type DocumentSaveResult = SaveResult<{ version: number; document?: WebDocument }>;
+type DocumentSaveResult = WebActionResult<{ version: number; document?: WebDocument }>;
 export type SaveFn<T> = (snapshot: T, version: number) => Promise<SaveResult>;
 
 export type SaveQueue<T> = {

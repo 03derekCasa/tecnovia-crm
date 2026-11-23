@@ -30,6 +30,11 @@ vi.mock("@/lib/auth", () => ({ requireUser }));
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc, from }) }));
 vi.mock("next/cache", () => ({ revalidatePath }));
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ host: "crm.example.com" }) }));
+// Pass-through spy: the restore tests check which template the images are reframed for.
+vi.mock("@/lib/services/web/media-publish", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/services/web/media-publish")>();
+  return { ...actual, adaptImagesToTemplate: vi.fn(actual.adaptImagesToTemplate) };
+});
 vi.mock("next/navigation", () => ({
   redirect: vi.fn((path: string) => {
     throw new Error(`NEXT_REDIRECT ${path}`);
@@ -48,6 +53,7 @@ import {
   unpublishWebPageAction,
   updateWebPageSettingsAction,
 } from "@/app/(crm)/web-pages/actions";
+import { adaptImagesToTemplate } from "@/lib/services/web/media-publish";
 import { demoDocument } from "@/lib/web/demo-content";
 import type { WebDocument } from "@/lib/web/document";
 
@@ -518,11 +524,11 @@ describe("saveRevisionAction", () => {
 
 describe("restoreRevisionAction", () => {
   const REVISION_ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
-  const revisionRow = (document: unknown, pageId = PAGE_ID) => ({
+  const revisionRow = (document: unknown, pageId = PAGE_ID, template = "services") => ({
     id: REVISION_ID,
     page_id: pageId,
     document,
-    template: "services",
+    template,
     palette: "corporate_blue",
   });
 
@@ -574,6 +580,39 @@ describe("restoreRevisionAction", () => {
     });
     expect(revalidatePath).toHaveBeenCalledWith("/web-pages");
     expect(revalidatePath).toHaveBeenCalledWith(`/web-pages/${PAGE_ID}`);
+  });
+
+  it("uses the revision template, not the page's current one, for images and the section check", async () => {
+    asAdmin();
+    // The page is a services landing now; the revision was a product one.
+    pageResult.data = pageRow(servicesDocument(validMeta));
+    const stored = { ...demoDocument("product", "Reformas Primavera"), meta: validMeta };
+    revisionResult.data = revisionRow(stored, PAGE_ID, "product");
+    rpcResult.data = 8;
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({ ok: true, message: "Versión restaurada en el borrador", data: { version: 8 } });
+    expect(adaptImagesToTemplate).toHaveBeenCalledWith(PAGE_ID, stored, "product");
+    // The RPC takes template and palette from the stored revision; it gets the document checked against them.
+    expect(rpc).toHaveBeenCalledWith("restore_web_page_revision", {
+      p_page_id: PAGE_ID,
+      p_revision_id: REVISION_ID,
+      p_expected_version: 4,
+      p_document: stored,
+    });
+  });
+
+  it("checks the sections against the revision template", async () => {
+    asAdmin();
+    pageResult.data = pageRow(servicesDocument(validMeta));
+    // A services document stored under the product template does not fit it.
+    revisionResult.data = revisionRow(servicesDocument(validMeta), PAGE_ID, "product");
+    const result = await restoreRevisionAction(PAGE_ID, REVISION_ID, 4);
+    expect(result).toEqual({
+      ok: false,
+      message: "Esta versión no se puede restaurar porque su contenido ya no es válido.",
+    });
+    expect(adaptImagesToTemplate).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
   });
 
   it("flags a version conflict", async () => {
