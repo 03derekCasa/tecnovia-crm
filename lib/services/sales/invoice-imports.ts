@@ -57,6 +57,7 @@ export type InvoiceImportReview = {
   pdfUrl: string;
   companyCurrency: string;
   defaultDueDays: number;
+  defaultTaxRate: number;
   customerMatches: CustomerMatches;
 };
 
@@ -237,6 +238,7 @@ export async function getInvoiceImport(importId: string): Promise<InvoiceImportR
     pdfUrl: pdfUrl ?? "",
     companyCurrency: settings.currency,
     defaultDueDays: settings.invoice_due_days,
+    defaultTaxRate: settings.default_tax_rate,
     customerMatches,
   };
 }

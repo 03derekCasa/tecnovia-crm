@@ -518,7 +518,7 @@ model are stored on the import row.
     PDFs), header `x-goog-api-key`, `inline_data` with the base64 PDF, `responseMimeType: "application/json"`, `maxOutputTokens: 8000`.
   - `openrouter`: the usual chat endpoint with a `file` content part (`file_data` as a base64 data URL). The model must accept PDFs.
   - Timeout, error classes and key redaction are shared with `callModel`.
-- The prompt is read with `fs` (`loadInvoicePrompt`), so `/sales/invoices` must be listed in `outputFileTracingIncludes` in `next.config.js`, as in section 1. Currently it is NOT listed: add `"/sales/invoices": ["./lib/ai/prompts/*.txt"]` before deploying.
+- The prompt is read with `fs` (`loadInvoicePrompt`), so `/sales/invoices` must be listed in `outputFileTracingIncludes` in `next.config.js`, as in section 1. It is listed.
 
 ### Rules
 

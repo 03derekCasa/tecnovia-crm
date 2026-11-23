@@ -56,9 +56,12 @@ export function InvoiceImportDrop({ children }: { children: ReactNode }) {
 
       setStage("Leyendo la factura...");
       const extracted = await extractInvoiceImportAction(importId);
-      // A failed read still opens the review page: the form is usable by hand.
-      if (!extracted.ok || !extracted.data?.read) toast.error(extracted.message);
+      // The action failing means the import is gone (e.g. not a real PDF): stay here. A failed model read
+      // (ok with read false) still opens the review page, whose form is usable by hand.
+      if (!extracted.ok) throw new Error(extracted.message);
+      if (!extracted.data?.read) toast.error(extracted.message);
     } catch (error) {
+      importId = null;
       toast.error(error instanceof Error ? error.message : UPLOAD_FAILED_MESSAGE);
     } finally {
       if (input.current) input.current.value = "";

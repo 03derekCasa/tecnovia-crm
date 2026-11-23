@@ -5,7 +5,8 @@ import { MediaError } from "@/lib/web/media/processing";
 import { MEDIA_BUCKET, mediaFolder, PUBLIC_BUCKET, socialImagePath, variantPath } from "@/lib/web/media/storage-paths";
 import { SOCIAL_WIDTH, variantKey, variantRatio, type ImageRatio } from "@/lib/web/media/variants";
 import type { TemplateKey } from "@/lib/web/templates";
-import { ensureVariant, mediaStorage, pageMediaRows, storageData, type MediaRow } from "./media";
+import { timedStorage } from "@/lib/services/storage";
+import { ensureVariant, pageMediaRows, storageData, type MediaRow } from "./media";
 
 export const PREPARE_MESSAGE = "No se pudieron preparar las imágenes para publicar.";
 
@@ -71,7 +72,7 @@ export async function prepareImagesForPublish(
       files.get(og.id)!.add(socialImagePath(pageId, og.id, og.variant));
     }
 
-    const storage = mediaStorage();
+    const storage = timedStorage();
     const publicBucket = storage.from(PUBLIC_BUCKET);
     const privateBucket = storage.from(MEDIA_BUCKET);
     const missing: string[] = [];

@@ -40,7 +40,7 @@ vi.mock("@/lib/sales/permissions", () => ({
 vi.mock("@/lib/supabase/server", () => ({ createServerSupabaseClient: async () => ({ rpc, from }) }));
 vi.mock("@/lib/supabase/admin", () => ({ createAdminClient: () => ({ storage: { from: () => bucket } }) }));
 vi.mock("@/lib/services/sales/settings", () => ({
-  getCompanySettings: async () => ({ currency: "EUR", invoice_due_days: 30 }),
+  getCompanySettings: async () => ({ currency: "EUR", invoice_due_days: 30, default_tax_rate: 21 }),
 }));
 vi.mock("@/lib/ai/invoice-extraction", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/lib/ai/invoice-extraction")>()),
@@ -270,6 +270,7 @@ describe("getInvoiceImport", () => {
       pdfUrl: "https://signed",
       companyCurrency: "EUR",
       defaultDueDays: 30,
+      defaultTaxRate: 21,
       extraction: { customer: { taxId: "b-12.345 678" } },
       customerMatches: { companies: [{ id: "c1", name: "Acme SL", tax_id: "B12345678" }], contacts: [] },
     });

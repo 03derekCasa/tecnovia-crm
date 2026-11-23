@@ -373,6 +373,26 @@ describe("migration 0023: invoice imports", () => {
     expect(quote).toEqual({ company_id, customer_name: "Helpers SL", customer_tax_id: "B123", customer_email: "eva@test.dev" });
   });
 
+  it("confirm and save_quote compose the same fallback address from the linked company", async () => {
+    const { rows } = await t.db.query<{ company_id: string }>(
+      `insert into public.companies (name, normalized_name, address, postal_code, city, country)
+       values ('Address SL', 'address sl', 'Calle Mayor 1', '28001', 'Madrid', 'España') returning id as company_id`,
+    );
+    const { company_id } = rows[0]!;
+    const expected = "Calle Mayor 1, 28001 Madrid, España";
+
+    const { import_id } = await start(invoicer);
+    const id = await confirm(invoicer, import_id, invoiceData({ company_id }));
+    expect(await invoice(id)).toMatchObject({ customer_address: expected });
+    const printed = await start(invoicer);
+    const printedId = await confirm(invoicer, printed.import_id, invoiceData({ company_id, customer_address: "Otra calle 2" }));
+    expect(await invoice(printedId)).toMatchObject({ customer_address: "Otra calle 2" });
+
+    const quoteId = await r.saveQuote(admin, { company_id }, [service(1, 10)]);
+    const quote = (await t.db.query("select customer_address from public.sales_quotes where id = $1", [quoteId])).rows[0];
+    expect(quote).toEqual({ customer_address: expected });
+  });
+
   it("save_quote keeps its customer, salesperson and line messages", async () => {
     const missing = "00000000-0000-4000-8000-000000000000";
     await expect(r.saveQuote(admin, { contact_id: missing }, [service(1, 10)])).rejects.toThrow("Contacto no encontrado");

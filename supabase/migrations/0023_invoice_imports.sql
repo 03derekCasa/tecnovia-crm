@@ -124,14 +124,16 @@ end;
 $$;
 
 -- Customer of a document: the linked contact (which brings its company) and company must exist, and the name is the
--- given one, else the company's, else the contact's. company_row.id is the resolved company.
+-- given one, else the company's, else the contact's. company_row.id is the resolved company. customer_address is the
+-- billing address of the company (else the contact) as one line: street, postal code and city, country.
 create or replace function private.sales_resolve_customer(
   p_contact_id uuid,
   p_company_id uuid,
   p_customer_name text,
   out contact_row public.contacts,
   out company_row public.companies,
-  out customer_name text
+  out customer_name text,
+  out customer_address text
 )
 language plpgsql
 stable
@@ -161,6 +163,11 @@ begin
   if customer_name is null then
     raise exception 'Indica un cliente' using errcode = 'P0001';
   end if;
+  customer_address := nullif(concat_ws(', ',
+    coalesce(company_row.address, contact_row.address),
+    nullif(concat_ws(' ', coalesce(company_row.postal_code, contact_row.postal_code),
+                          coalesce(company_row.city, contact_row.city)), ''),
+    coalesce(company_row.country, contact_row.country)), '');
 end;
 $$;
 
@@ -414,7 +421,7 @@ begin
       coalesce(nullif(btrim(p_invoice ->> 'customer_tax_id'), ''), v_company.tax_id),
       coalesce(nullif(btrim(p_invoice ->> 'customer_email'), ''), v_contact.email, v_company.email),
       coalesce(nullif(btrim(p_invoice ->> 'customer_phone'), ''), v_contact.phone, v_company.phone),
-      coalesce(nullif(btrim(p_invoice ->> 'customer_address'), ''), v_company.address, v_contact.address),
+      coalesce(nullif(btrim(p_invoice ->> 'customer_address'), ''), v_customer.customer_address),
       v_salesperson_id, v_settings.currency, nullif(btrim(p_invoice ->> 'notes'), ''), v_uid,
       v_issue_date, v_due_date, 'ISSUED', 'IMPORT', p_import_id
     )
@@ -529,7 +536,6 @@ declare
   v_salesperson_id uuid;
   v_quote_date date;
   v_valid_until date;
-  v_customer_address text;
   v_lines jsonb := coalesce(p_lines, '[]'::jsonb);
   v_request_id uuid := nullif(p_quote ->> 'request_id', '')::uuid;
   v_admin boolean := public.is_admin();
@@ -567,11 +573,6 @@ begin
   v_contact := v_customer.contact_row;
   v_company := v_customer.company_row;
   v_company_id := v_company.id;
-  v_customer_address := nullif(concat_ws(', ',
-    coalesce(v_company.address, v_contact.address),
-    nullif(concat_ws(' ', coalesce(v_company.postal_code, v_contact.postal_code),
-                          coalesce(v_company.city, v_contact.city)), ''),
-    coalesce(v_company.country, v_contact.country)), '');
 
   -- Opportunities are admin-only: other users may link only their own (or keep the current link),
   -- and get the same message whether the opportunity exists or not.
@@ -611,7 +612,7 @@ begin
     )
     values (
       public.next_document_number('quote'), v_contact_id, v_company_id, v_customer.customer_name, v_company.tax_id,
-      coalesce(v_contact.email, v_company.email), coalesce(v_contact.phone, v_company.phone), v_customer_address,
+      coalesce(v_contact.email, v_company.email), coalesce(v_contact.phone, v_company.phone), v_customer.customer_address,
       v_salesperson_id, (select currency from public.company_settings), p_quote ->> 'notes', v_uid,
       v_opportunity_id, v_quote_date, v_valid_until, p_quote ->> 'terms', v_request_id
     )
@@ -624,7 +625,7 @@ begin
            customer_tax_id = v_company.tax_id,
            customer_email = coalesce(v_contact.email, v_company.email),
            customer_phone = coalesce(v_contact.phone, v_company.phone),
-           customer_address = v_customer_address,
+           customer_address = v_customer.customer_address,
            salesperson_id = v_salesperson_id,
            notes = p_quote ->> 'notes',
            opportunity_id = v_opportunity_id,

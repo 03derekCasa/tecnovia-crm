@@ -1,11 +1,12 @@
 import "server-only";
+import { timedStorage } from "@/lib/services/storage";
 import { createPublicClient } from "@/lib/supabase/public";
 import type { MediaRef, WebDocument } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
 import { demoMediaResolver, type MediaResolver, type ResolvedImage } from "@/lib/web/media/resolver";
 import { MEDIA_BUCKET, PUBLIC_BUCKET, socialImagePath, variantPath } from "@/lib/web/media/storage-paths";
 import { faviconWidths, RATIO_VALUES, SOCIAL_WIDTH, variantRatio } from "@/lib/web/media/variants";
-import { mediaStorage, SIGNED_URL_SECONDS, storageData } from "./media";
+import { SIGNED_URL_SECONDS, storageData } from "./media";
 
 // Media resolvers of the server-rendered landing: signed URLs of web-media for the draft and the preview, public
 // URLs of web-public for the published page. Both list only the widths the reference carries, which exist.
@@ -37,7 +38,7 @@ export async function createDraftMediaResolver(pageId: string, document: WebDocu
   );
   const urls = new Map<string, string>();
   if (paths.size > 0) {
-    const signed = storageData(await mediaStorage().from(MEDIA_BUCKET).createSignedUrls([...paths], SIGNED_URL_SECONDS));
+    const signed = storageData(await timedStorage().from(MEDIA_BUCKET).createSignedUrls([...paths], SIGNED_URL_SECONDS));
     for (const s of signed) if (s.path && s.signedUrl && !s.error) urls.set(s.path, s.signedUrl);
   }
   return (ref, slot) =>

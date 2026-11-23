@@ -9,7 +9,6 @@ import { requireSalesPermission } from "@/lib/sales/permissions";
 import { toInputDecimal } from "@/lib/sales/money";
 import { madridToday } from "@/lib/sales/status";
 import { extractionFailureMessage, getInvoiceImport } from "@/lib/services/sales/invoice-imports";
-import { getCompanySettings } from "@/lib/services/sales/settings";
 
 // Only reads the stored extraction: the model runs from the list page's action, so no maxDuration here.
 
@@ -18,7 +17,7 @@ export default async function InvoiceImportPage(props: { params: Promise<{ impor
   const { profile, permissions } = await requireSalesPermission("canManageInvoices");
   // The import actions refuse while the AI is off, so the review would be a dead end.
   if (!readAiConfig().ok) redirect("/sales/invoices");
-  const [review, settings] = await Promise.all([getInvoiceImport(importId), getCompanySettings()]);
+  const review = await getInvoiceImport(importId);
   if (!review) notFound();
   if (review.import.status === "CONFIRMED" && review.import.invoice_id) redirect(`/sales/invoices/${review.import.invoice_id}`);
   if (review.import.status !== "PENDING") redirect("/sales/invoices");
@@ -55,7 +54,7 @@ export default async function InvoiceImportPage(props: { params: Promise<{ impor
           isAdmin={permissions.isAdmin}
           salesperson={me}
           currency={review.companyCurrency}
-          defaultTaxRate={toInputDecimal(settings.default_tax_rate)}
+          defaultTaxRate={toInputDecimal(review.defaultTaxRate)}
           printedTotals={extraction.printedTotals}
           customerMatches={review.customerMatches}
           guessed={{ issueDate: extraction.issueDate === null, dueDate: extraction.dueDate === null }}

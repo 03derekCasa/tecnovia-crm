@@ -30,6 +30,7 @@ const review = (ex: InvoiceExtraction, companies: InvoiceImportReview["customerM
   pdfUrl: "",
   companyCurrency: "EUR",
   defaultDueDays: 30,
+  defaultTaxRate: 21,
   customerMatches: { companies, contacts: [] },
 });
 
