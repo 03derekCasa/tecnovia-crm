@@ -96,6 +96,13 @@ describe("web history page", () => {
     expect(rowOf(html, "rev-1")).not.toContain("Publicada anterior");
   });
 
+  it("labels the last published revision as such once the page is unpublished", async () => {
+    state.page = { ...basePage, status: "unpublished" };
+    const row = rowOf(await render(), "rev-3");
+    expect(row).toContain("Última publicada");
+    expect(row).not.toContain("Publicada ahora");
+  });
+
   it("links Ver to the revision render in a new tab", async () => {
     const html = await render();
     expect(rowOf(html, "rev-2")).toMatch(

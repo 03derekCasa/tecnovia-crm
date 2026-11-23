@@ -50,7 +50,7 @@ export default async function WebPageHistoryPage(props: { params: Promise<{ id: 
                   <p className="flex flex-wrap items-center gap-2 font-bold text-ink">
                     {formatRevisionDate(revision.createdAt)}
                     <span className="font-normal text-secondary">{REVISION_KIND_LABELS[revision.kind]}</span>
-                    {revision.id === page.publishedRevisionId && <StatusBadge status="ACTIVE" label="Publicada ahora" />}
+                    {revision.id === page.publishedRevisionId && <StatusBadge status="ACTIVE" label={page.status === "published" ? "Publicada ahora" : "Última publicada"} />}
                     {revision.id === page.previousPublishedRevisionId && <StatusBadge status="PENDING" label="Publicada anterior" />}
                   </p>
                   <p className="text-secondary">
