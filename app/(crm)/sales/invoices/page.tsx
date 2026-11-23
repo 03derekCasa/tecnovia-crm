@@ -9,6 +9,9 @@ import { listInvoices, type InvoiceListFilters } from "@/lib/services/sales/invo
 import type { InvoiceStatus } from "@/lib/sales/types";
 import { EntryTabs } from "@/components/navigation/section-tabs";
 
+// The invoice PDF import runs its extract action (one model call with a fallback) from this page.
+export const maxDuration = 60;
+
 type Param = string | string[] | undefined;
 type StatusFilter = NonNullable<InvoiceListFilters["status"]>;
 

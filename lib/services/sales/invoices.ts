@@ -20,8 +20,9 @@ export type InvoiceDetail = Invoice & {
   lines: InvoiceLine[];
   /** Newest first, voided ones included. */
   payments: Payment[];
-  order: { id: string; number: string; status: SalesOrderStatus; opportunity_id: string | null };
-  /** Null when RLS hides the quote. */
+  /** Null for invoices imported from a PDF. */
+  order: { id: string; number: string; status: SalesOrderStatus; opportunity_id: string | null } | null;
+  /** Null when RLS hides the quote (or there is no order). */
   quote: { id: string; number: string } | null;
   /** Only present when the user can read the opportunity (opportunities are admin-only). */
   opportunity: LinkedOpportunity | null;
@@ -68,18 +69,20 @@ export async function getInvoice(id: string): Promise<InvoiceDetail | null> {
   const { invoice_lines: lines, payments, order: rawOrder, ...invoice } = data as Invoice & {
     invoice_lines: InvoiceLine[];
     payments: Payment[];
-    order: InvoiceDetail["order"] & { quote: { id: string; number: string } | null };
+    order: (NonNullable<InvoiceDetail["order"]> & { quote: { id: string; number: string } | null }) | null;
   };
-  const { quote, ...order } = rawOrder;
+  // Imported invoices have no order (nor quote or opportunity).
+  const quote = rawOrder?.quote ?? null;
+  const opportunityId = rawOrder?.opportunity_id;
   const [opportunity, names] = await Promise.all([
-    order.opportunity_id ? readOpportunity(order.opportunity_id) : null,
+    opportunityId ? readOpportunity(opportunityId) : null,
     salespeopleNames(invoice.salesperson_id ? [invoice.salesperson_id] : []),
   ]);
   return {
     ...invoice,
     lines,
     payments,
-    order,
+    order: rawOrder ? { id: rawOrder.id, number: rawOrder.number, status: rawOrder.status, opportunity_id: rawOrder.opportunity_id } : null,
     quote,
     opportunity: opportunity ? toLinkedOpportunity(opportunity) : null,
     salesperson: invoice.salesperson_id ? { id: invoice.salesperson_id, name: names.get(invoice.salesperson_id) ?? "—" } : null,

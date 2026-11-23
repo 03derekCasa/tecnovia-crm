@@ -30,7 +30,7 @@ export default async function InvoicePage(props: { params: Promise<{ id: string 
   );
 
   const chain: ChainLevel[] = [
-    ...opportunityLevels(invoice.order.opportunity_id, invoice.opportunity),
+    ...opportunityLevels(invoice.order?.opportunity_id ?? null, invoice.opportunity),
     quoteLevel(invoice.quote),
     orderLevel(invoice.order),
     { label: "Factura", state: "linked", documents: [{ number: invoice.number, status, statusLabel }] },

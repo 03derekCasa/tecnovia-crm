@@ -34,6 +34,8 @@ const optionalText = (max: number) => z.string().trim().max(max).optional().defa
 const optionalUuid = z.uuid("Valor no válido").or(z.literal("")).optional().default("");
 const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Fecha no válida");
 const optionalDate = isoDate.or(z.literal("")).optional().default("");
+const optionalEmail = z.string().trim().pipe(z.email("Email no válido").max(200)).or(z.literal("")).optional().default("");
+const paymentMethod = z.enum(["CASH", "CARD", "TRANSFER", "OTHER"]);
 
 export const categorySchema = z.object({
   name: z.string().trim().min(1, "Obligatorio").max(100),
@@ -76,7 +78,7 @@ export const quoteSchema = z
     salespersonId: optionalUuid,
     customerName: optionalText(200),
     customerTaxId: optionalText(50),
-    customerEmail: z.string().trim().pipe(z.email("Email no válido").max(200)).or(z.literal("")).optional().default(""),
+    customerEmail: optionalEmail,
     customerPhone: optionalText(40),
     customerAddress: optionalText(300),
     quoteDate: optionalDate,
@@ -110,12 +112,45 @@ export const invoiceFromOrderSchema = z
     path: ["dueDate"],
   });
 
+/** Review form of an invoice imported from a PDF; the RPC re-checks number, dates, salesperson and payment. */
+export const invoiceImportSchema = z
+  .object({
+    importId: z.uuid(),
+    number: z.string().trim().min(1, "Obligatorio").max(50),
+    issueDate: isoDate,
+    dueDate: isoDate,
+    contactId: optionalUuid,
+    companyId: optionalUuid,
+    salespersonId: optionalUuid,
+    customerName: optionalText(200),
+    customerTaxId: optionalText(50),
+    customerEmail: optionalEmail,
+    customerPhone: optionalText(40),
+    customerAddress: optionalText(300),
+    // Imported lines are never linked to catalog products.
+    lines: z.array(quoteLineSchema.omit({ productId: true })).min(1, "Añade al menos una línea"),
+    notes: optionalText(3000),
+    alreadyPaid: z.boolean().default(false),
+    paymentDate: optionalDate,
+    paymentMethod: paymentMethod.or(z.literal("")).optional().default(""),
+  })
+  .refine((i) => i.dueDate >= i.issueDate, {
+    error: "El vencimiento no puede ser anterior a la emisión",
+    path: ["dueDate"],
+  })
+  .refine((i) => i.contactId !== "" || i.companyId !== "" || i.customerName !== "", {
+    error: "Indica el cliente",
+    path: ["customerName"],
+  })
+  .refine((i) => !i.alreadyPaid || i.paymentDate !== "", { error: "Indica la fecha de cobro", path: ["paymentDate"] })
+  .refine((i) => !i.alreadyPaid || i.paymentMethod !== "", { error: "Indica el método de cobro", path: ["paymentMethod"] });
+
 export const paymentSchema = z.object({
   invoiceId: z.uuid(),
   requestId: z.uuid().optional(),
   amount: decimal({ min: 0, minExclusive: true, max: 9999999999.99, maxDecimals: 2 }),
   paymentDate: optionalDate,
-  method: z.enum(["CASH", "CARD", "TRANSFER", "OTHER"]),
+  method: paymentMethod,
   reference: optionalText(200),
   notes: optionalText(1000),
 });
@@ -133,7 +168,7 @@ export const companySettingsSchema = z.object({
   city: optionalText(120),
   postalCode: optionalText(20),
   country: optionalText(100),
-  email: z.string().trim().pipe(z.email("Email no válido").max(200)).or(z.literal("")).optional().default(""),
+  email: optionalEmail,
   phone: optionalText(40),
   // The table requires at least one day of validity.
   quoteValidityDays: z.coerce.number().int("Debe ser un número entero").min(1).max(365),
@@ -151,6 +186,9 @@ export type QuoteInput = z.infer<typeof quoteSchema>;
 /** What a client sends before parsing: optional fields may be omitted. */
 export type QuoteFormInput = z.input<typeof quoteSchema>;
 export type InvoiceFromOrderInput = z.infer<typeof invoiceFromOrderSchema>;
+export type InvoiceImportInput = z.infer<typeof invoiceImportSchema>;
+/** What the import review form sends before parsing. */
+export type InvoiceImportFormInput = z.input<typeof invoiceImportSchema>;
 export type PaymentInput = z.infer<typeof paymentSchema>;
 /** What the payment form sends before parsing. */
 export type PaymentFormInput = z.input<typeof paymentSchema>;

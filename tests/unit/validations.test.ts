@@ -8,6 +8,7 @@ import { webFormSchema } from "@/lib/validations/webForm";
 import {
   companySettingsSchema,
   invoiceFromOrderSchema,
+  invoiceImportSchema,
   paymentSchema,
   productSchema,
   quoteSchema,
@@ -132,6 +133,49 @@ describe("invoiceFromOrderSchema", () => {
 
   it("rejects a non-uuid requestId", () => {
     expect(invoiceFromOrderSchema.safeParse({ ...base, requestId: "nope", lines: [{ orderLineId: lineId, quantity: "1" }] }).success).toBe(false);
+  });
+});
+
+describe("invoiceImportSchema", () => {
+  const base = {
+    importId: uuid,
+    number: " F-17 ",
+    issueDate: "2026-11-02",
+    dueDate: "2026-12-02",
+    customerName: "Acme SL",
+    lines: [line],
+    alreadyPaid: false,
+  };
+  const paths = (input: unknown) => {
+    const parsed = invoiceImportSchema.safeParse(input);
+    return parsed.success ? [] : parsed.error.issues.map((i) => [i.path.join("."), i.message]);
+  };
+
+  it("accepts a reviewed invoice and normalises it", () => {
+    const parsed = invoiceImportSchema.parse(base);
+    expect(parsed).toMatchObject({ number: "F-17", contactId: "", paymentMethod: "", lines: [{ quantity: "1.5" }] });
+  });
+
+  it("already paid needs date and method", () => {
+    expect(paths({ ...base, alreadyPaid: true })).toEqual([
+      ["paymentDate", "Indica la fecha de cobro"],
+      ["paymentMethod", "Indica el método de cobro"],
+    ]);
+    expect(paths({ ...base, alreadyPaid: true, paymentDate: "2026-11-03", paymentMethod: "CASH" })).toEqual([]);
+  });
+
+  it("due date before issue", () => {
+    expect(paths({ ...base, dueDate: "2026-11-01" })).toEqual([["dueDate", "El vencimiento no puede ser anterior a la emisión"]]);
+  });
+
+  it("needs a customer", () => {
+    expect(paths({ ...base, customerName: " " })).toEqual([["customerName", "Indica el cliente"]]);
+    expect(paths({ ...base, customerName: "", companyId: uuid })).toEqual([]);
+  });
+
+  it("needs at least one line and a number", () => {
+    expect(paths({ ...base, lines: [] })).toEqual([["lines", "Añade al menos una línea"]]);
+    expect(paths({ ...base, number: " " })).toEqual([["number", "Obligatorio"]]);
   });
 });
 

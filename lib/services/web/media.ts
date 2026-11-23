@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { dbErrorMessage } from "@/lib/sales/errors";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { removeQuietly, storageResult, timedStorage, type StorageBucket } from "@/lib/services/storage";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { webDocumentSchema, type MediaRef } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
@@ -19,8 +19,6 @@ import { renderedWidths, SOCIAL_WIDTH, variantKey, type Crop, type ImageRatio } 
 // Landing images: rows through the session client (RLS: can_manage_web), files through the service role, as the
 // buckets have no storage policies (migration 0020).
 
-/** Project rule: every production query has a time limit. Applies to each storage request. */
-const STORAGE_TIMEOUT_MS = 15_000;
 /** Lifetime of the signed URLs of the editor, the draft and the preview. */
 export const SIGNED_URL_SECONDS = 3600;
 // Variants are content-addressed (the key changes with the crop), so they never change once written.
@@ -56,26 +54,17 @@ export type MediaRow = {
 
 const ROW_COLUMNS = "id, page_id, width, height, alt, original_name, variants, created_at";
 
-/** Service-role storage client whose every request is aborted after STORAGE_TIMEOUT_MS. */
-export const mediaStorage = () => createAdminClient({ timeoutMs: STORAGE_TIMEOUT_MS }).storage;
-
-type Bucket = ReturnType<ReturnType<typeof mediaStorage>["from"]>;
+/** Service-role storage client with a time limit on every request. */
+export const mediaStorage = timedStorage;
 
 /** Throws the Spanish storage message (keeping the cause) when a storage call failed. */
 export function storageData<T>(result: { data: T | null; error: unknown }): T {
-  if (result.error || result.data === null) throw new Error(STORAGE_ERROR_MESSAGE, { cause: result.error });
-  return result.data;
+  return storageResult(result, STORAGE_ERROR_MESSAGE);
 }
 
-async function download(bucket: Bucket, path: string): Promise<Buffer> {
+async function download(bucket: StorageBucket, path: string): Promise<Buffer> {
   const blob = storageData(await bucket.download(path));
   return Buffer.from(await blob.arrayBuffer());
-}
-
-/** Best-effort cleanup: a leftover file is harmless, so its failure must not hide the original error. */
-async function removeQuietly(bucket: Bucket, paths: string[]) {
-  const { error } = await bucket.remove(paths).catch((cause: unknown) => ({ error: cause }));
-  if (error) console.error("web media cleanup failed", paths, error);
 }
 
 async function signedUrls(paths: string[]): Promise<Map<string, string>> {
