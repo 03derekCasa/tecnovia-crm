@@ -485,3 +485,66 @@ page and attention list read `sales_tasks`. Tests: `tests/db/ai-agent-actions.te
 - A malformed `due_date` that reaches SQL raises a Postgres cast error instead of a `P0001` message; Zod catches it first.
 - There are no component tests (vitest runs only node tests): the forms need a live check (generate, approve one of each, open the
   mailto, mark a task done).
+
+## 19. Invoice PDF import
+
+A user with `can_manage_invoices` drops a PDF on `/sales/invoices`; the model reads it, a person reviews the data and confirms
+it, which creates an ISSUED invoice without an order. Spec: `docs/superpowers/specs/2026-11-23-invoice-pdf-import-design.md`.
+Migration `0023_invoice_imports.sql` and the code win over the spec. It does not use `ai_agent_runs`; the token counts and the
+model are stored on the import row.
+
+### Flow
+
+1. Drop zone (`components/sales/invoice-import-drop.tsx`) validates type and size (`lib/sales/invoice-import.ts`), then
+   `startInvoiceImportAction` calls `start_invoice_import`, which creates the PENDING row and returns a signed upload URL.
+2. The browser uploads the PDF straight to the bucket (it never passes through the server action).
+3. `extractInvoiceImportAction` downloads the file with the service role, checks size and the `%PDF-` header, and runs
+   `extractInvoice` (`lib/ai/invoice-extraction.ts`). The result is stored by `record_invoice_import_extraction`. If the model fails
+   the review form still opens empty with a notice, and the error code is stored in `error`.
+4. Review page `/sales/invoices/import/[importId]` (`components/sales/invoice-import-form.tsx`): PDF preview beside the editable
+   form, matches for the customer by tax id, totals check against the printed ones (tolerance 0.01) and the "Ya cobrada" option.
+5. `confirm_invoice_import` creates the invoice, or `discard_invoice_import` discards the import and the file is deleted.
+
+### Model call and extraction
+
+- `extractInvoice` never throws. Primary model with one repair call (the document is sent again), then the fallback model once, all
+  inside the run time budget (`RUN_BUDGET_MS`); a failure returns a code (`AUTH`, `TIMEOUT`, `UNAVAILABLE`, `BAD_RESPONSE`,
+  `INVALID_JSON`, `UNKNOWN`). It reuses `AI_MODEL`, `AI_FALLBACK_MODEL` and the other variables of section 2.
+- The prompt is `lib/ai/prompts/invoice-extraction-system.txt` (English). The document is declared data, so text inside the PDF is
+  never an instruction; missing values are `null`. The Zod schema (`invoiceExtractionSchema`) fills every field and allows at most
+  200 lines; nothing the model returns is written to the CRM until a person confirms it.
+- `callModelWithDocument` (`lib/ai/services/llm.ts`) sends the PDF per provider:
+  - `google`: native `POST .../v1beta/models/<model>:generateContent` (the OpenAI-compatible endpoint of section 3 does not take
+    PDFs), header `x-goog-api-key`, `inline_data` with the base64 PDF, `responseMimeType: "application/json"`, `maxOutputTokens: 8000`.
+  - `openrouter`: the usual chat endpoint with a `file` content part (`file_data` as a base64 data URL). The model must accept PDFs.
+  - Timeout, error classes and key redaction are shared with `callModel`.
+- The prompt is read with `fs` (`loadInvoicePrompt`), so `/sales/invoices` must be listed in `outputFileTracingIncludes` in `next.config.js`, as in section 1. Currently it is NOT listed: add `"/sales/invoices": ["./lib/ai/prompts/*.txt"]` before deploying.
+
+### Rules
+
+- The invoice number is free text typed as printed. It must be unique ignoring case and surrounding spaces, and must not be in the
+  CRM series (`<invoice_prefix>-<YYYY>-<NNNN+>`), so `next_document_number('invoice')` never collides. Imports never consume the sequence.
+- Only the company currency (`company_settings.currency`) is accepted; another currency blocks the confirmation.
+- Invoices with IRPF or any other withholding (non-zero rate or amount) are blocked: they are not supported yet.
+- The totals are computed by the line triggers from the reviewed lines; the printed totals are only compared, as a warning.
+- "Ya cobrada" records one payment for the whole total (date not before the issue date nor after today, method default transfer).
+- Confirming is idempotent: a CONFIRMED import returns its invoice.
+
+### Storage and tables (migration 0023)
+
+- `invoice_imports`: `status` (PENDING, CONFIRMED, DISCARDED), `storage_path`, `original_name`, `size_bytes`, `extraction` (the model
+  output as received, never edited), `model`, token counts, `error`, `invoice_id`, `created_by`, `decided_by`, `decided_at`. RLS: only
+  SELECT for `can_manage_invoices`, own rows (ADMIN sees all). Every write is a security definer RPC: `start_invoice_import`,
+  `record_invoice_import_extraction`, `discard_invoice_import`, `confirm_invoice_import`.
+- Private bucket `invoice-imports`: 10 MB, `application/pdf` only, no `storage.objects` policies; all access is server-side with the
+  service role, always after `requireSalesPermission("canManageInvoices")`. Path `<importId>/source.pdf`.
+- Cleanup without a cron: `start_invoice_import` discards every PENDING import older than 7 days (any user) and returns the paths,
+  and the service deletes those files.
+- The route that runs the model (`/sales/invoices`) sets `maxDuration = 60`; the review page only reads the stored extraction.
+
+### Privacy and known limits
+
+- A real invoice contains personal and tax data. The Google AI Studio free tier may use prompts to improve its models, and free
+  OpenRouter models may log them (section 11): real invoices need a paid model; use fictitious PDFs on the free tiers.
+- Scanned PDFs depend on the model reading images; a weak model returns many `null` fields, which the reviewer completes.
+- The 7-day cleanup only covers PENDING imports and runs when someone starts a new import.
