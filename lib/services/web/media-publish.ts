@@ -2,17 +2,38 @@ import "server-only";
 import type { MediaRef, WebDocument } from "@/lib/web/document";
 import { mapImageSlots, uploadSlots } from "@/lib/web/media/document-images";
 import { MediaError } from "@/lib/web/media/processing";
-import { MEDIA_BUCKET, mediaFolder, PUBLIC_BUCKET, variantPath } from "@/lib/web/media/storage-paths";
-import { variantKey, variantRatio, type ImageRatio } from "@/lib/web/media/variants";
+import { MEDIA_BUCKET, mediaFolder, PUBLIC_BUCKET, socialImagePath, variantPath } from "@/lib/web/media/storage-paths";
+import { SOCIAL_WIDTH, variantKey, variantRatio, type ImageRatio } from "@/lib/web/media/variants";
 import type { TemplateKey } from "@/lib/web/templates";
 import { ensureVariant, mediaStorage, pageMediaRows, storageData, type MediaRow } from "./media";
 
 export const PREPARE_MESSAGE = "No se pudieron preparar las imágenes para publicar.";
 
+/** Storage copies running at once while publishing. */
+const COPY_CONCURRENCY = 4;
+
+/** Runs `task` over `items` with at most `limit` running at once; rejects with the first failure, after which no
+ * new item starts. */
+async function forEachConcurrently<T>(items: T[], limit: number, task: (item: T) => Promise<void>): Promise<void> {
+  let next = 0;
+  let failed = false;
+  const worker = async () => {
+    while (!failed && next < items.length) {
+      try {
+        await task(items[next++]!);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+}
+
 /**
  * Makes every uploaded image the published page shows available in web-public: renders variants that were never
  * generated, checks every width the reference lists exists, then copies exactly those files that web-public does not
- * have yet. `rows` are the page's media (checkForPublish has already refused references to anything else). Throws
+ * have yet (plus the JPEG of the Open Graph image), four at a time. `rows` are the page's media (checkForPublish has already refused references to anything else). Throws
  * PREPARE_MESSAGE.
  */
 export async function prepareImagesForPublish(
@@ -44,19 +65,25 @@ export async function prepareImagesForPublish(
       for (const width of media.widths) paths.add(variantPath(pageId, media.id, media.variant, width));
       files.set(media.id, paths);
     }
+    // The 1200 px width of the social image was rendered with its JPEG, which is what og:image points at.
+    const og = document.meta.ogImage.media;
+    if (og?.source === "upload" && variantRatio(og.variant) === "1.91x1" && og.widths.includes(SOCIAL_WIDTH)) {
+      files.get(og.id)!.add(socialImagePath(pageId, og.id, og.variant));
+    }
 
     const storage = mediaStorage();
     const publicBucket = storage.from(PUBLIC_BUCKET);
     const privateBucket = storage.from(MEDIA_BUCKET);
+    const missing: string[] = [];
     for (const [mediaId, paths] of files) {
       const folder = mediaFolder(pageId, mediaId);
       const listed = storageData(await publicBucket.list(folder, { limit: 1000 }));
       const present = new Set(listed.map((file) => `${folder}/${file.name}`));
-      for (const path of paths) {
-        if (present.has(path)) continue;
-        storageData(await privateBucket.copy(path, path, { destinationBucket: PUBLIC_BUCKET }));
-      }
+      missing.push(...[...paths].filter((path) => !present.has(path)));
     }
+    await forEachConcurrently(missing, COPY_CONCURRENCY, async (path) => {
+      storageData(await privateBucket.copy(path, path, { destinationBucket: PUBLIC_BUCKET }));
+    });
   } catch (cause) {
     throw new MediaError(PREPARE_MESSAGE, { cause });
   }

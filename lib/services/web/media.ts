@@ -6,8 +6,15 @@ import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { webDocumentSchema, type MediaRef } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
 import { normaliseSource, renderThumbnail, renderVariant } from "@/lib/web/media/processing";
-import { MEDIA_BUCKET, originalPath, sourcePath, thumbnailPath, variantPath } from "@/lib/web/media/storage-paths";
-import { renderedWidths, variantKey, type Crop, type ImageRatio } from "@/lib/web/media/variants";
+import {
+  MEDIA_BUCKET,
+  originalPath,
+  socialImagePath,
+  sourcePath,
+  thumbnailPath,
+  variantPath,
+} from "@/lib/web/media/storage-paths";
+import { renderedWidths, SOCIAL_WIDTH, variantKey, type Crop, type ImageRatio } from "@/lib/web/media/variants";
 
 // Landing images: rows through the session client (RLS: can_manage_web), files through the service role, as the
 // buckets have no storage policies (migration 0020).
@@ -206,16 +213,15 @@ export async function ensureVariant(
 
   const bucket = mediaStorage().from(MEDIA_BUCKET);
   const source = await download(bucket, sourcePath(pageId, row.id));
+  const store = async (path: string, data: Buffer, contentType: string) =>
+    storageData(await bucket.upload(path, data, { contentType, cacheControl: VARIANT_CACHE_SECONDS, upsert: true }));
   // One width at a time keeps a single decoded image in memory.
   for (const width of missing) {
-    const data = await renderVariant(source, ratio, crop, width);
-    storageData(
-      await bucket.upload(variantPath(pageId, row.id, key, width), data, {
-        contentType: "image/webp",
-        cacheControl: VARIANT_CACHE_SECONDS,
-        upsert: true,
-      }),
-    );
+    await store(variantPath(pageId, row.id, key, width), await renderVariant(source, ratio, crop, width), "image/webp");
+    // The Open Graph image also gets a JPEG, written before the width is recorded so one never exists without the other.
+    if (ratio === "1.91x1" && width === SOCIAL_WIDTH) {
+      await store(socialImagePath(pageId, row.id, key), await renderVariant(source, ratio, crop, width, "jpeg"), "image/jpeg");
+    }
   }
   const variants = { ...row.variants, [key]: [...new Set([...existing, ...widths])].sort((a, b) => a - b) };
   const supabase = await createServerSupabaseClient();

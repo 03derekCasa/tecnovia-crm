@@ -215,6 +215,17 @@ describe("renderVariant", () => {
     expect([meta.format, meta.width, meta.height]).toEqual(["webp", width, height]);
   });
 
+  it("renders the social image as a 1200x628 JPEG without metadata", async () => {
+    // A source carrying EXIF and an ICC profile: none of it may reach the published file.
+    const source = await blank(2560, 1707).jpeg().withMetadata({ exif: { IFD0: { Copyright: "Acme" } } }).toBuffer();
+    expect((await sharp(source).metadata()).exif).toBeDefined();
+    const output = await renderVariant(source, "1.91x1", null, 1200, "jpeg");
+    const meta = await sharp(output).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1200, 628]);
+    expect(meta.exif).toBeUndefined();
+    expect(meta.icc).toBeUndefined();
+  });
+
   it("renders the requested crop", async () => {
     // Left half red, right half blue: cropping the right half must give a blue image.
     const red = await sharp({ create: { width: 500, height: 500, channels: 3, background: "#ff0000" } })

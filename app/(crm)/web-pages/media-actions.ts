@@ -44,6 +44,7 @@ export async function createMediaUploadAction(
   const parsed = uploadSchema.safeParse(input);
   if (!parsed.success) return validationFailure(parsed.error);
   if (parsed.data.size > MAX_BYTES) return { ok: false, message: SIZE_MESSAGE };
+  if (!isUuid(pageId)) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
   try {
     if (!(await getWebPageTemplate(pageId))) return { ok: false, message: PAGE_NOT_FOUND_MESSAGE };
     return { ok: true, message: "Subida preparada", data: await createMediaUpload(pageId) };

@@ -67,19 +67,21 @@ export async function renderThumbnail(source: Buffer): Promise<Buffer> {
     .toBuffer();
 }
 
-/** Crops a normalised source (null = centred default crop) and renders it at `width` x `width / ratio` WebP. */
+/** Crops a normalised source (null = centred default crop) and renders it at `width` x `width / ratio`, as WebP or,
+ * for the Open Graph image, as JPEG. Metadata is never kept (sharp strips it unless asked to keep it). */
 export async function renderVariant(
   source: Buffer,
   ratio: ImageRatio,
   crop: Crop | null,
   width: number,
+  format: "webp" | "jpeg" = "webp",
 ): Promise<Buffer> {
   const image = sharp(source, INPUT_OPTIONS);
   const { width: sourceWidth, height: sourceHeight } = await image.metadata();
   const area = crop ?? defaultCrop(ratio, sourceWidth, sourceHeight);
   const left = clamp(Math.round(area.x * sourceWidth), 0, sourceWidth - 1);
   const top = clamp(Math.round(area.y * sourceHeight), 0, sourceHeight - 1);
-  return image
+  const framed = image
     .extract({
       left,
       top,
@@ -87,9 +89,8 @@ export async function renderVariant(
       height: clamp(Math.round(area.height * sourceHeight), 1, sourceHeight - top),
     })
     // "cover" absorbs pixel rounding so the output always has the exact slot size.
-    .resize({ width, height: Math.round(width / RATIO_VALUES[ratio]), fit: "cover" })
-    .webp({ quality: 80 })
-    .toBuffer();
+    .resize({ width, height: Math.round(width / RATIO_VALUES[ratio]), fit: "cover" });
+  return (format === "jpeg" ? framed.jpeg({ quality: 85 }) : framed.webp({ quality: 80 })).toBuffer();
 }
 
 function clamp(value: number, min: number, max: number) {

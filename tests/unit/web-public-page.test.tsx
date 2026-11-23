@@ -196,7 +196,16 @@ describe("/p/[slug] page", () => {
     );
     const metadata = await generateMetadata(params({ slug: "reformas-primavera" }));
     const url = (key: string, w: number) => `https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${key}-${w}.webp`;
-    expect(metadata.openGraph).toMatchObject({ images: [{ url: url(og, 1200), width: 1200, height: 628 }] });
+    expect(metadata.openGraph).toMatchObject({
+      images: [
+        {
+          url: `https://public.test/web-public/${PAGE_ID}/${MEDIA_ID}/${og}-1200.jpg`,
+          width: 1200,
+          height: 628,
+          type: "image/jpeg",
+        },
+      ],
+    });
     expect(metadata.icons).toEqual({
       icon: [
         { url: url(icon, 192), sizes: "192x192", type: "image/webp" },

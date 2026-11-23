@@ -7,11 +7,13 @@ type Row = Record<string, unknown>;
 type Result = { data: unknown; error: { message: string; code?: string } | null };
 
 // In-memory stand-ins for the database tables and the two storage buckets the media code uses.
-const { db, buckets, storageCalls, failures, requireUser, rpc, revalidatePath, makeFrom } = vi.hoisted(() => {
+const { db, buckets, storageCalls, failures, copyLoad, requireUser, rpc, revalidatePath, makeFrom } = vi.hoisted(() => {
   const db: Record<string, Row[]> = { web_pages: [], web_media: [] };
   const buckets: Record<string, Map<string, Buffer>> = { "web-media": new Map(), "web-public": new Map() };
   const storageCalls: { bucket: string; method: string; args: unknown[] }[] = [];
-  const failures = { copy: false };
+  const failures: { copy: boolean; copyPath: string | null } = { copy: false, copyPath: null };
+  // Copies running at the same time, and the most seen at once.
+  const copyLoad = { active: 0, max: 0 };
 
   // Chainable PostgREST-like query over db[table]: select / insert / update with eq, in and order.
   const makeFrom = () =>
@@ -70,6 +72,7 @@ const { db, buckets, storageCalls, failures, requireUser, rpc, revalidatePath, m
     buckets,
     storageCalls,
     failures,
+    copyLoad,
     makeFrom,
     requireUser: vi.fn(),
     rpc: vi.fn(async (): Promise<Result> => ({ data: 5, error: null })),
@@ -104,7 +107,11 @@ function bucketApi(bucket: string) {
     },
     copy: async (from: string, to: string, options?: { destinationBucket?: string }) => {
       log("copy", from, to, options);
-      if (failures.copy) return { data: null, error: { message: "copy failed" } };
+      copyLoad.active++;
+      copyLoad.max = Math.max(copyLoad.max, copyLoad.active);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      copyLoad.active--;
+      if (failures.copy || failures.copyPath === from) return { data: null, error: { message: "copy failed" } };
       const file = files.get(from);
       if (!file) return { data: null, error: { message: "Object not found" } };
       buckets[options?.destinationBucket ?? bucket]!.set(to, file);
@@ -245,6 +252,9 @@ beforeEach(() => {
   buckets["web-public"]!.clear();
   storageCalls.length = 0;
   failures.copy = false;
+  failures.copyPath = null;
+  // `active` is not reset: copies a failed publish left running still finish after their test.
+  copyLoad.max = 0;
   rpc.mockResolvedValue({ data: 5, error: null });
 });
 
@@ -263,6 +273,14 @@ describe("createMediaUploadAction", () => {
       "NEXT_REDIRECT /dashboard",
     );
     expect(calls("createSignedUploadUrl")).toEqual([]);
+  });
+
+  it("refuses a page id that is not a UUID before any query", async () => {
+    asEmployee(true);
+    const result = await createMediaUploadAction("not-a-uuid", { size: 1000 });
+    expect(result).toEqual({ ok: false, message: "La landing no existe." });
+    expect(sessionFrom).not.toHaveBeenCalled();
+    expect(storageCalls).toEqual([]);
   });
 
   it("refuses a page that does not exist", async () => {
@@ -405,6 +423,27 @@ describe("ensureVariantAction", () => {
     expect(result.ok && result.data!.ref).toMatchObject({ widths: [192, 512, 640, 1280] });
   });
 
+  it("also renders the 1200 px social width of 1.91x1 variants as a JPEG", async () => {
+    asEmployee(true);
+    const key = variantKey("1.91x1", null);
+    await seedMedia(2560, 1707);
+    const result = await ensureVariantAction(PAGE_ID, { mediaId: MEDIA_ID, ratio: "1.91x1", crop: null });
+    expect(result.ok && result.data!.ref).toMatchObject({ widths: [640, 1200, 1280, 1920] });
+    const jpeg = calls("upload").find((c) => c.args[0] === `${PAGE_ID}/${MEDIA_ID}/${key}-1200.jpg`);
+    expect(jpeg?.args[1]).toMatchObject({ contentType: "image/jpeg" });
+    const meta = await sharp(buckets["web-media"]!.get(`${PAGE_ID}/${MEDIA_ID}/${key}-1200.jpg`)!).metadata();
+    expect([meta.format, meta.width, meta.height]).toEqual(["jpeg", 1200, 628]);
+    // The WebP of the same width stays for in-page use.
+    expect(buckets["web-media"]!.has(`${PAGE_ID}/${MEDIA_ID}/${key}-1200.webp`)).toBe(true);
+  });
+
+  it("renders no JPEG for other ratios", async () => {
+    asEmployee(true);
+    await seedMedia(2560, 1707);
+    await ensureVariantAction(PAGE_ID, { mediaId: MEDIA_ID, ratio: "16x9", crop: null });
+    expect(calls("upload").map((c) => c.args[0]).filter((p) => String(p).endsWith(".jpg"))).toEqual([]);
+  });
+
   it("refuses a crop narrower than 320 px of the source", async () => {
     asEmployee(true);
     await seedMedia(2000, 1500);
@@ -521,6 +560,45 @@ describe("publishWebPageAction with uploaded images", () => {
     await seedMedia(2000, 1500);
     seedPage(documentWithHero(upload("4x3")));
     failures.copy = true;
+    const result = await publishWebPageAction(PAGE_ID, 4);
+    expect(result).toEqual({ ok: false, message: PREPARE_MESSAGE });
+    expect(rpc).not.toHaveBeenCalled();
+  });
+
+  it("copies every file, four at a time, including the social image JPEG", async () => {
+    asAdmin();
+    await seedMedia(2560, 1707);
+    const hero = documentWithHero(upload("4x3"));
+    const og = upload("1.91x1", null, [640, 1200, 1280, 1920]);
+    seedPage({ ...hero, meta: { ...hero.meta, ogImage: { media: og, crop: null } } });
+    expect((await publishWebPageAction(PAGE_ID, 4)).ok).toBe(true);
+    const heroKey = variantKey("4x3", null);
+    const ogKey = variantKey("1.91x1", null);
+    const expected = [
+      ...[640, 1280, 1920].map((w) => `${PAGE_ID}/${MEDIA_ID}/${heroKey}-${w}.webp`),
+      ...[640, 1200, 1280, 1920].map((w) => `${PAGE_ID}/${MEDIA_ID}/${ogKey}-${w}.webp`),
+      `${PAGE_ID}/${MEDIA_ID}/${ogKey}-1200.jpg`,
+    ];
+    expect(calls("copy").map((c) => c.args[1]).sort()).toEqual([...expected].sort());
+    for (const path of expected) expect(buckets["web-public"]!.has(path)).toBe(true);
+    expect(copyLoad.max).toBe(4);
+  });
+
+  it("copies no JPEG for a 1.91x1 image outside the social image", async () => {
+    asAdmin();
+    await seedMedia(2560, 1707);
+    seedPage(documentWithHero(upload("4x3")));
+    expect((await publishWebPageAction(PAGE_ID, 4)).ok).toBe(true);
+    expect(calls("copy").map((c) => String(c.args[1])).filter((p) => p.endsWith(".jpg"))).toEqual([]);
+  });
+
+  it("blocks the publish when one of several concurrent copies fails", async () => {
+    asAdmin();
+    await seedMedia(2560, 1707);
+    const hero = documentWithHero(upload("4x3"));
+    const og = upload("1.91x1", null, [640, 1200, 1280, 1920]);
+    seedPage({ ...hero, meta: { ...hero.meta, ogImage: { media: og, crop: null } } });
+    failures.copyPath = `${PAGE_ID}/${MEDIA_ID}/${variantKey("1.91x1", null)}-1200.jpg`;
     const result = await publishWebPageAction(PAGE_ID, 4);
     expect(result).toEqual({ ok: false, message: PREPARE_MESSAGE });
     expect(rpc).not.toHaveBeenCalled();

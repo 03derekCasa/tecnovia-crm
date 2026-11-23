@@ -3,7 +3,7 @@ import { createPublicClient } from "@/lib/supabase/public";
 import type { MediaRef, WebDocument } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
 import { demoMediaResolver, type MediaResolver, type ResolvedImage } from "@/lib/web/media/resolver";
-import { MEDIA_BUCKET, PUBLIC_BUCKET, variantPath } from "@/lib/web/media/storage-paths";
+import { MEDIA_BUCKET, PUBLIC_BUCKET, socialImagePath, variantPath } from "@/lib/web/media/storage-paths";
 import { faviconWidths, RATIO_VALUES, SOCIAL_WIDTH, variantRatio } from "@/lib/web/media/variants";
 import { mediaStorage, SIGNED_URL_SECONDS, storageData } from "./media";
 
@@ -46,11 +46,12 @@ export async function createDraftMediaResolver(pageId: string, document: WebDocu
       : demoMediaResolver(ref, slot);
 }
 
-/** Builds public URLs of published variant widths (string building only, no request). */
+/** Public URL of a published file (string building only, no request). */
+const publicUrl = (path: string) => createPublicClient().storage.from(PUBLIC_BUCKET).getPublicUrl(path).data.publicUrl;
+
+/** Builds public URLs of published variant widths. */
 function publicVariantUrls(pageId: string) {
-  const bucket = createPublicClient().storage.from(PUBLIC_BUCKET);
-  return (ref: UploadRef, width: number) =>
-    bucket.getPublicUrl(variantPath(pageId, ref.id, ref.variant, width)).data.publicUrl;
+  return (ref: UploadRef, width: number) => publicUrl(variantPath(pageId, ref.id, ref.variant, width));
 }
 
 /** Resolver for the published page: publishing copied every width of each reference to web-public. */
@@ -60,13 +61,13 @@ export function publicMediaResolver(pageId: string): MediaResolver {
     ref?.source === "upload" ? responsive(ref, (w) => url(ref, w)) : demoMediaResolver(ref, slot);
 }
 
-/** Open Graph image (the 1200 px wide 1.91x1 width) and favicons (192 and 512 squares) of a published page, when
- * the references carry those widths. */
+/** Open Graph image (the JPEG of the 1200 px wide 1.91x1 width) and favicons (192 and 512 squares) of a published
+ * page, when the references carry those widths. */
 export function publicMetaImages(
   pageId: string,
   meta: WebDocument["meta"],
 ): {
-  ogImage: { url: string; width: number; height: number } | null;
+  ogImage: { url: string; width: number; height: number; type: string } | null;
   icons: { url: string; sizes: string; type: string }[];
 } {
   const url = publicVariantUrls(pageId);
@@ -75,7 +76,12 @@ export function publicMetaImages(
   return {
     ogImage:
       og?.source === "upload" && variantRatio(og.variant) === "1.91x1" && og.widths.includes(SOCIAL_WIDTH)
-        ? { url: url(og, SOCIAL_WIDTH), width: SOCIAL_WIDTH, height: Math.round(SOCIAL_WIDTH / RATIO_VALUES["1.91x1"]) }
+        ? {
+            url: publicUrl(socialImagePath(pageId, og.id, og.variant)),
+            width: SOCIAL_WIDTH,
+            height: Math.round(SOCIAL_WIDTH / RATIO_VALUES["1.91x1"]),
+            type: "image/jpeg",
+          }
         : null,
     icons:
       icon?.source === "upload" && variantRatio(icon.variant) === "1x1"
