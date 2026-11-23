@@ -16,7 +16,7 @@ vi.mock("@/lib/supabase/admin", () => ({
       q.eq = () => q;
       q.abortSignal = () => q;
       q.maybeSingle = async () => ({ data: tables[table] ?? null, error: null });
-      q.insert = (row: unknown) => insert(table, row);
+      q.insert = (row: unknown) => ({ abortSignal: () => insert(table, row) });
       return q;
     },
   }),
@@ -110,7 +110,10 @@ describe("submitWebForm", () => {
   };
 
   it("files the request with the landing origin and records the submission", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     await expect(submitWebForm(target, input)).resolves.toEqual({ requestId: "req-1" });
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
     expect(processPublicRequest).toHaveBeenCalledWith(
       {
         firstName: "Ana",
@@ -134,7 +137,10 @@ describe("submitWebForm", () => {
   });
 
   it("truncates the subject to 200 characters", async () => {
+    const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     await submitWebForm({ ...target, publicName: "x".repeat(300) }, input);
+    expect(spy).not.toHaveBeenCalled();
+    spy.mockRestore();
     expect(processPublicRequest.mock.calls[0]![0].subject).toHaveLength(200);
   });
 
@@ -142,15 +148,16 @@ describe("submitWebForm", () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
     insert.mockResolvedValue({ error: { message: "boom" } });
     await expect(submitWebForm(target, input)).resolves.toEqual({ requestId: "req-1" });
-    expect(spy).toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith("Could not record web form submission", { message: "boom" });
     spy.mockRestore();
   });
 
   it("logs and swallows a thrown insert error", async () => {
     const spy = vi.spyOn(console, "error").mockImplementation(() => {});
-    insert.mockRejectedValue(new Error("boom"));
+    const failure = new Error("boom");
+    insert.mockRejectedValue(failure);
     await expect(submitWebForm(target, input)).resolves.toEqual({ requestId: "req-1" });
-    expect(spy).toHaveBeenCalled();
+    expect(spy).toHaveBeenCalledWith("Could not record web form submission", failure);
     spy.mockRestore();
   });
 
