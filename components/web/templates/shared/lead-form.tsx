@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { clsx } from "clsx";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { webFormSchema, type WebFormInput } from "@/lib/validations/webForm";
@@ -38,6 +38,17 @@ const ERROR_CLASS = "mt-2 text-[14px] font-medium leading-[20px]";
 
 type FieldName = keyof WebFormInput;
 
+const noSubscription = () => () => {};
+
+// False in the server render and during hydration, true once the client has taken over.
+function useHydrated() {
+  return useSyncExternalStore(
+    noSubscription,
+    () => true,
+    () => false,
+  );
+}
+
 export type LeadFormClasses = {
   /** The <form> surface (fill, radius, padding). */
   form: string;
@@ -65,6 +76,8 @@ export function LeadForm({
 }) {
   const fieldId = (name: string) => `${anchor}-${name}`;
   const enabled = ctx.form.kind !== "disabled";
+  // Until hydration attaches the submit handler a native submit would bypass it, so the controls stay disabled.
+  const hydrated = useHydrated();
   const [result, setResult] = useState<SubmitResult | null>(null);
   const {
     register,
@@ -77,7 +90,6 @@ export function LeadForm({
   });
 
   async function onSubmit(values: WebFormInput) {
-    setResult(null);
     const next = await submitLeadForm(ctx.form, values);
     if (next.status === "error") {
       for (const [name, messages] of Object.entries(next.fieldErrors ?? {})) {
@@ -109,9 +121,22 @@ export function LeadForm({
     );
 
   return (
-    <form className={c.form} onSubmit={enabled ? handleSubmit(onSubmit) : undefined}>
+    // method="post": should a native submit ever happen, the data must not end up in a URL.
+    <form
+      method="post"
+      className={c.form}
+      onSubmit={
+        enabled
+          ? (event) => {
+              // Cleared before validation, so an earlier status or alert never sits next to new field errors.
+              setResult(null);
+              return handleSubmit(onSubmit)(event);
+            }
+          : undefined
+      }
+    >
       <fieldset
-        disabled={!enabled}
+        disabled={!enabled || !hydrated}
         aria-describedby={enabled ? undefined : fieldId("note")}
         className="m-0 grid min-w-0 gap-5 border-0 p-0 sm:grid-cols-2"
       >

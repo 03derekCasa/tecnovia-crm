@@ -150,7 +150,7 @@ describe("Landing (services)", () => {
     expect(form).not.toMatch(/<form[^>]*aria-describedby/);
     expect(form).toContain('id="form-note"');
     expect(form).toContain("El envío del formulario todavía no está disponible.");
-    expect(form).not.toContain("required");
+    expect(form).not.toContain('required=""');
     expect(form).not.toContain('name="website"');
   });
 
@@ -414,24 +414,34 @@ describe("landing form modes", () => {
     }
   });
 
-  it("enables the live form with required fields and a hidden honeypot", () => {
+  it.each([{ kind: "preview" }, { kind: "live", slug: "x" }] as const)(
+    "keeps the $kind form inert and post-only until hydration",
+    (mode) => {
+      // renderToStaticMarkup is the server render: no submit handler is attached yet.
+      const form = formHtml(mode);
+      expect(form).toMatch(/<form [^>]*method="post"/);
+      expect(form).toMatch(/<fieldset [^>]*disabled=""/);
+      // Disabled only until hydration, not unavailable: no note describing it.
+      expect(form).not.toMatch(/<fieldset[^>]*aria-describedby/);
+    },
+  );
+
+  it("prepares the live form with required fields and a hidden honeypot", () => {
     const form = formHtml({ kind: "live", slug: "x" });
-    expect(form).toMatch(/<fieldset(?![^>]*disabled)[^>]*>/);
     expect(form).not.toContain("El envío del formulario todavía no está disponible.");
     for (const name of ["firstName", "lastName", "email", "message", "consent"]) {
       expect(control(form, name), name).toContain('required=""');
     }
     expect(control(form, "consent")).toContain('type="checkbox"');
-    for (const name of ["phone", "companyName"]) expect(control(form, name), name).not.toContain("required");
+    for (const name of ["phone", "companyName"]) expect(control(form, name), name).not.toContain('required=""');
     const honeypot = form.match(/<div aria-hidden="true"[^>]*>(?:(?!<\/div>).)*name="website"(?:(?!<\/div>).)*<\/div>/)?.[0] ?? "";
     expect(honeypot).toMatch(/<input [^>]*tabindex="-1"/i);
     expect(honeypot).toContain('autoComplete="off"');
   });
 
-  it("enables the preview form", () => {
+  it("prepares the preview form", () => {
     const form = formHtml({ kind: "preview" });
-    expect(form).not.toMatch(/<fieldset[^>]*disabled/);
-    expect(form).not.toMatch(/<button [^>]*disabled=""/);
+    expect(form).not.toContain("El envío del formulario todavía no está disponible.");
     expect(control(form, "firstName")).toContain('required=""');
     expect(form).toContain('name="website"');
   });
