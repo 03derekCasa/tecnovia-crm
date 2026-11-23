@@ -42,11 +42,36 @@ const PROVIDER_REQUESTS: Record<AiProvider, (apiKey: string) => ProviderRequest>
 
 type ProviderError = { message?: string };
 
+// Union of the OpenAI-compatible chat shape and Google's native generateContent shape.
 type ProviderBody = {
   model?: string;
   choices?: { message?: { content?: unknown } }[];
   usage?: { prompt_tokens?: number; completion_tokens?: number };
+  candidates?: { content?: { parts?: { text?: string; thought?: boolean }[] } }[];
+  usageMetadata?: { promptTokenCount?: number; candidatesTokenCount?: number };
+  modelVersion?: string;
   error?: ProviderError;
+};
+
+type Extracted = { text: unknown; model?: string; inputTokens?: number; outputTokens?: number };
+type Extract = (body: ProviderBody | null) => Extracted;
+
+const extractChat: Extract = (body) => ({
+  text: body?.choices?.[0]?.message?.content,
+  model: body?.model,
+  inputTokens: body?.usage?.prompt_tokens,
+  outputTokens: body?.usage?.completion_tokens,
+});
+
+// Thinking models may return `thought` parts; only the answer parts are joined.
+const extractGoogleNative: Extract = (body) => {
+  const parts = (body?.candidates?.[0]?.content?.parts ?? []).filter((p) => p.thought !== true && typeof p.text === "string");
+  return {
+    text: parts.length ? parts.map((p) => p.text).join("") : undefined,
+    model: body?.modelVersion,
+    inputTokens: body?.usageMetadata?.promptTokenCount,
+    outputTokens: body?.usageMetadata?.candidatesTokenCount,
+  };
 };
 
 // AbortSignal.timeout also aborts while the body is being read.
@@ -59,24 +84,23 @@ function kindForStatus(status: number, message: string | undefined): ModelErrorK
   return "BAD_RESPONSE";
 }
 
-export async function callModel(input: {
-  config: AiConfig;
-  model: string;
-  messages: ChatMessage[];
-  fetchImpl?: typeof fetch;
-}): Promise<ModelResponse> {
-  const { config, model, messages, fetchImpl = fetch } = input;
+// Shared fetch, timeout, error mapping, key redaction and empty-content handling.
+async function requestModel(
+  config: AiConfig,
+  model: string,
+  request: ProviderRequest,
+  extract: Extract,
+  fetchImpl: typeof fetch,
+): Promise<ModelResponse> {
   // Provider messages may echo credentials; never let the key reach an error message.
   const redact = (text: string) => text.split(config.apiKey).join("[redacted]");
-
-  const request = PROVIDER_REQUESTS[config.provider](config.apiKey);
 
   let res: Response;
   try {
     res = await fetchImpl(request.url, {
       method: "POST",
       headers: request.headers,
-      body: JSON.stringify({ model, messages, temperature: 0.2, ...request.body }),
+      body: JSON.stringify(request.body),
       signal: AbortSignal.timeout(config.timeoutMs),
     });
   } catch (e) {
@@ -102,7 +126,7 @@ export async function callModel(input: {
     throw new ModelError("BAD_RESPONSE", `Model returned an error: ${redact(body.error.message ?? "unknown")}`, res.status);
   }
 
-  const text = body?.choices?.[0]?.message?.content;
+  const { text, ...meta } = extract(body);
   // A reasoning model that runs out of tokens answers with empty content; another model may still answer.
   if (text == null || (typeof text === "string" && !text.trim())) {
     throw new ModelError("UNAVAILABLE", "Model returned no content", res.status);
@@ -111,8 +135,63 @@ export async function callModel(input: {
 
   return {
     text,
-    model: body?.model ?? model,
-    inputTokens: body?.usage?.prompt_tokens ?? 0,
-    outputTokens: body?.usage?.completion_tokens ?? 0,
+    model: meta.model ?? model,
+    inputTokens: meta.inputTokens ?? 0,
+    outputTokens: meta.outputTokens ?? 0,
   };
+}
+
+// OpenAI-compatible chat request (OpenRouter and Google's compat endpoint).
+function chatRequest(config: AiConfig, model: string, messages: unknown[]): ProviderRequest {
+  const request = PROVIDER_REQUESTS[config.provider](config.apiKey);
+  return { ...request, body: { model, messages, temperature: 0.2, ...request.body } };
+}
+
+export function callModel(input: {
+  config: AiConfig;
+  model: string;
+  messages: ChatMessage[];
+  fetchImpl?: typeof fetch;
+}): Promise<ModelResponse> {
+  const { config, model, messages, fetchImpl = fetch } = input;
+  return requestModel(config, model, chatRequest(config, model, messages), extractChat, fetchImpl);
+}
+
+// Sends one document (PDF) plus a prompt. Google uses its native generateContent endpoint, which
+// accepts inline PDFs; OpenRouter uses the chat endpoint with a `file` content part.
+export function callModelWithDocument(input: {
+  config: AiConfig;
+  model: string;
+  system: string;
+  prompt: string;
+  document: { data: Uint8Array; mimeType: "application/pdf"; fileName: string };
+  fetchImpl?: typeof fetch;
+}): Promise<ModelResponse> {
+  const { config, model, system, prompt, document, fetchImpl = fetch } = input;
+  const base64 = Buffer.from(document.data).toString("base64");
+
+  if (config.provider === "google") {
+    const request: ProviderRequest = {
+      url: `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`,
+      headers: { "x-goog-api-key": config.apiKey, "Content-Type": "application/json" },
+      body: {
+        systemInstruction: { parts: [{ text: system }] },
+        contents: [{ role: "user", parts: [{ inline_data: { mime_type: document.mimeType, data: base64 } }, { text: prompt }] }],
+        generationConfig: { temperature: 0.2, maxOutputTokens: 8000, responseMimeType: "application/json" },
+      },
+    };
+    return requestModel(config, model, request, extractGoogleNative, fetchImpl);
+  }
+
+  const messages = [
+    { role: "system", content: system },
+    {
+      role: "user",
+      content: [
+        { type: "file", file: { filename: document.fileName, file_data: `data:${document.mimeType};base64,${base64}` } },
+        { type: "text", text: prompt },
+      ],
+    },
+  ];
+  return requestModel(config, model, chatRequest(config, model, messages), extractChat, fetchImpl);
 }
