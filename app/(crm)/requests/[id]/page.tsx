@@ -106,14 +106,18 @@ export default async function RequestDetailPage(
                     {landing && (
                       <>
                         {" "}
-                        <a
-                          href={`/p/${landing.slug}`}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="font-bold text-ink hover:text-brand-600"
-                        >
-                          {landing.publicName}
-                        </a>
+                        {landing.published ? (
+                          <a
+                            href={`/p/${landing.slug}`}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="font-bold text-ink hover:text-brand-600"
+                          >
+                            {landing.publicName}
+                          </a>
+                        ) : (
+                          <span className="font-bold text-ink">{landing.publicName}</span>
+                        )}
                       </>
                     )}
                   </>

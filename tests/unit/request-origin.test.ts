@@ -38,10 +38,15 @@ describe("getRequestLandingOrigin", () => {
     eq.mockClear();
   });
 
-  it("maps the page row", async () => {
-    result.current = { data: { public_name: "Otoño", slug: "otono" }, error: null };
-    await expect(getRequestLandingOrigin("p1")).resolves.toEqual({ publicName: "Otoño", slug: "otono" });
+  it("maps a published page row", async () => {
+    result.current = { data: { public_name: "Otoño", slug: "otono", status: "published" }, error: null };
+    await expect(getRequestLandingOrigin("p1")).resolves.toEqual({ publicName: "Otoño", slug: "otono", published: true });
     expect(eq).toHaveBeenCalledWith("id", "p1");
+  });
+
+  it("flags a page that is not published", async () => {
+    result.current = { data: { public_name: "Otoño", slug: "otono", status: "draft" }, error: null };
+    await expect(getRequestLandingOrigin("p1")).resolves.toEqual({ publicName: "Otoño", slug: "otono", published: false });
   });
 
   it("returns null on error or missing row", async () => {

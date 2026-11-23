@@ -69,15 +69,15 @@ export function requestOriginLabel(source: string): string {
   return source;
 }
 
-export async function getRequestLandingOrigin(pageId: string): Promise<{ publicName: string; slug: string } | null> {
+export async function getRequestLandingOrigin(pageId: string): Promise<{ publicName: string; slug: string; published: boolean } | null> {
   await requireAdmin();
   const supabase = await createServerSupabaseClient();
   const { data, error } = await supabase
     .from("web_pages")
-    .select("public_name, slug")
+    .select("public_name, slug, status")
     .eq("id", pageId)
     .abortSignal(AbortSignal.timeout(5000))
     .maybeSingle();
   if (error || !data) return null;
-  return { publicName: data.public_name, slug: data.slug };
+  return { publicName: data.public_name, slug: data.slug, published: data.status === "published" };
 }
