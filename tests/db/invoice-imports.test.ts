@@ -104,6 +104,11 @@ describe("migration 0023: invoice imports", () => {
       { column_name: "order_id", is_nullable: "YES" },
       { column_name: "source", is_nullable: "NO" },
     ]);
+    // confirm_invoice_import maps a unique violation on these two names (and only these) to the duplicate message.
+    const indexes = await t.db.query<{ name: string }>(
+      "select indexrelid::regclass::text as name from pg_index where indrelid = 'public.invoices'::regclass and indisunique and indexrelid::regclass::text like 'invoices_number%' order by 1",
+    );
+    expect(indexes.rows.map((i) => i.name)).toEqual(["invoices_number_key", "invoices_number_normalized_key"]);
   });
 
   it("is idempotent when applied again", async () => {
@@ -250,6 +255,7 @@ describe("migration 0023: invoice imports", () => {
   it("user without can_manage_invoices cannot start", async () => {
     await expect(start(seller)).rejects.toThrow("No tienes permiso para gestionar facturas");
     await expect(start(invoicer, "factura.pdf", 10485761)).rejects.toThrow("El PDF está vacío o supera los 10 MB.");
+    await expect(start(invoicer, "factura.pdf", 0)).rejects.toThrow("El PDF está vacío o supera los 10 MB.");
   });
 
   it("records the extraction only on a pending import of its owner", async () => {
@@ -307,6 +313,29 @@ describe("migration 0023: invoice imports", () => {
     ).rejects.toThrow(/invoices_source_order_chk/);
   });
 
+  it("imported invoices cannot have an order_id", async () => {
+    const { orderId } = await r.newOrder(admin, [service(1, 10)]);
+    await expect(
+      withRollback(t.db, () =>
+        t.db.query(
+          "insert into public.invoices (number, customer_name, due_date, source, order_id) values ('X-IMPORT-1', 'Acme', current_date, 'IMPORT', $1)",
+          [orderId],
+        ),
+      ),
+    ).rejects.toThrow(/invoices_source_order_chk/);
+  });
+
+  it("admin can record and discard another user's import", async () => {
+    const { import_id, storage_path } = await start(invoicer);
+    await r.call(admin, "public.record_invoice_import_extraction($1, null, null, null, null, 'timeout')", [import_id]);
+    const { rows } = await t.db.query<{ error: string }>("select error from public.invoice_imports where id = $1", [
+      import_id,
+    ]);
+    expect(rows[0]!.error).toBe("timeout");
+    expect(await r.call<string>(admin, "public.discard_invoice_import($1)", [import_id])).toBe(storage_path);
+    expect(await importRow(import_id)).toMatchObject({ status: "DISCARDED", decided_by: admin });
+  });
+
   it("keeps the RPCs closed to anon", async () => {
     const { rows } = await t.db.query<{ name: string; anon: boolean; authenticated: boolean }>(
       `select p.proname as name,
@@ -320,5 +349,67 @@ describe("migration 0023: invoice imports", () => {
     );
     expect(rows).toHaveLength(5);
     for (const row of rows) expect(row).toMatchObject({ anon: false, authenticated: true });
+  });
+
+  it("confirm and save_quote resolve the customer from a contact and its company", async () => {
+    const { rows } = await t.db.query<{ company_id: string; contact_id: string }>(
+      `with c as (insert into public.companies (name, normalized_name, tax_id) values ('Helpers SL', 'helpers sl', 'B123')
+                  returning id)
+       insert into public.contacts (first_name, last_name, email, normalized_email, company_id)
+       select 'Eva', 'Ruiz', 'eva@test.dev', 'eva@test.dev', id from c
+       returning company_id, id as contact_id`,
+    );
+    const { company_id, contact_id } = rows[0]!;
+    const { import_id } = await start(invoicer);
+    const id = await confirm(invoicer, import_id, invoiceData({ customer_name: null, contact_id }));
+    expect(await invoice(id)).toMatchObject({ company_id, customer_name: "Helpers SL", customer_tax_id: "B123" });
+
+    const quoteId = await r.saveQuote(admin, { contact_id }, [service(1, 10)]);
+    const quote = (
+      await t.db.query("select company_id, customer_name, customer_tax_id, customer_email from public.sales_quotes where id = $1", [
+        quoteId,
+      ])
+    ).rows[0];
+    expect(quote).toEqual({ company_id, customer_name: "Helpers SL", customer_tax_id: "B123", customer_email: "eva@test.dev" });
+  });
+
+  it("save_quote keeps its customer, salesperson and line messages", async () => {
+    const missing = "00000000-0000-4000-8000-000000000000";
+    await expect(r.saveQuote(admin, { contact_id: missing }, [service(1, 10)])).rejects.toThrow("Contacto no encontrado");
+    await expect(r.saveQuote(admin, { company_id: missing }, [service(1, 10)])).rejects.toThrow("Empresa no encontrada");
+    await expect(r.saveQuote(admin, {}, [service(1, 10)])).rejects.toThrow("Indica un cliente");
+    await expect(r.saveQuote(admin, { customer_name: "Acme", salesperson_id: invoicer }, [service(1, 10)])).resolves.toBeTruthy();
+    const employee = await t.createUser({ email: "employee-helpers@test.dev" });
+    await expect(r.saveQuote(admin, { customer_name: "Acme", salesperson_id: employee }, [service(1, 10)])).rejects.toThrow(
+      "El comercial seleccionado no puede vender",
+    );
+    await expect(r.saveQuote(seller, { customer_name: "Acme", salesperson_id: invoicer }, [service(1, 10)])).rejects.toThrow(
+      "Solo un administrador puede asignar otro comercial",
+    );
+    await expect(
+      r.saveQuote(admin, { customer_name: "Acme" }, [{ ...service(1, 10), product_id: missing }]),
+    ).rejects.toThrow("Producto no encontrado");
+    await expect(r.saveQuote(admin, { customer_name: "Acme" }, [{ ...service(1, 10), description: " " }])).rejects.toThrow(
+      "Cada línea necesita una descripción",
+    );
+    await expect(r.saveQuote(admin, { customer_name: "Acme" }, [service(1, -1)])).rejects.toThrow(
+      "El precio de cada línea no puede ser negativo",
+    );
+    await expect(r.saveQuote(admin, { customer_name: "Acme" }, [service(1, 10, 101)])).rejects.toThrow(
+      "El descuento y el IVA deben estar entre 0 y 100",
+    );
+  });
+
+  it("keeps the shared sales helpers internal", async () => {
+    const { rows } = await t.db.query<{ name: string; anon: boolean; authenticated: boolean }>(
+      `select p.proname as name,
+              has_function_privilege('anon', p.oid, 'execute') as anon,
+              has_function_privilege('authenticated', p.oid, 'execute') as authenticated
+         from pg_proc p
+        where p.pronamespace = 'private'::regnamespace
+          and p.proname in ('sales_validate_lines', 'sales_resolve_customer', 'sales_check_salesperson')`,
+    );
+    expect(rows).toHaveLength(3);
+    for (const row of rows) expect(row).toMatchObject({ anon: false, authenticated: false });
   });
 });
