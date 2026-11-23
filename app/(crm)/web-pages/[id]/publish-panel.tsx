@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useTransition } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AlertTriangle, Copy, ExternalLink, XCircle } from "lucide-react";
 import { toast } from "sonner";
@@ -111,7 +112,12 @@ export function PublishPanel({ pageId, draftVersion, status, canPublish, publicU
                 {issue.level === "error"
                   ? <XCircle size={13} className="mt-0.5 shrink-0" role="img" aria-label="Error" />
                   : <AlertTriangle size={13} className="mt-0.5 shrink-0" role="img" aria-label="Aviso" />}
-                {issue.message}
+                {/* Archived pages cannot be edited, so their issues stay plain text. */}
+                {issue.sectionId && status !== "archived" ? (
+                  <Link href={`/web-pages/${pageId}/edit?section=${encodeURIComponent(issue.sectionId)}`} className="underline">
+                    {issue.message}
+                  </Link>
+                ) : issue.message}
               </li>
             ))}
           </ul>

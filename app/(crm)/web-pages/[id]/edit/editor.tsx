@@ -2,6 +2,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
+import { toast } from "sonner";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { sectionAnchors, type WebDocument } from "@/lib/web/document";
 import {
@@ -12,11 +13,11 @@ import {
   type EditorSnapshot,
   type HistoryAction,
 } from "@/lib/web/editor/history";
-import { createSaveQueue, createSnapshotSave, hasUnsavedChanges, type SaveState } from "@/lib/web/editor/save-queue";
+import { createSaveQueue, createSnapshotSave, hasUnsavedChanges, saveVersion, type SaveState } from "@/lib/web/editor/save-queue";
 import type { PaletteKey } from "@/lib/web/palettes";
 import { PAGE_CONFLICT_MESSAGE } from "@/lib/web/status";
 import type { TemplateKey } from "@/lib/web/templates";
-import { changeDesignAction, saveDraftAction } from "../../actions";
+import { changeDesignAction, saveDraftAction, saveRevisionAction } from "../../actions";
 import type { Device } from "../../devices";
 import { PageMediaProvider } from "../media-picker";
 import { DesignDialog, type TemplateSwitch } from "./design-dialog";
@@ -36,7 +37,8 @@ export type EditorPage = {
   document: WebDocument;
 };
 
-type EditorProps = { page: EditorPage };
+/** `initialSectionId` (the edit page's `?section=`) is selected when the document has that section. */
+type EditorProps = { page: EditorPage; initialSectionId?: string };
 
 // "Recargar" after a conflict refreshes the server data and, once it has arrived, remounts the session with it, so
 // history, autosave and selection start again from the stored draft.
@@ -56,7 +58,7 @@ export function WebPageEditor(props: EditorProps) {
   return <EditorSession key={generation} {...props} reloading={reloading} onReload={reload} />;
 }
 
-function EditorSession({ page, reloading, onReload }: EditorProps & { reloading: boolean; onReload: () => void }) {
+function EditorSession({ page, initialSectionId, reloading, onReload }: EditorProps & { reloading: boolean; onReload: () => void }) {
   const router = useRouter();
   // Template changes are not undoable, so the template lives outside the history; the save reads the latest one.
   const [template, setTemplate] = useState(page.template);
@@ -81,15 +83,19 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
       (state, version, conflictMessage) => setSave({ state, version, conflictMessage }),
     ),
   );
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  // An id that is not in the document selects nothing, as `selected` below finds no section for it.
+  const [selectedId, setSelectedId] = useState<string | null>(initialSectionId ?? null);
   const [device, setDevice] = useState<Device>("desktop");
   const [designOpen, setDesignOpen] = useState(false);
-  const [confirmLeave, setConfirmLeave] = useState(false);
+  // Where the editor goes once leaving with unsaved changes is confirmed.
+  const [leaveTo, setLeaveTo] = useState<string | null>(null);
+  // While a version is saved nothing is edited, so no autosave moves the draft version the version save sends.
+  const [savingVersion, setSavingVersion] = useState(false);
   // Until a template change is saved nothing is edited, so no edit is built on references the server reframes.
   const [switching, setSwitching] = useState(false);
 
   const conflict = save.state === "conflict";
-  const locked = conflict || switching;
+  const locked = conflict || switching || savingVersion;
   const { document } = history.present;
   const selected = document.sections.find((s) => s.id === selectedId) ?? null;
   const anchor = selected ? (sectionAnchors(document.sections)[selected.id] ?? null) : null;
@@ -118,12 +124,21 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
     void queue.flush().finally(() => setSwitching(false));
   };
 
-  // The detail page reads the stored draft: navigate once pending changes are saved, else ask first (client-side
+  // Detail and history read the stored draft: navigate once pending changes are saved, else ask first (client-side
   // navigation does not fire beforeunload). After a conflict nothing more can be saved, so it just leaves.
-  const detailHref = `/web-pages/${page.id}`;
-  const leave = async () => {
-    if (hasUnsavedChanges(await queue.flush())) setConfirmLeave(true);
-    else router.push(detailHref);
+  const leave = async (href: string) => {
+    if (hasUnsavedChanges(await queue.flush())) setLeaveTo(href);
+    else router.push(href);
+  };
+
+  const saveDraftVersion = async () => {
+    setSavingVersion(true);
+    try {
+      const outcome = await saveVersion(queue, (version) => saveRevisionAction(page.id, version));
+      if (outcome) (outcome.ok ? toast.success : toast.error)(outcome.message);
+    } finally {
+      setSavingVersion(false);
+    }
   };
 
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
@@ -166,6 +181,7 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         device={device}
         onDevice={setDevice}
         onDesign={locked ? undefined : () => setDesignOpen(true)}
+        onSaveVersion={locked || save.state === "saving" ? undefined : saveDraftVersion}
         onLeave={leave}
       />
       {conflict && <ConflictBanner message={save.conflictMessage ?? PAGE_CONFLICT_MESSAGE} reloading={reloading} onReload={onReload} />}
@@ -192,13 +208,17 @@ function EditorSession({ page, reloading, onReload }: EditorProps & { reloading:
         </aside>
       </div>
       <ConfirmDialog
-        open={confirmLeave}
-        onOpenChange={setConfirmLeave}
+        open={leaveTo !== null}
+        onOpenChange={(open) => {
+          if (!open) setLeaveTo(null);
+        }}
         title="Salir del editor"
         description="Hay cambios sin guardar. ¿Salir igualmente?"
         confirmLabel="Salir"
         cancelLabel="Quedarme"
-        onConfirm={() => router.push(detailHref)}
+        onConfirm={() => {
+          if (leaveTo) router.push(leaveTo);
+        }}
       />
       {designOpen && (
         <DesignDialog

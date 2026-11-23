@@ -205,6 +205,36 @@ describe("unsaved settings guard", () => {
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Despublicar<\/button>/);
   });
 
+  const withIssues = (status: "draft" | "archived") =>
+    renderToStaticMarkup(
+      <UnsavedSettingsContext value={{ dirty: false, setDirty: () => {} }}>
+        <PublishPanel
+          pageId="page-1"
+          draftVersion={1}
+          status={status}
+          canPublish
+          publicUrl={null}
+          issues={[
+            { level: "warning", message: "Hay imágenes sin texto alternativo en esta sección.", sectionId: "sec-1" },
+            { level: "error", message: "El contenido de la página no es válido." },
+          ]}
+        />
+      </UnsavedSettingsContext>,
+    );
+
+  it("links issues of a section to it in the editor and keeps the others as text", () => {
+    const html = withIssues("draft");
+    expect(html).toMatch(/<a[^>]*href="\/web-pages\/page-1\/edit\?section=sec-1"[^>]*>Hay imágenes sin texto alternativo en esta sección\.<\/a>/);
+    expect(html).not.toMatch(/<a[^>]*>El contenido de la página no es válido\.<\/a>/);
+    expect(html).toContain("El contenido de la página no es válido.");
+  });
+
+  it("keeps the issues of an archived page as text, since it cannot be edited", () => {
+    const html = withIssues("archived");
+    expect(html).toContain("Hay imágenes sin texto alternativo en esta sección.");
+    expect(html).not.toContain("/edit?section=");
+  });
+
   it("allows publishing and hides the note when settings are saved", () => {
     const html = panel(false, "draft");
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*>Publicar<\/button>/);

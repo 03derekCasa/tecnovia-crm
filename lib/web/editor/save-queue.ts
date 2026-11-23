@@ -19,6 +19,10 @@ export type SaveQueue<T> = {
   schedule: (snapshot: T) => void;
   /** Saves the pending snapshot now; resolves, once nothing is in flight, to the resulting state. */
   flush: () => Promise<SaveState>;
+  /** Version of the last saved draft, the one a request built on it must send. */
+  version: () => number;
+  /** Stops the queue as a conflict found by another request would, reporting `message`. */
+  conflict: (message: string) => void;
 };
 
 const SAVE_DELAY_MS = 2000;
@@ -53,6 +57,13 @@ export function createSaveQueue<T>(
     timer = null;
   };
 
+  function stop(message: string) {
+    stopped = true;
+    pending = null;
+    clearTimer();
+    report("conflict", version, message);
+  }
+
   async function attempt(snapshot: T): Promise<SaveResult> {
     try {
       return await save(snapshot, version);
@@ -72,10 +83,7 @@ export function createSaveQueue<T>(
         if (result.data) version = result.data.version;
         report(pending ? "dirty" : "saved", version);
       } else if (result.conflict === true) {
-        stopped = true;
-        pending = null;
-        clearTimer();
-        report("conflict", version, result.message);
+        stop(result.message);
       } else {
         // Keep the failed snapshot unless a newer one arrived; the next schedule or flush retries.
         pending ??= { snapshot };
@@ -110,7 +118,28 @@ export function createSaveQueue<T>(
       due = true;
       return start().then(settle);
     },
+    version: () => version,
+    conflict: stop,
   };
+}
+
+/** Saves the draft as a version once pending changes are saved, sending the draft version they produced. Resolves to
+ * the outcome to show, or null when there is nothing to add to the status line: a conflict (which stops the queue and
+ * is shown by the conflict banner) or changes made meanwhile, still unsaved. */
+export async function saveVersion<T>(
+  queue: SaveQueue<T>,
+  saveRevision: (version: number) => Promise<WebActionResult<unknown>>,
+): Promise<{ ok: boolean; message: string } | null> {
+  const state = await queue.flush();
+  if (typeof state === "object") return { ok: false, message: state.error };
+  if (state !== "saved") return null;
+  const result = await saveRevision(queue.version());
+  if (result.ok) return { ok: true, message: result.message };
+  if (result.conflict === true) {
+    queue.conflict(result.message);
+    return null;
+  }
+  return { ok: false, message: result.message };
 }
 
 type DesignInput = { template: TemplateKey; palette: PaletteKey; document: WebDocument };
