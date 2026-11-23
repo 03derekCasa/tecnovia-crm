@@ -49,6 +49,7 @@ export default async function PublicLandingPage({ params }: Props) {
       resolveMedia={publicMediaResolver(page.pageId)}
       // Neutral wording when no trade name was set at publish, so the consent text stays whole.
       companyName={page.companyName}
+      form={{ kind: "live", slug: page.slug }}
     />
   );
 }

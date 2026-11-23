@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { LeadForm, type LeadFormClasses } from "../shared/lead-form";
-import type { SectionProps } from "../shared/types";
+import { leadFormContext, type SectionProps } from "../shared/types";
 import { body, container, h2, muted, pillPrimary, rhythmPadding, textLink } from "./styles";
 
 // Flat fields (no radius) with a textMuted boundary, on a full-bleed surface band.
@@ -23,7 +23,7 @@ export function Form({ section, anchor, ctx }: SectionProps<"form">) {
           <h2 className={h2}>{section.title}</h2>
           {section.text && <p className={clsx(body, muted, "mt-4")}>{section.text}</p>}
         </div>
-        <LeadForm anchor={anchor} ctx={ctx} submitLabel={section.submitLabel} classes={classes} />
+        <LeadForm anchor={anchor} ctx={leadFormContext(ctx)} submitLabel={section.submitLabel} classes={classes} />
       </div>
     </section>
   );

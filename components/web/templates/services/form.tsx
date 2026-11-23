@@ -1,6 +1,6 @@
 import { clsx } from "clsx";
 import { LeadForm, type LeadFormClasses } from "../shared/lead-form";
-import type { SectionProps } from "../shared/types";
+import { leadFormContext, type SectionProps } from "../shared/types";
 import { band, body, card, container, h2, lead, pillPrimary, textLink } from "./styles";
 
 // Soft fill (background inside the surface card) with a textMuted boundary.
@@ -22,7 +22,7 @@ export function Form({ section, anchor, ctx }: SectionProps<"form">) {
           <h2 className={h2}>{section.title}</h2>
           {section.text && <p className={clsx(lead, "mt-4")}>{section.text}</p>}
         </div>
-        <LeadForm anchor={anchor} ctx={ctx} submitLabel={section.submitLabel} classes={classes} />
+        <LeadForm anchor={anchor} ctx={leadFormContext(ctx)} submitLabel={section.submitLabel} classes={classes} />
       </div>
     </section>
   );
