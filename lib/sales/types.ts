@@ -129,7 +129,10 @@ export type SalesOrderLine = LineBase & {
 };
 
 export type Invoice = DocumentBase & {
-  order_id: string;
+  /** Null for invoices imported from a PDF (`source` IMPORT). */
+  order_id: string | null;
+  source: "ORDER" | "IMPORT";
+  import_id: string | null;
   status: InvoiceStatus;
   issue_date: string;
   due_date: string;
@@ -157,6 +160,28 @@ export type Payment = {
   voided_at: string | null;
   voided_by: string | null;
   void_reason: string | null;
+};
+
+export type InvoiceImportStatus = "PENDING" | "CONFIRMED" | "DISCARDED";
+
+export type InvoiceImport = {
+  id: string;
+  status: InvoiceImportStatus;
+  storage_path: string;
+  original_name: string;
+  size_bytes: number;
+  /** The validated AI output as received (never edited); null until the extraction ran. */
+  extraction: unknown;
+  model: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  /** Extraction failure code (AUTH, UNAVAILABLE, ...), null on success. */
+  error: string | null;
+  invoice_id: string | null;
+  created_by: string;
+  created_at: string;
+  decided_by: string | null;
+  decided_at: string | null;
 };
 
 export type ActionResult<T = undefined> =

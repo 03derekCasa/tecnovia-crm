@@ -1,5 +1,5 @@
 import { clsx } from "clsx";
-import { Check, CircleDot, Clock3, Minus, X, AlertTriangle, Send, CalendarX, PackageCheck, Truck, FileText } from "lucide-react";
+import { Check, CircleDot, Clock3, Minus, X, AlertTriangle, Send, CalendarX, PackageCheck, Truck, FileText, FileUp } from "lucide-react";
 
 const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
   NEW: { wrap: "crm-status-brand", icon: CircleDot },
@@ -36,6 +36,7 @@ const STATUS_STYLES: Record<string, { wrap: string; icon: any }> = {
   ACTIVE: { wrap: "crm-status-lime", icon: Check },
   INACTIVE: { wrap: "crm-status-neutral", icon: Minus },
   LOW_STOCK: { wrap: "crm-status-amber", icon: AlertTriangle },
+  IMPORTED: { wrap: "crm-status-brand", icon: FileUp },
 };
 
 export const STATUS_LABELS: Record<string, string> = {
@@ -73,6 +74,7 @@ export const STATUS_LABELS: Record<string, string> = {
   ACTIVE: "Activo",
   INACTIVE: "Inactivo",
   LOW_STOCK: "Stock bajo",
+  IMPORTED: "Importada",
 };
 
 export function StatusBadge({ status, label }: { status: string; label?: string }) {

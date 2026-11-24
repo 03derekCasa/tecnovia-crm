@@ -1,6 +1,6 @@
 "use client";
 
-import { Download, Eye } from "lucide-react";
+import { Download, Eye, FileText } from "lucide-react";
 import { cancelInvoiceAction, voidPaymentAction } from "@/app/(crm)/sales/invoices/actions";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -16,9 +16,13 @@ type Props = {
   cancelled: boolean;
   /** The invoice has payments that are not voided (SQL refuses to cancel it then). */
   hasActivePayments: boolean;
+  /** Imported from a PDF: no order to return quantities to. */
+  imported: boolean;
+  /** Signed URL of the original PDF of an imported invoice; null when there is none or it could not be signed. */
+  originalPdfUrl: string | null;
 };
 
-export function InvoiceActions({ invoiceId, number, isAdmin, cancelled, hasActivePayments }: Props) {
+export function InvoiceActions({ invoiceId, number, isAdmin, cancelled, hasActivePayments, imported, originalPdfUrl }: Props) {
   const { pending, run } = useSalesMutation();
 
   return (
@@ -26,6 +30,9 @@ export function InvoiceActions({ invoiceId, number, isAdmin, cancelled, hasActiv
       <div className="flex flex-wrap items-center gap-2">
         <a href={`/sales/invoices/${invoiceId}/pdf?inline=1`} target="_blank" rel="noopener noreferrer" className={secondaryLink}><Eye size={14} /> Vista previa PDF</a>
         <a href={`/sales/invoices/${invoiceId}/pdf`} className={secondaryLink}><Download size={14} /> Descargar PDF</a>
+        {originalPdfUrl && (
+          <a href={originalPdfUrl} target="_blank" rel="noopener noreferrer" className={secondaryLink}><FileText size={14} /> Descargar PDF original</a>
+        )}
       </div>
 
       {isAdmin && !cancelled && (
@@ -36,7 +43,9 @@ export function InvoiceActions({ invoiceId, number, isAdmin, cancelled, hasActiv
               <p id="cancel-invoice-help" className="mt-1 text-xs text-secondary">
                 {hasActivePayments
                   ? "No se puede cancelar una factura con pagos registrados. Anula antes sus pagos."
-                  : "Una factura cancelada no se puede reabrir. Lo facturado vuelve a quedar pendiente en el pedido."}
+                  : imported
+                    ? "Una factura cancelada no se puede reabrir."
+                    : "Una factura cancelada no se puede reabrir. Lo facturado vuelve a quedar pendiente en el pedido."}
               </p>
             </div>
             {hasActivePayments ? (
@@ -45,7 +54,11 @@ export function InvoiceActions({ invoiceId, number, isAdmin, cancelled, hasActiv
               <ConfirmDialog
                 trigger={<Button type="button" variant="danger" disabled={pending}>Cancelar factura</Button>}
                 title={`Cancelar factura ${number}`}
-                description="La factura quedará cancelada de forma definitiva y sus cantidades volverán a estar pendientes de facturar en el pedido. Se conserva para el historial."
+                description={
+                  imported
+                    ? "La factura quedará cancelada de forma definitiva. Se conserva para el historial."
+                    : "La factura quedará cancelada de forma definitiva y sus cantidades volverán a estar pendientes de facturar en el pedido. Se conserva para el historial."
+                }
                 confirmLabel="Cancelar factura"
                 reasonLabel="Motivo de la cancelación"
                 reasonRequired

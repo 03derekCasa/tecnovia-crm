@@ -95,6 +95,7 @@ Calculation per line: `gross = quantity * unit_price`; `line_discount = round(gr
 | `/sales/quotes/[id]/pdf` | Quote PDF (`?inline=1` for preview) |
 | `/sales/orders`, `/[id]`, `/[id]/invoice` | List, record with workflow buttons, invoice-from-order form |
 | `/sales/invoices`, `/[id]`, `/[id]/pdf` | List, record (payments, cancel), invoice PDF |
+| `/sales/invoices/import/[importId]` | Review of an invoice read from a PDF (drop zone on the invoices list) |
 | `/sales/payments` | Payments list |
 | `/sales/products`, `/new`, `/[id]` | Catalog, inline category creation, deactivate/reactivate |
 | `/sales/customers`, `/customers/[kind]/[id]` | Customers (kind = `contact` or `company`) with sales totals and tabs |
@@ -167,6 +168,13 @@ Created as `ISSUED` (or directly `PAID` when the total is 0; DRAFT is never pers
 `cancel_invoice` (admin, reason required, only without non-voided payments) releases `quantity_invoiced` and recomputes the
 order status. Registering a payment on a cancelled invoice or above `amount_due` is rejected; `void_payment` (admin, reason)
 recomputes the invoice.
+
+Imported invoices (migration 0023, `AI_DAILY_SALES_AGENT.md` section 19): an invoice manager drops a PDF, an AI extraction is
+reviewed and `confirm_invoice_import` creates the invoice. `invoices.source` is `ORDER` (default, every invoice before 0023) or
+`IMPORT`; `import_id` links the `invoice_imports` row (unique). `order_id` is now nullable, and a check constraint requires an order
+for `ORDER` and none for `IMPORT`. An imported invoice keeps its original number (free text, unique ignoring case and spaces, never
+in the CRM series, no sequence consumed), is always in the company currency and has no order chain or `quantity_invoiced`.
+`cancel_invoice` skips the order bookkeeping when `order_id` is null. IRPF invoices are not importable yet.
 
 ### Derived states
 

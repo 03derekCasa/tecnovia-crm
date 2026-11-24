@@ -18,6 +18,8 @@ type Props = {
   /** Server validation errors keyed "lines.<index>.<field>". */
   errors?: Record<string, string>;
   disabled?: boolean;
+  /** Shown while there are no lines (editable mode). */
+  emptyText?: string;
 };
 
 const NUMBER_FIELDS: { field: Exclude<EditableField, "description">; label: string; suffix: string; required: boolean }[] = [
@@ -27,7 +29,16 @@ const NUMBER_FIELDS: { field: Exclude<EditableField, "description">; label: stri
   { field: "taxRate", label: "IVA %", suffix: "%", required: false },
 ];
 
-export function LineEditor({ lines, onChange, currency, readOnly = false, defaultTaxRate = "", errors = {}, disabled = false }: Props) {
+export function LineEditor({
+  lines,
+  onChange,
+  currency,
+  readOnly = false,
+  defaultTaxRate = "",
+  errors = {},
+  disabled = false,
+  emptyText = "Añade productos o líneas libres. Puedes guardar el borrador sin líneas, pero necesitas al menos una para enviarlo.",
+}: Props) {
   const totals = computeTotals(lines.map(lineInputOf));
   const dispatch = (action: LineAction) => onChange?.(lineEditorReducer(lines, action));
 
@@ -76,9 +87,7 @@ export function LineEditor({ lines, onChange, currency, readOnly = false, defaul
     <div className="space-y-4">
       {errors.lines && <p className="crm-error">{errors.lines}</p>}
       {lines.length === 0 && (
-        <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-xs text-muted">
-          Añade productos o líneas libres. Puedes guardar el borrador sin líneas, pero necesitas al menos una para enviarlo.
-        </p>
+        <p className="rounded-xl border border-dashed border-line-strong px-4 py-6 text-center text-xs text-muted">{emptyText}</p>
       )}
       <ol className="space-y-3">
         {lines.map((line, index) => {

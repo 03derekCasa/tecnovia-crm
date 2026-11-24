@@ -75,16 +75,19 @@ export function lineInputOf(line: EditorLine): LineInput {
   return { quantity: n(line.quantity), unitPrice: n(line.unitPrice), discountPercent: n(line.discountPercent), taxRate: n(line.taxRate) };
 }
 
-/** Stored document line -> editor line (the snapshot is kept even if the product was deactivated). */
+/**
+ * Stored document line -> editor line (the snapshot is kept even if the product was deactivated). Null amounts (a
+ * value an imported PDF did not show) become empty fields.
+ */
 export function toEditorLine(line: {
   id: string;
   product_id: string | null;
   product_name?: string | null;
   description: string;
-  quantity: number;
-  unit_price: number;
-  discount_percent: number;
-  tax_rate: number;
+  quantity: number | null;
+  unit_price: number | null;
+  discount_percent: number | null;
+  tax_rate: number | null;
 }): EditorLine {
   return {
     key: line.id,

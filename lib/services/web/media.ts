@@ -1,7 +1,7 @@
 import "server-only";
 import { randomUUID } from "node:crypto";
 import { dbErrorMessage } from "@/lib/sales/errors";
-import { createAdminClient } from "@/lib/supabase/admin";
+import { removeQuietly, storageResult, timedStorage, type StorageBucket } from "@/lib/services/storage";
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 import { webDocumentSchema, type MediaRef } from "@/lib/web/document";
 import { documentUploadRefs } from "@/lib/web/media/document-images";
@@ -19,8 +19,6 @@ import { renderedWidths, SOCIAL_WIDTH, variantKey, type Crop, type ImageRatio } 
 // Landing images: rows through the session client (RLS: can_manage_web), files through the service role, as the
 // buckets have no storage policies (migration 0020).
 
-/** Project rule: every production query has a time limit. Applies to each storage request. */
-const STORAGE_TIMEOUT_MS = 15_000;
 /** Lifetime of the signed URLs of the editor, the draft and the preview. */
 export const SIGNED_URL_SECONDS = 3600;
 // Variants are content-addressed (the key changes with the crop), so they never change once written.
@@ -56,31 +54,19 @@ export type MediaRow = {
 
 const ROW_COLUMNS = "id, page_id, width, height, alt, original_name, variants, created_at";
 
-/** Service-role storage client whose every request is aborted after STORAGE_TIMEOUT_MS. */
-export const mediaStorage = () => createAdminClient({ timeoutMs: STORAGE_TIMEOUT_MS }).storage;
-
-type Bucket = ReturnType<ReturnType<typeof mediaStorage>["from"]>;
-
 /** Throws the Spanish storage message (keeping the cause) when a storage call failed. */
 export function storageData<T>(result: { data: T | null; error: unknown }): T {
-  if (result.error || result.data === null) throw new Error(STORAGE_ERROR_MESSAGE, { cause: result.error });
-  return result.data;
+  return storageResult(result, STORAGE_ERROR_MESSAGE);
 }
 
-async function download(bucket: Bucket, path: string): Promise<Buffer> {
+async function download(bucket: StorageBucket, path: string): Promise<Buffer> {
   const blob = storageData(await bucket.download(path));
   return Buffer.from(await blob.arrayBuffer());
 }
 
-/** Best-effort cleanup: a leftover file is harmless, so its failure must not hide the original error. */
-async function removeQuietly(bucket: Bucket, paths: string[]) {
-  const { error } = await bucket.remove(paths).catch((cause: unknown) => ({ error: cause }));
-  if (error) console.error("web media cleanup failed", paths, error);
-}
-
 async function signedUrls(paths: string[]): Promise<Map<string, string>> {
   if (paths.length === 0) return new Map();
-  const signed = storageData(await mediaStorage().from(MEDIA_BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS));
+  const signed = storageData(await timedStorage().from(MEDIA_BUCKET).createSignedUrls(paths, SIGNED_URL_SECONDS));
   return new Map(signed.flatMap((s) => (s.path && s.signedUrl ? [[s.path, s.signedUrl] as const] : [])));
 }
 
@@ -132,7 +118,7 @@ export async function getPageMedia(pageId: string, mediaId: string): Promise<Med
 /** Signed URL and token for the browser to upload one original straight to the private bucket. */
 export async function createMediaUpload(pageId: string): Promise<{ path: string; token: string }> {
   const path = originalPath(pageId, randomUUID());
-  const data = storageData(await mediaStorage().from(MEDIA_BUCKET).createSignedUploadUrl(path));
+  const data = storageData(await timedStorage().from(MEDIA_BUCKET).createSignedUploadUrl(path));
   return { path, token: data.token };
 }
 
@@ -145,7 +131,7 @@ export async function finalizeMediaUpload(
   pageId: string,
   input: { path: string; fileName: string; userId: string },
 ): Promise<WebMediaItem> {
-  const bucket = mediaStorage().from(MEDIA_BUCKET);
+  const bucket = timedStorage().from(MEDIA_BUCKET);
   const mediaId = randomUUID();
   const source = sourcePath(pageId, mediaId);
   const thumbnail = thumbnailPath(pageId, mediaId);
@@ -211,7 +197,7 @@ export async function ensureVariant(
   const missing = widths.filter((width) => !existing.includes(width));
   if (missing.length === 0) return { ref, row };
 
-  const bucket = mediaStorage().from(MEDIA_BUCKET);
+  const bucket = timedStorage().from(MEDIA_BUCKET);
   const source = await download(bucket, sourcePath(pageId, row.id));
   const store = async (path: string, data: Buffer, contentType: string) =>
     storageData(await bucket.upload(path, data, { contentType, cacheControl: VARIANT_CACHE_SECONDS, upsert: true }));

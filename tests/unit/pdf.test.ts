@@ -110,6 +110,8 @@ const invoice: InvoiceDetail = {
   id: "00000000-0000-4000-8000-000000000003",
   number: "INV-2026-0001",
   order_id: "00000000-0000-4000-8000-000000000004",
+  source: "ORDER",
+  import_id: null,
   status: "PARTIALLY_PAID",
   issue_date: "2026-10-28",
   due_date: "2026-11-27",

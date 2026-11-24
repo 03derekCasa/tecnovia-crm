@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import type { AiConfig } from "@/lib/ai/config";
-import { callModel, ModelError } from "@/lib/ai/services/llm";
+import { callModel, callModelWithDocument, ModelError } from "@/lib/ai/services/llm";
 
 const config: AiConfig = { provider: "openrouter", apiKey: "sk-or-secret-1234", model: "m/one", fallbackModel: null, timeoutMs: 5000 };
 const messages = [{ role: "user" as const, content: "hola" }];
@@ -170,5 +170,97 @@ describe("callModel", () => {
   it("error message does not contain the api key", async () => {
     const e = await kindOf(fakeFetch(401, { error: { message: `invalid key ${config.apiKey}` } }));
     expect(e.message).not.toContain(config.apiKey);
+  });
+});
+
+describe("callModelWithDocument", () => {
+  const google: AiConfig = { ...config, provider: "google", apiKey: "g-secret-9876" };
+  const document = { data: new Uint8Array([37, 80, 68, 70]), mimeType: "application/pdf" as const, fileName: "inv.pdf" };
+  const googleOk = {
+    candidates: [{ content: { parts: [{ text: '{"a":' }, { text: "1}" }] }, finishReason: "STOP" }],
+    usageMetadata: { promptTokenCount: 21, candidatesTokenCount: 9 },
+    modelVersion: "gemini-served",
+  };
+
+  const call = (cfg: AiConfig, fetchImpl: typeof fetch) =>
+    callModelWithDocument({ config: cfg, model: "gemini-x", system: "sys", prompt: "extract", document, fetchImpl });
+
+  async function kindOfDoc(fetchImpl: typeof fetch, cfg: AiConfig = google) {
+    try {
+      await call(cfg, fetchImpl);
+    } catch (e) {
+      expect(e).toBeInstanceOf(ModelError);
+      return e as ModelError;
+    }
+    throw new Error("expected ModelError");
+  }
+
+  it("google document request uses generateContent with inline pdf", async () => {
+    const f = fakeFetch(200, googleOk);
+    await call(google, f);
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://generativelanguage.googleapis.com/v1beta/models/gemini-x:generateContent");
+    const headers = init.headers as Record<string, string>;
+    expect(headers["x-goog-api-key"]).toBe(google.apiKey);
+    expect(headers.Authorization).toBeUndefined();
+    expect(JSON.parse(init.body as string)).toEqual({
+      systemInstruction: { parts: [{ text: "sys" }] },
+      contents: [{ role: "user", parts: [{ inline_data: { mime_type: "application/pdf", data: "JVBERg==" } }, { text: "extract" }] }],
+      generationConfig: { temperature: 0.2, maxOutputTokens: 8000, responseMimeType: "application/json" },
+    });
+  });
+
+  it("google document response joins parts and reads usage", async () => {
+    expect(await call(google, fakeFetch(200, googleOk))).toEqual({
+      text: '{"a":1}',
+      model: "gemini-served",
+      inputTokens: 21,
+      outputTokens: 9,
+    });
+  });
+
+  it("google document response skips thought parts and defaults model and usage", async () => {
+    const body = { candidates: [{ content: { parts: [{ text: "thinking", thought: true }, { text: "{}" }] } }] };
+    expect(await call(google, fakeFetch(200, body))).toEqual({ text: "{}", model: "gemini-x", inputTokens: 0, outputTokens: 0 });
+  });
+
+  it("google document with no text is UNAVAILABLE", async () => {
+    expect((await kindOfDoc(fakeFetch(200, { candidates: [{ finishReason: "MAX_TOKENS" }] }))).kind).toBe("UNAVAILABLE");
+  });
+
+  it("openrouter document request sends a file part", async () => {
+    const f = fakeFetch(200, okBody);
+    const res = await call(config, f);
+    const [url, init] = f.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe("https://openrouter.ai/api/v1/chat/completions");
+    expect((init.headers as Record<string, string>).Authorization).toBe(`Bearer ${config.apiKey}`);
+    const body = JSON.parse(init.body as string);
+    expect(body.messages).toEqual([
+      { role: "system", content: "sys" },
+      {
+        role: "user",
+        content: [
+          { type: "file", file: { filename: "inv.pdf", file_data: "data:application/pdf;base64,JVBERg==" } },
+          { type: "text", text: "extract" },
+        ],
+      },
+    ]);
+    expect(res.text).toBe('{"a":1}');
+  });
+
+  it("document call redacts the key in errors", async () => {
+    for (const cfg of [google, config]) {
+      const e = await kindOfDoc(fakeFetch(401, [{ error: { message: `bad key ${cfg.apiKey}` } }]), cfg);
+      expect(e.kind).toBe("AUTH");
+      expect(e.message).not.toContain(cfg.apiKey);
+    }
+  });
+
+  it("document call maps 429 to UNAVAILABLE and timeout to TIMEOUT", async () => {
+    expect((await kindOfDoc(fakeFetch(429, { error: { message: "quota" } }))).kind).toBe("UNAVAILABLE");
+    const f = vi.fn(async () => {
+      throw new DOMException("", "TimeoutError");
+    }) as unknown as typeof fetch;
+    expect((await kindOfDoc(f)).kind).toBe("TIMEOUT");
   });
 });
